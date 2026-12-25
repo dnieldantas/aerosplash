@@ -161,9 +161,9 @@ function treadLawn(dt) {
 }
 // correnteza empurra quem está dentro, molha e reabastece; o corpo também agita a água
 function wade(dt) {
-  const F = g.fx.fluid, w = F.at(P.pos.x, P.pos.z), sp = Math.hypot(P.vel.x, P.vel.z);
+  const F = g.fx, w = F.at(P.pos.x, P.pos.z, P.pos.y), sp = Math.hypot(P.vel.x, P.vel.z);
   if (w && P.pos.y < w.s + .15) { const k = 1 - Math.exp(-Math.min(1, w.d * 2.5) * 2.2 * dt); P.vel.x += (w.vx * 1.6 - P.vel.x) * k * .6; P.vel.z += (w.vz * 1.6 - P.vel.z) * k * .6; if (P.wet < 0) P.water = Math.min(100, P.water + 55 * dt); if (sp > 2 && Math.random() < dt * sp * 3) g.fx.splash(V(P.pos.x, w.s + .03, P.pos.z), 2, 1 + sp * .15, .035, V(P.vel.x * .02, .4, P.vel.z * .02)); }
-  for (const e of g.enemies) { const u = F.at(e.pos.x, e.pos.z); if (u && e.pos.y < u.s + .15) { const k = (1 - Math.exp(-Math.min(1, u.d * 2.5) * 3 * dt)) / e.s; e.vel.x += (u.vx * 1.8 - e.vel.x) * k; e.vel.z += (u.vz * 1.8 - e.vel.z) * k; } }
+  for (const e of g.enemies) { const u = F.at(e.pos.x, e.pos.z, e.pos.y); if (u && e.pos.y < u.s + .15) { const k = (1 - Math.exp(-Math.min(1, u.d * 2.5) * 3 * dt)) / e.s; e.vel.x += (u.vx * 1.8 - e.vel.x) * k; e.vel.z += (u.vz * 1.8 - e.vel.z) * k; } }
   if (P.onWater) g.fx.sea.hit(P.pos.x, P.pos.z, -Math.min(.07, .01 + sp * .005), .55); for (const t of g.fx.tanks) if (t.alive && P.wall?.c === t.col) t.cup.tilt(-P.wall.nx * .02, -P.wall.nz * .02);
 }
 function boom(p) {

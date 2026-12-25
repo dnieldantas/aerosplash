@@ -7,67 +7,115 @@ const mod = (a, n) => ((a % n) + n) % n, floatTex = (d, w, h, f, wrap) => { cons
 // leito do chão: terreno, pisos baixos e obstáculos altos (parede)
 function bedAt(x, z) {
   const h0 = heightAt(x, z); let h = Math.max(0, h0);
-  for (const c of colliders) { if (c.off || c.w) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > c.r * c.r) continue; if (c.s) { if (Math.abs(c.y - h0) < 1) return [h0 + 4, 1]; } else if (c.y0 <= h0 + .6) { if (c.y1 > h0 + 1.6) return [h0 + 4, 1]; h = Math.max(h, c.y1); } }
-  return [h, h0 < -.05 && h <= 0 ? 2 : 0]; // 1 parede, 2 mar
+  for (const c of colliders) { if (c.off || c.w) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > c.r * c.r) continue; if (c.s) { if (Math.abs(c.y - h0) < 1) return [h0 + 4, 1, Math.max(0, h0)]; } else if (c.y0 <= h0 + .6) { if (c.y1 > h0 + 1.6) return [h0 + 4, 1, Math.max(0, h0)]; h = Math.max(h, c.y1); } }
+  return [h, h0 < -.05 && h <= 0 ? 2 : 0]; // [altura, tipo, chão desenhado]; tipo 1 parede, 2 mar ou beira de plataforma
+}
+// leito de uma plataforma na altura y; passando da beira, a água cai e some
+function bedAlto(x, z, y) {
+  let h = -1; for (const c of colliders) { if (c.off || c.w) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > c.r * c.r) continue; if (c.s) { if (Math.abs(c.y - y) < 1) return [y + 4, 1, y]; } else if (c.y0 <= y + .6) { if (c.y1 > y + 1.6) return [y + 4, 1, y]; if (c.y1 > y - 1.2) h = Math.max(h, c.y1); } }
+  return h < 0 ? [y - .5, 2] : [h, 0];
 }
 
-/* Águas rasas pelo modelo de canos: cada célula troca vazão com as vizinhas conforme a diferença de nível.
-   A água desce ladeira, contorna obstáculos, empoça e é absorvida. A janela de 25 m acompanha o jogador. */
+/* O que está atrás da água: uma cópia do quadro, tirada logo antes de desenhá-la, para o cenário aparecer através dela, desviado. */
+const fundo = { value: null }, tela = { value: new THREE.Vector2(1, 1) };
+function copiaFundo(r) {
+  const t = r.getRenderTarget(); if (!t || t.isWebGLCubeRenderTarget) return; let f = fundo.value;
+  if (!f || f.image.width !== t.width || f.image.height !== t.height) { f?.dispose(); f = fundo.value = new THREE.FramebufferTexture(t.width, t.height); f.type = t.texture.type; f.format = t.texture.format; f.minFilter = f.magFilter = THREE.LinearFilter; tela.value.set(t.width, t.height); }
+  r.copyFramebufferToTexture(f);
+}
+// cor da água, igual à do mar: a luz do fundo perde o vermelho no caminho e ganha o turquesa da própria água
+const AGUA = `uniform sampler2D fundo; uniform vec2 tela;
+  vec3 atraves(vec2 desvio,float esp){ vec2 u=gl_FragCoord.xy/tela,q=clamp(u+desvio,.002,.998); vec3 b=min(textureLod(fundo,q,0.).rgb,vec3(4.)); vec3 T=exp(-vec3(1.5,.24,.2)*esp); return b*T+mix(vec3(.16,.8,.76),vec3(.0,.46,.74),smoothstep(.2,3.,esp))*(1.-exp(-esp*.42)); }
+  vec3 brilho(vec3 r,vec3 sun){ float g=max(dot(r,sun),0.); return (pow(g,420.)*9.+pow(g,60.)*.4)*vec3(1.,.88,.66); }`;
+/* Águas rasas com inércia (Chentanez e Müller, 2010): a profundidade fica no centro de cada célula e a velocidade, nas
+   divisas. A velocidade é levada pela própria corrente, ganha força do desnível e perde no atrito; a água anda com ela.
+   Contra picos: velocidade limitada a meia célula por passo e correção da crista que passa do ponto na frente da onda.
+   A água desce ladeira, contorna obstáculos, empoça e é absorvida. A janela de 25 m acompanha o jogador;
+   as dos tanques (veja FX.juntaTanques) ficam paradas em volta deles, para a água escorrer mesmo longe do jogador. */
 export class GroundFluid {
-  constructor(scene) {
-    const N = this.N = 96; this.C = .26; for (const k of ['b', 'd', 'fl', 'fr', 'ft', 'fb', 'vx', 'vz']) this[k] = new Float32Array(N * N); this.kind = new Uint8Array(N * N); this.data = new Float32Array(N * N * 4); this.tex = floatTex(this.data, N, N, THREE.RGBAFormat, true); this.ox = this.oz = 1e6; this.box = null; this.G = 11;
+  constructor(scene, N = 96) {
+    this.N = N; this.fixa = this.feita = null; this.C = .26; for (const k of ['b', 'd', 'ux', 'uz', 'nx', 'nz', 'fx', 'fz', 'cabe', 'vx', 'vz', 'chao']) this[k] = new Float32Array(N * N); this.kind = new Uint8Array(N * N); this.data = new Float32Array(N * N * 4); this.tex = floatTex(this.data, N, N, THREE.RGBAFormat, true); this.ox = this.oz = 1e6; this.box = null; this.G = 9.8;
     const g = new THREE.PlaneGeometry(1, 1, N - 3, N - 3), p = g.attributes.position; for (let j = 0, q = 0; j < N - 2; j++) for (let i = 0; i < N - 2; i++, q++) p.setXYZ(q, i + 1, 0, j + 1); const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
     this.o = { value: new THREE.Vector2() };
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { f: { value: this.tex }, o: this.o, uTime, nt, liveEnv, sun: { value: SUN } },
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { f: { value: this.tex }, o: this.o, uTime, nt, liveEnv, fundo, tela, sun: { value: SUN } },
       vertexShader: `uniform sampler2D f; uniform vec2 o; varying vec2 vU; varying vec3 vW; void main(){ vec2 c=o+position.xz; vU=(c+.5)/${N}.; vec4 s=texture2D(f,vU); vW=vec3((c.x+.5)*${this.C},s.r+.012,(c.y+.5)*${this.C}); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-      fragmentShader: `varying vec2 vU; varying vec3 vW; uniform sampler2D f; uniform float uTime; uniform vec3 sun; uniform samplerCube liveEnv; ${NOISE}
-      float rip(vec2 p){return noise(p*3.1)*.6+noise(p*7.3+3.)*.3;}
-      void main(){ vec4 s=texture2D(f,vU); float e=1./${N}.; float d=s.g+(noise(vW.xz*4.)-.5)*.012*smoothstep(.05,.0,s.g); if(d<.006)discard;
-        float gx=texture2D(f,vU-vec2(e,0)).r-texture2D(f,vU+vec2(e,0)).r,gz=texture2D(f,vU-vec2(0,e)).r-texture2D(f,vU+vec2(0,e)).r; vec2 v=s.ba; float sp=length(v);
-        // ondinhas levadas pela correnteza, em duas fases que se revezam
-        float a=fract(uTime*.8),b=fract(uTime*.8+.5),w=abs(a*2.-1.); vec2 pa=vW.xz-v*a*.9,pb=vW.xz-v*b*.9; float q=.07; float h=mix(rip(pa),rip(pb),w); vec2 rg=vec2(h-mix(rip(pa+vec2(q,0)),rip(pb+vec2(q,0)),w),h-mix(rip(pa+vec2(0,q)),rip(pb+vec2(0,q)),w))/q*(.03+min(sp,3.)*.05);
-        vec3 n=normalize(vec3(clamp(gx/${(this.C * 2).toFixed(2)},-1.5,1.5)+rg.x,1.,clamp(gz/${(this.C * 2).toFixed(2)},-1.5,1.5)+rg.y)); vec3 V=normalize(cameraPosition-vW),r=reflect(-V,n); r.y=abs(r.y);
-        float F=.03+.97*pow(1.-max(dot(n,V),0.),4.); vec3 body=mix(vec3(.10,.42,.45),vec3(.02,.33,.5),smoothstep(0.,.7,d)); float A=1.-exp(-d*4.5);
-        vec3 c=mix(body,textureLod(liveEnv,r,.5).rgb,F); float g=max(dot(r,sun),0.); c+=(pow(g,300.)*8.+pow(g,40.)*.35)*vec3(1.,.9,.7);
-        float foam=smoothstep(1.6,4.,sp+h*1.5)*smoothstep(.35,.75,noise(vW.xz*9.-v*uTime*.4))+smoothstep(.035,.012,d)*smoothstep(.25,.9,sp)*.5; c=mix(c,vec3(.95,1.,1.),clamp(foam,0.,1.)*.8);
-        gl_FragColor=vec4(c,clamp((.12+A*.72+F*.7+foam*.5+pow(g,300.))*smoothstep(.006,.022,d),0.,.96)); }` }));
-    this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.layers.set(1); this.mesh.renderOrder = 1; scene.add(this.mesh);
+      fragmentShader: `varying vec2 vU; varying vec3 vW; uniform sampler2D f; uniform float uTime; uniform vec3 sun; uniform samplerCube liveEnv; ${NOISE} ${AGUA}
+      // as mesmas ondas do mar, em tamanho de poça: cada uma anda no seu rumo, então o desenho nunca estica
+      float ond(vec2 p){ float w=1.,f=2.7,sp=2.6,s=0.,t=0.,a=.7; for(int i=0;i<8;i++){ vec2 d=vec2(sin(a),cos(a)); float x=dot(d,p)*f+uTime*sp,v=exp(sin(x)-1.); p-=d*v*cos(x)*w*.06; s+=v*w; t+=w; w*=.8; f*=1.33; sp*=1.16; a+=1232.4; } return s/t; }
+      void main(){ vec4 s=texture2D(f,vU); float e=1./${N}.; float d=s.g+(noise(vW.xz*4.)-.5)*.012*smoothstep(.05,.0,s.g); if(d<.003)discard;
+        float gx=texture2D(f,vU-vec2(e,0)).r-texture2D(f,vU+vec2(e,0)).r,gz=texture2D(f,vU-vec2(0,e)).r-texture2D(f,vU+vec2(0,e)).r; float sp=length(s.ba),q=.035; vec2 p=vW.xz;
+        vec3 V=cameraPosition-vW; float D=length(V); V/=D; float h=ond(p); vec2 rg=vec2(h-ond(p+vec2(q,0)),h-ond(p+vec2(0,q)))/q*(.05+min(sp,2.5)*.05)*smoothstep(0.,.08,d)/(1.+D*.03);
+        vec3 n=normalize(vec3(clamp(gx/${(this.C * 2).toFixed(2)},-1.2,1.2)+rg.x,1.,clamp(gz/${(this.C * 2).toFixed(2)},-1.2,1.2)+rg.y)),r=reflect(-V,n); r.y=abs(r.y);
+        float raso=smoothstep(.003,.05,d),F=(.02+.98*pow(1.-max(dot(n,V),0.),5.))*raso; vec2 dv=(viewMatrix*vec4(n-vec3(0.,1.,0.),0.)).xy*vec2(tela.y/tela.x,1.)*min(d*1.6+.03,.5)/max(D*.55,1.);
+        vec3 c=atraves(dv,d*(1.+.6/max(V.y,.25)));
+        float ca=max(1.-abs(noise(p*2.3+uTime*.7)-noise(p*2.3-uTime*.6+9.))*5.,0.); c*=1.+ca*ca*.3*raso*smoothstep(.7,.1,d);
+        c=mix(c,textureLod(liveEnv,r,.5).rgb,min(F,.9))+brilho(r,sun)*raso;
+        // espuma só onde a água corre de verdade: bolhas miúdas, que nascem e somem no lugar
+        float b=noise(p*7.+vec2(uTime*.9,0.))*.5+noise(p*15.-vec2(0.,uTime*1.3))*.32+noise(p*31.+uTime)*.18; float foam=smoothstep(1.4,4.2,sp)*smoothstep(.46,.72,b+h*.15)*raso; c=mix(c,vec3(.93,1.,1.),foam*.6);
+        gl_FragColor=vec4(c,smoothstep(.003,.012,d)); }` }));
+    this.mesh.onBeforeRender = copiaFundo; this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.layers.set(1); this.mesh.renderOrder = 1; scene.add(this.mesh);
   }
   id(i, j) { return mod(j, this.N) * this.N + mod(i, this.N); }
-  cell(i, j, keep) { const q = this.id(i, j), [h, k] = bedAt((i + .5) * this.C, (j + .5) * this.C); this.b[q] = h; this.kind[q] = k; if (!keep) { this.d[q] = this.fl[q] = this.fr[q] = this.ft[q] = this.fb[q] = this.vx[q] = this.vz[q] = 0; this.data[q * 4] = h; this.data[q * 4 + 1] = 0; } }
+  cell(i, j, keep) { const q = this.id(i, j), X = (i + .5) * this.C, Z = (j + .5) * this.C, [h, k, chao = h] = this.fixa?.alto ? bedAlto(X, Z, this.fixa.y) : bedAt(X, Z); this.b[q] = h; this.chao[q] = chao; if (k === 1) keep = false; this.kind[q] = k; if (!keep) { this.d[q] = this.ux[q] = this.uz[q] = this.nx[q] = this.nz[q] = this.fx[q] = this.fz[q] = this.vx[q] = this.vz[q] = 0; this.data[q * 4] = chao; this.data[q * 4 + 1] = 0; } }
+  // prende a janela em volta de (x, z), num piso de altura y
+  prende(x, z, y) { this.fixa = { x, z, y, alto: y - Math.max(0, heightAt(x, z)) > 1.5 }; this.ox = Math.floor(x / this.C) - this.N / 2; this.oz = Math.floor(z / this.C) - this.N / 2; this.o.value.set(this.ox, this.oz); for (let q = 0; q < this.d.length; q++) this.data[q * 4] = y; }
+  // o leito de uma janela presa é calculado aos poucos, à medida que a água avança, para não travar o quadro
+  garante(i0, j0, i1, j1) {
+    if (!this.fixa) return; const F = this.feita, m = this.N - 1; i0 = Math.max(this.ox, i0); j0 = Math.max(this.oz, j0); i1 = Math.min(this.ox + m, i1); j1 = Math.min(this.oz + m, j1); if (F && i0 >= F[0] && j0 >= F[1] && i1 <= F[2] && j1 <= F[3]) return;
+    const n = this.feita = F ? [Math.min(F[0], i0), Math.min(F[1], j0), Math.max(F[2], i1), Math.max(F[3], j1)] : [i0, j0, i1, j1]; for (let j = n[1]; j <= n[3]; j++) for (let i = n[0]; i <= n[2]; i++) if (!F || i < F[0] || i > F[2] || j < F[1] || j > F[3]) this.cell(i, j);
+  }
   follow(x, z) {
     const N = this.N, nx = Math.floor(x / this.C) - N / 2, nz = Math.floor(z / this.C) - N / 2; if (nx === this.ox && nz === this.oz) return; const px = this.ox, pz = this.oz, all = Math.abs(nx - px) >= N || Math.abs(nz - pz) >= N; this.ox = nx; this.oz = nz;
     for (let j = nz; j < nz + N; j++) { const oldJ = !all && j >= pz && j < pz + N; if (!oldJ) { for (let i = nx; i < nx + N; i++) this.cell(i, j); continue; } for (let i = nx; i < Math.min(px, nx + N); i++) this.cell(i, j); for (let i = Math.max(px + N, nx); i < nx + N; i++) this.cell(i, j); }
     this.o.value.set(nx, nz); if (this.box) { const B = this.box; B[0] = Math.max(B[0], nx); B[1] = Math.max(B[1], nz); B[2] = Math.min(B[2], nx + N - 1); B[3] = Math.min(B[3], nz + N - 1); if (B[0] > B[2] || B[1] > B[3]) this.box = null; this.tex.needsUpdate = true; }
   }
-  refresh(x, z, r) { const C = this.C; for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++) if (this.inside(i, j)) this.cell(i, j, true); }
+  refresh(x, z, r) { const C = this.C, F = this.feita; if (this.fixa && !F) return; for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++) if (this.inside(i, j) && (!this.fixa || (i >= F[0] && j >= F[1] && i <= F[2] && j <= F[3]))) this.cell(i, j, true); }
   inside(i, j) { return i >= this.ox + 1 && j >= this.oz + 1 && i < this.ox + this.N - 1 && j < this.oz + this.N - 1; }
   // despeja volume (m³) num disco
   add(x, z, vol, r = .2) {
-    const C = this.C, i0 = Math.floor((x - r) / C), i1 = Math.floor((x + r) / C), j0 = Math.floor((z - r) / C), j1 = Math.floor((z + r) / C), hit = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (this.inside(i, j) && ((i + .5) * C - x) ** 2 + ((j + .5) * C - z) ** 2 <= (r + C * .5) ** 2 && this.kind[this.id(i, j)] === 0) hit.push(this.id(i, j));
+    const C = this.C, i0 = Math.floor((x - r) / C), i1 = Math.floor((x + r) / C), j0 = Math.floor((z - r) / C), j1 = Math.floor((z + r) / C), hit = []; this.garante(i0 - 1, j0 - 1, i1 + 1, j1 + 1); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (this.inside(i, j) && ((i + .5) * C - x) ** 2 + ((j + .5) * C - z) ** 2 <= (r + C * .5) ** 2 && this.kind[this.id(i, j)] === 0) hit.push(this.id(i, j));
     if (!hit.length) return false; for (const q of hit) this.d[q] += vol / (hit.length * C * C); const B = this.box; this.box = B ? [Math.min(B[0], i0), Math.min(B[1], j0), Math.max(B[2], i1), Math.max(B[3], j1)] : [i0, j0, i1, j1]; return true;
+  }
+  // água que sai pelo pé de uma coluna de raio r: entra num anel, já correndo para fora a v m/s
+  jorra(x, z, vol, r, v) {
+    const { C } = this, R = r + C, l = []; let soma = 0; const a = [Math.floor((x - R) / C), Math.floor((z - R) / C), Math.floor((x + R) / C), Math.floor((z + R) / C)]; this.garante(a[0] - 1, a[1] - 1, a[2] + 1, a[3] + 1);
+    for (let j = a[1]; j <= a[3]; j++) for (let i = a[0]; i <= a[2]; i++) { const dx = (i + .5) * C - x, dz = (j + .5) * C - z, D = Math.hypot(dx, dz), q = this.id(i, j); if (D > R || !this.inside(i, j) || this.kind[q]) continue; const k = .15 + (D / r) ** 2; soma += k; l.push([q, k, dx / (D || 1), dz / (D || 1), Math.min(1, D / r)]); }
+    if (!l.length) return; for (const [q, k, nx, nz, D] of l) { const w = vol * k / soma / (C * C), m = w / (this.d[q] + w); this.d[q] += w; this.ux[q] += (nx * v * D - this.ux[q]) * m; this.uz[q] += (nz * v * D - this.uz[q]) * m; }
+    const B = this.box; this.box = B ? [Math.min(B[0], a[0]), Math.min(B[1], a[1]), Math.max(B[2], a[2]), Math.max(B[3], a[3])] : a;
   }
   at(x, z) { const i = Math.floor(x / this.C), j = Math.floor(z / this.C); if (!this.box || !this.inside(i, j)) return null; const q = this.id(i, j), d = this.d[q]; return d > .02 ? { d, s: this.b[q] + d, vx: this.vx[q], vz: this.vz[q] } : null; }
   step(dt, lawn) {
-    this.mesh.visible = !!this.box; if (!this.box) return; const { N, C, b, d, fl, fr, ft, fb, vx, vz, kind, data, G } = this, sub = dt > .02 ? 3 : 2, h = Math.min(dt, .04) / sub, soak = Math.exp(-.07 * dt), dry = .006 * dt;
-    let [x0, z0, x1, z1] = this.box; const lo = (a, m) => Math.max(a, m + 1), hi = (a, m) => Math.min(a, m + N - 2);
+    this.mesh.visible = !!this.box; if (!this.box) return; const { N, C, b, d, fx, fz, cabe, vx, vz, kind, data, G } = this, sub = dt > .02 ? 4 : 2, h = Math.min(dt, .04) / sub, soak = Math.exp(-.12 * dt), dry = .011 * dt, k = h / C, lim = .5 / k, seco = 1e-4;
+    let [x0, z0, x1, z1] = this.box; this.garante(x0 - sub - 2, z0 - sub - 2, x1 + sub + 2, z1 + sub + 2); const lo = (a, m) => Math.max(a, m + 1), hi = (a, m) => Math.min(a, m + N - 2);
     for (let s = 0; s < sub; s++) {
-      x0 = lo(x0 - 1, this.ox); z0 = lo(z0 - 1, this.oz); x1 = hi(x1 + 1, this.ox); z1 = hi(z1 + 1, this.oz); const K = h * G * C, V = C * C / h, fk = Math.exp(-.55 * h);
+      x0 = lo(x0 - 1, this.ox); z0 = lo(z0 - 1, this.oz); x1 = hi(x1 + 1, this.ox); z1 = hi(z1 + 1, this.oz); const { ux, uz, nx, nz } = this;
+      // velocidade na divisa entre q e p: inércia (diferença contra a corrente), desnível e atrito, que cresce em água fina
+      const face = (q, p, U, W, atras, frente, um, dois) => {
+        if (kind[q] === 1 || kind[p] === 1) return 0; const dq = d[q], dp = d[p]; if (dq < seco && dp < seco) return 0; const Hq = b[q] + dq, Hp = b[p] + dp; if ((dp < seco && b[p] >= Hq) || (dq < seco && b[q] >= Hp)) return 0;
+        const e = Math.max(-.5, Math.min(.5, Hp - Hq)); U -= k * (U * (U > 0 ? U - atras : frente - U) + W * (W > 0 ? U - um : dois - U) + G * e); const f = Math.max(.03, U > 0 ? dq : dp); U /= 1 + h * (.35 + .03 * Math.abs(U) / f); return U > lim ? lim : U < -lim ? -lim : U;
+      };
       for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N, rb = mod(j + 1, N) * N; for (let i = x0; i <= x1; i++) {
-        const c = mod(i, N), q = r0 + c, w = d[q]; if (w < 1e-5) { fl[q] = fr[q] = ft[q] = fb[q] = 0; continue; } const H = b[q] + w, l = r0 + (c ? c - 1 : N - 1), r = r0 + (c === N - 1 ? 0 : c + 1), t = rt + c, u = rb + c, a = K * Math.min(1, w * 12 + .12), D = fk * Math.min(1, .86 + w * 3);
-        let A = Math.max(0, fl[q] * D + a * (H - b[l] - d[l])), B = Math.max(0, fr[q] * D + a * (H - b[r] - d[r])), T = Math.max(0, ft[q] * D + a * (H - b[t] - d[t])), U = Math.max(0, fb[q] * D + a * (H - b[u] - d[u])); const sum = A + B + T + U, m = sum > 0 ? Math.min(1, w * V / sum) : 0; fl[q] = A * m; fr[q] = B * m; ft[q] = T * m; fb[q] = U * m;
+        const c = mod(i, N), cl = c ? c - 1 : N - 1, cr = c === N - 1 ? 0 : c + 1, q = r0 + c, l = r0 + cl, r = r0 + cr, t = rt + c, u = rb + c;
+        nx[q] = i === x1 ? 0 : face(q, r, ux[q], (uz[q] + uz[t] + uz[r] + uz[rt + cr]) * .25, ux[l], ux[r], ux[t], ux[u]);
+        nz[q] = j === z1 ? 0 : face(q, u, uz[q], (ux[q] + ux[l] + ux[u] + ux[rb + cl]) * .25, uz[t], uz[u], uz[l], uz[r]);
       } }
-      for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N, rb = mod(j + 1, N) * N; for (let i = x0; i <= x1; i++) {
-        const c = mod(i, N), q = r0 + c, l = r0 + (c ? c - 1 : N - 1), r = r0 + (c === N - 1 ? 0 : c + 1), t = rt + c, u = rb + c, L = fr[l] - fl[q], Rr = fr[q] - fl[r], Tt = fb[t] - ft[q], Uu = fb[q] - ft[u]; const w0 = d[q], w = Math.max(0, w0 + (L - Rr + Tt - Uu) / V); d[q] = w; const m = (w0 + w) * .5 * C; if (m > .001) { vx[q] = Math.max(-7, Math.min(7, (L + Rr) * .5 / m)); vz[q] = Math.max(-7, Math.min(7, (Tt + Uu) * .5 / m)); } else vx[q] = vz[q] = 0;
-      } }
+      this.ux = nx; this.uz = nz; this.nx = ux; this.nz = uz;
+      // cada célula só entrega a água que tem; a vazão usa a profundidade de onde a água vem
+      for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N; for (let i = x0; i <= x1; i++) { const c = mod(i, N), q = r0 + c, sai = k * (Math.max(0, nx[q]) + Math.max(0, nz[q]) + (i > x0 ? Math.max(0, -nx[r0 + (c ? c - 1 : N - 1)]) : 0) + (j > z0 ? Math.max(0, -nz[rt + c]) : 0)); cabe[q] = sai > 1 ? 1 / sai : 1; } }
+      for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rb = mod(j + 1, N) * N; for (let i = x0; i <= x1; i++) { const c = mod(i, N), q = r0 + c, r = r0 + (c === N - 1 ? 0 : c + 1), u = rb + c, U = nx[q], W = nz[q]; fx[q] = U > 0 ? U * d[q] * cabe[q] : U < 0 ? U * d[r] * cabe[r] : 0; fz[q] = W > 0 ? W * d[q] * cabe[q] : W < 0 ? W * d[u] * cabe[u] : 0; } }
+      for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N; for (let i = x0; i <= x1; i++) { const c = mod(i, N), q = r0 + c; d[q] = Math.max(0, d[q] + k * ((i > x0 ? fx[r0 + (c ? c - 1 : N - 1)] : 0) - fx[q] + (j > z0 ? fz[rt + c] : 0) - fz[q])); } }
+      // crista que passou do ponto: célula mais alta que as duas vizinhas, com queda brusca de um lado, cede o excesso a esse lado
+      for (let j = z0 + 1; j < z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N, rb = mod(j + 1, N) * N; for (let i = x0 + 1; i < x1; i++) { const c = mod(i, N), q = r0 + c; if (d[q] < .02 || kind[q] === 1) continue; for (let e = 0; e < 2; e++) {
+        const m = e ? rt + c : r0 + (c ? c - 1 : N - 1), p = e ? rb + c : r0 + (c === N - 1 ? 0 : c + 1); if (kind[m] === 1 || kind[p] === 1) continue; const H = b[q] + d[q], dm = H - b[m] - d[m], dp = H - b[p] - d[p]; if (dm <= 0 || dp <= 0 || Math.max(dm, dp) < .03) continue; const x = Math.min(d[q], (dm + dp) * .16), a = x * dm / (dm + dp); d[q] -= x; d[m] += a; d[p] += x - a; } } }
     }
+    for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N; for (let i = x0; i <= x1; i++) { const c = mod(i, N), q = r0 + c; vx[q] = Math.max(-7, Math.min(7, (this.ux[q] + this.ux[r0 + (c ? c - 1 : N - 1)]) * .5)); vz[q] = Math.max(-7, Math.min(7, (this.uz[q] + this.uz[rt + c]) * .5)); } } // é esta que empurra jogador e inimigos
     let nx0 = 1e9, nz0 = 1e9, nx1 = -1e9, nz1 = -1e9;
     for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
       const q = this.id(i, j), o = q * 4; let w = d[q]; if (w > 0) { w = Math.max(0, w * soak - dry); if (kind[q] === 2 || i === this.ox + 1 || j === this.oz + 1 || i === this.ox + N - 2 || j === this.oz + N - 2) w = 0; d[q] = w; } if (w > .002) { if (i < nx0) nx0 = i; if (i > nx1) nx1 = i; if (j < nz0) nz0 = j; if (j > nz1) nz1 = j; }
-      if (kind[q] === 1 || w <= .002) { let sy = 0, sd = 0, n = 0; for (const p of [this.id(i - 1, j), this.id(i + 1, j), this.id(i, j - 1), this.id(i, j + 1)]) if (d[p] > .002 && kind[p] !== 1) { sy += b[p] + d[p]; sd += d[p]; n++; } data[o] = n ? (kind[q] === 1 ? sy / n : Math.min(b[q], sy / n)) : b[q] - .05; data[o + 1] = kind[q] === 1 && n ? sd / n : 0; data[o + 2] = data[o + 3] = 0; }
-      else { data[o] = b[q] + w; data[o + 1] = w; data[o + 2] = vx[q]; data[o + 3] = vz[q]; if (lawn && w > .03 && Math.random() < .03) lawn.stamp((i + .5) * C, (j + .5) * C, .4, Math.min(.6, w * 1.5), vx[q] * .5, vz[q] * .5); }
+      if (kind[q] === 1 || w <= .002) { let sy = 0, sd = 0, n = 0; for (const p of [this.id(i - 1, j), this.id(i + 1, j), this.id(i, j - 1), this.id(i, j + 1)]) if (d[p] > .002 && kind[p] !== 1) { sy += b[p] + d[p]; sd += d[p]; n++; } data[o] = n ? (kind[q] === 1 ? sy / n : Math.min(b[q], sy / n)) : this.chao[q] - .05; data[o + 1] = kind[q] === 1 && n ? sd / n : 0; data[o + 2] = data[o + 3] = 0; }
+      else { let H = b[q] + w, a = 0, n = 0; for (const p of [this.id(i - 1, j), this.id(i + 1, j), this.id(i, j - 1), this.id(i, j + 1)]) if (d[p] > .002 && kind[p] !== 1 && Math.abs(b[p] - b[q]) < .2) { a += b[p] + d[p]; n++; } if (n) H += (a / n - H) * .5; data[o] = Math.max(H, b[q] + .004); data[o + 1] = w; /* a malha mostra a superfície alisada entre as vizinhas */ data[o + 2] = vx[q]; data[o + 3] = vz[q]; if (lawn && w > .03 && Math.random() < .03) lawn.stamp((i + .5) * C, (j + .5) * C, .4, Math.min(.6, w * 1.5), vx[q] * .5, vz[q] * .5); }
     }
-    this.box = nx1 >= nx0 ? [nx0, nz0, nx1, nz1] : null; this.tex.needsUpdate = true;
+    this.box = nx1 >= nx0 ? [nx0, nz0, nx1, nz1] : null; this.tex.needsUpdate = true; if (!this.box) for (const k of ['ux', 'uz', 'nx', 'nz']) this[k].fill(0); // secou: a próxima água começa parada
   }
 }
 
@@ -102,6 +150,30 @@ export const cupMaterial = (x, y0, z, r, cup) => new THREE.ShaderMaterial({
     else { c=vol(vW,refract(d,n,.75)); float m=smoothstep(.05,.0,s-vW.y); c=mix(c,vec3(.8,.97,1.),m*.45); c*=1.-.25*smoothstep(.05,.09,s-vW.y)*smoothstep(.16,.09,s-vW.y); }
     gl_FragColor=vec4(c,1.); }` });
 
+/* Coluna de água sem vidro: uma superfície de revolução que começa cilíndrica, arredonda, alarga e some no chão.
+   Usa o mesmo aspecto da água do chão, para uma virar a outra sem emenda. */
+const quedaGeo = (() => { let g; return () => { if (g) return g; g = new THREE.PlaneGeometry(1, 1, 72, 34); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, (p.getX(i) + .5) * Math.PI * 2, .5 - p.getY(i), 0); return g; }; })();
+export class Queda {
+  constructor(scene) {
+    const u = this.u = { c: { value: new THREE.Vector3() }, R: { value: 1 }, H: { value: .001 }, p: { value: 9 }, k: { value: 0 }, inc: { value: new THREE.Vector2() }, uTime, nt, liveEnv, fundo, tela, sun: { value: SUN } };
+    const m = this.mesh = new THREE.Mesh(quedaGeo(), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: false, uniforms: u,
+      vertexShader: `uniform vec3 c; uniform float R,H,p,k,uTime; uniform vec2 inc; varying vec3 vW,vN; varying vec2 vS; ${NOISE}
+        void main(){ float a=position.x,t=position.y*1.5708,e=2./p; vec2 d=vec2(cos(a),sin(a)); float s=pow(max(sin(t),0.),e),y=pow(max(cos(t),0.),e); float n=noise(d*2.1+vec2(3.,y*1.6-uTime*2.5))-.5,q=noise(d*4.7+vec2(y*2.5-uTime*4.,9.))-.5,g=smoothstep(0.,.35,k);
+          float rr=R*s*(1.+g*(n*.3+q*.14)*s),yy=H*y*(1.+g*(noise(d*s*2.3+uTime*1.7)-.5)*.5); vec3 w=c+vec3(d.x*rr,yy,d.y*rr); w.y+=dot(inc,d*rr)*(1.-y); vW=w; vS=vec2(a,y); vN=normalize(vec3(d.x*pow(s,p-1.)/R,pow(y,p-1.)/max(H,.05),d.y*pow(s,p-1.)/R)+1e-5); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+      fragmentShader: `uniform float k,H,R,uTime; uniform vec3 sun; uniform samplerCube liveEnv; varying vec3 vW,vN; varying vec2 vS; ${NOISE} ${AGUA}
+        // relevo medido em metros no espaço, e não na forma da coluna: ela alarga e o desenho não estica junto
+        float n3(vec3 p){ float i=floor(p.y),f=p.y-i; f=f*f*(3.-2.*f); return mix(noise(p.xz+i*vec2(37.,17.)),noise(p.xz+(i+1.)*vec2(37.,17.)),f); }
+        float rel(vec3 w){ w.y+=k*k*2.2; return n3(w*vec3(1.3,.7,1.3)+vec3(0.,uTime*.8,0.))*.68+n3(w.zyx*vec3(2.9,1.7,2.9)+vec3(uTime*.7,uTime*1.4,0.))*.32; }
+        void main(){ vec3 V=cameraPosition-vW; float D=length(V); V/=D; vec3 n=normalize(vN),w=vW; float e=.12,h=rel(w); vec3 gr=vec3(rel(w+vec3(e,0.,0.)),rel(w+vec3(0.,e,0.)),rel(w+vec3(0.,0.,e)))-h; gr/=e; gr-=n*dot(gr,n); vec3 liso=n; n=normalize(n-gr*(.12+.34*smoothstep(0.,.4,k))); bool dentro=dot(n,V)<0.; if(dentro)n=-n;
+          float nv=max(dot(n,V),0.),F=.02+.98*pow(1.-nv,5.); vec3 r=reflect(-V,n); r.y=abs(r.y); vec2 dv=-(viewMatrix*vec4(mix(dentro?-liso:liso,n,.45),0.)).xy*vec2(tela.y/tela.x,1.)*.3*min(R,H+.2)/max(D,2.);
+          float esp=min(2.*R*nv,H*1.2+.15)*.34; vec3 cor=mix(atraves(dv,dentro?.1:esp),textureLod(liveEnv,r,.5).rgb,min(F,.85))+brilho(r,sun);
+          // água batida: um véu claro no pé e nas cristas do relevo, sem pontos soltos
+          float veu=smoothstep(.55,1.05,h+(n3(w*vec3(5.,2.2,5.)+vec3(0.,uTime*4.,0.))-.5)*.3+(1.-vS.y)*.3)*smoothstep(.1,.6,k); cor=mix(cor,vec3(.86,.98,1.),veu*.4);
+          gl_FragColor=vec4(cor,smoothstep(0.,mix(.01,.3,smoothstep(.05,.4,k)),vS.y)*smoothstep(1.,.72,k)); }` }));
+    m.onBeforeRender = copiaFundo; m.layers.set(1); m.frustumCulled = false; m.renderOrder = 2; m.onAfterRender = () => { if (!this.on) m.visible = false; }; scene.add(m); // desenhada uma vez, sem tamanho, só para compilar no carregamento
+  }
+  mostra(on) { this.on = this.mesh.visible = on; }
+}
 /* Jatos: um tubo contínuo em arco balístico por furo. */
 export class Jets {
   constructor(scene, N = 90) {
