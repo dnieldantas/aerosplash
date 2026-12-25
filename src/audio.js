@@ -64,7 +64,15 @@ export class Audio {
   // tanque se refazendo: vidro que canta subindo, depois água enchendo num tom que sobe
   regrow(up) { if (!this.c) return; const b = this.bus(.3, 1.4, .5), d = up ? .6 : 0; if (up) { this.osc(b, 320, 1240, .7, .2, { a: .1 }); this.osc(b, 643, 2490, .7, .08, { a: .1 }); this.air(b, 'highpass', 3000, 8000, .7, .5, .18, 0, .2); } this.air(b, 'bandpass', 380, 1500, 1.6, 1.5, .55, d, .25); for (let i = 0; i < 9; i++) this.osc(b, 230 + i * 45, 420 + i * 85, .09, .14, { at: d + .1 + i * .15 + Math.random() * .05, a: .01 }); }
   ping() { this.tone(1175, 1175, .6, .06, 'sine', 0, true); this.tone(1760, 1760, .8, .05, 'sine', .07, true); }
-  jump(k = 0) { this.tone(300 + k * 130, 640 + k * 200, .16, .13); } land() { this.noise(260, 1, .12, .2, 'lowpass'); } step() { this.noise(900, 1.5, .04, .035); }
+  jump(k = 0) { this.tone(300 + k * 130, 640 + k * 200, .16, .13); } land() { this.noise(260, 1, .12, .2, 'lowpass'); }
+  // passo: onde = 'grama' (terra fofa), 'piso' (batida oca) ou 'vidro' (toque que ressoa); k de 0 a 1 pela velocidade. Os pés alternam e nenhum passo sai igual
+  step(onde = 'grama', k = .5) {
+    if (!this.c) return; const p = this.pe = !this.pe, r = (p ? 1 : .9) * (.94 + Math.random() * .12), b = this.bus((.135 + k * .135) * (.85 + Math.random() * .3), onde === 'grama' ? 1.1 : 1.6, onde === 'grama' ? 0 : .12);
+    // grama: pé afundando em terra fofa; tudo grave e de ataque macio, porque é o som que mais se repete no jogo. Agudo aqui soa a vidro
+    if (onde === 'grama') { const f = .85 + Math.random() * .3, m = this.c.createBiquadFilter(); m.type = 'lowpass'; m.frequency.value = 620; m.Q.value = .4; m.connect(b); this.osc(b, 98 * r, 54, .08, .22, { a: .01 }); this.air(m, 'bandpass', 330 * r * f, 190, .6, .1, 1.9, 0, .014); this.air(m, 'bandpass', 640 * f, 360, .6, .1 + k * .03, .85, .028, .03); }
+    else if (onde === 'piso') { this.osc(b, 230 * r, 92, .07, .8); this.air(b, 'bandpass', 1500 * r, 600, 1, .05, .9); this.air(b, 'highpass', 4200, 3000, .7, .016, .3); }
+    else { this.osc(b, 260 * r, 120, .05, .55); this.osc(b, 1480 * r, 1440 * r, .16, .22); this.osc(b, 2630 * r, 2600 * r, .09, .1); this.air(b, 'highpass', 5000, 3500, .7, .018, .4); }
+  }
   thrust() { this.noise(620, .7, .2, .1, 'lowpass', 260); }
   dash() { this.noise(700, .8, .28, .3, 'bandpass', 2600); } pad() { this.tone(240, 1250, .4, .2, 'sine', 0, true); } hurt() { this.tone(230, 90, .25, .25, 'triangle'); } empty() { this.tone(190, 170, .06, .08, 'square'); }
   boom() { this.noise(420, .7, .6, .6, 'lowpass', 90); this.tone(170, 45, .5, .4); for (let i = 0; i < 5; i++) this.tone(500 + i * 170, 1100 + i * 200, .1, .06, 'sine', i * .04); }
