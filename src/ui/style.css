@@ -23,6 +23,9 @@ b{font-weight:400;font-variant-numeric:tabular-nums}
 #vitals{left:1.1rem;bottom:1.1rem;width:13rem;padding:.55rem .8rem .55rem .65rem}
 .row{display:flex;align-items:center;gap:.45rem;margin-bottom:.32rem}.row b{width:2.1rem;text-align:right;font-size:.78rem}
 .ic{width:1rem;height:1rem;color:#7fcf1f}.row+.row .ic{color:#2cb8ea}
+/* fôlego: quanto falta para afundar; só aparece depois de entrar no mar */
+#boia{height:.3rem;margin:.32rem 0 0 1.45rem;width:6.4rem;border-radius:1rem;background:#dfe7ec;overflow:hidden;opacity:0;transition:opacity .3s}#boia i{display:block;height:100%;border-radius:1rem;background:linear-gradient(#d9f6ff,#7fd9ff)}#boia.fim i{background:linear-gradient(#ffb48a,#ff6a3a)}
+#terra{position:absolute;left:0;bottom:calc(100% + 2.1rem);margin:0;padding:.35rem .9rem .42rem;border-radius:2rem;background:#fffffff0;border:.14rem solid #ffb02e;color:var(--ink);font-size:.72rem;white-space:nowrap;opacity:0;transform:scale(.6);transform-origin:left bottom;transition:opacity .2s,transform .35s cubic-bezier(.3,1.9,.5,1)}#terra.v{opacity:1;transform:none}
 #dashes{display:flex;gap:.35rem;padding-left:1.45rem;margin-top:.45rem}
 #dashes i{width:1.5rem;height:.42rem;border-radius:1rem;background:linear-gradient(#aeeeff,#34beed);box-shadow:0 0 0 .08rem #9adcf2;transition:opacity .2s}#dashes i.off{background:#d5dfe5;box-shadow:0 0 0 .08rem var(--line)}
 #info{right:1.1rem;top:1.1rem;display:flex;padding:.32rem .3rem .4rem}#info div{display:flex;align-items:baseline;gap:.45rem;padding:0 .75rem}#info div+div{border-left:.1rem solid #dbe4ea}#info b{font-size:.92rem}#info small{font-size:.68rem}
@@ -34,6 +37,8 @@ b{font-weight:400;font-variant-numeric:tabular-nums}
 #arms img{width:90%;height:1.8rem;object-fit:contain;opacity:.62;transition:opacity .16s}#arms .on img{opacity:1}
 #arms p{position:absolute;left:50%;bottom:calc(100% + .5rem);translate:-50%;white-space:nowrap;font-size:.95rem;color:#fff;text-shadow:0 1px 5px #003a60,0 0 3px #003a60;opacity:0}#arms p small{margin-left:.5rem;color:#fff;font-size:.8rem}#arms p.v{animation:nome 1.900s ease-out}@keyframes nome{0%{opacity:0}8%,70%{opacity:1}100%{opacity:0}}
 .scoped #arms,.scoped #flow{opacity:0}
+/* de onde veio o golpe: um arco fino em volta da mira */
+#dano{position:absolute;left:50%;top:50%;width:0;height:0}#dano svg{position:absolute;left:-25vh;top:-25vh;width:50vh;height:50vh;opacity:0;overflow:visible;will-change:transform,opacity}
 #cross{--g:10px;--s:1;--k:0px;--q:0;position:absolute;left:50%;top:50%;width:0;height:0;filter:drop-shadow(0 0 1.5px #003a60) drop-shadow(0 0 1px #003a60b0)}
 #cross svg{position:absolute;left:-150px;top:-150px;width:300px;height:300px;overflow:visible;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round}
 #cross *{vector-effect:non-scaling-stroke}#cross .f{fill:#fff;stroke:none}#cross .a{stroke:#5fe6ff}#cross .l{stroke:#c3f53c}#cross .lf{fill:#c3f53c;stroke:none}

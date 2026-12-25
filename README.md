@@ -22,6 +22,7 @@ Shooter em terceira pessoa com estética Frutiger Aero. Three.js + Electron, tud
 | `src/reticles.js` | retícula de cada arma |
 | `src/player.js` | movimento e câmera |
 | `src/enemies.js` | comportamento dos inimigos de vidro |
+| `src/shots.js` | aparência dos tiros de cada arma |
 | `src/foes.js` | tipos de inimigo, armas deles e montagem das ondas |
 | `src/main.js` | entrada, tiro, ondas, lobby, HUD |
 | `src/ui/` | menu, configurações, estilo, logo 3D com água dentro e fonte Michroma (licença OFL 1.1) |

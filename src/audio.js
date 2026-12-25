@@ -25,13 +25,22 @@ export class Audio {
   osc(b, f0, f1, t, v, { at = 0, type = 'sine', a = .002, hold = 0, fm = 0, ratio = 1.5 } = {}) { const c = this.c, n = c.currentTime + at, o = c.createOscillator(), g = c.createGain(), e = n + hold + t; o.type = type; o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(f1, e); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + a); if (hold) g.gain.setValueAtTime(v, n + a + hold); g.gain.exponentialRampToValueAtTime(.0001, e); if (fm) { const m = c.createOscillator(), mg = c.createGain(); m.frequency.value = f0 * ratio; mg.gain.setValueAtTime(f0 * fm, n); mg.gain.exponentialRampToValueAtTime(1, e); m.connect(mg).connect(o.frequency); m.start(n); m.stop(e); } o.connect(g).connect(b); o.start(n); o.stop(e + .02); }
   air(b, type, f0, f1, q, t, v, at = 0, a = .001) { const n = this.c.currentTime + at, s = this.src(n), l = this.c.createBiquadFilter(), g = this.c.createGain(); l.type = type; l.Q.value = q; l.frequency.setValueAtTime(f0, n); l.frequency.exponentialRampToValueAtTime(f1, n + t); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + a); g.gain.exponentialRampToValueAtTime(.0001, n + a + t); s.connect(l).connect(g).connect(b); s.stop(n + a + t + .02); }
   fire(i, k = 0) { if (this.c) this['w' + i](k, .96 + Math.random() * .08); }
-  // Droplet: estalo seco, soco curto e uma gota que "pinga" para cima
-  w0(k, r) { const b = this.bus(.62, 2.6, .22); this.air(b, 'highpass', 5200, 2600, .7, .022, .9); this.osc(b, 340 * r, 62, .11, 1); this.air(b, 'bandpass', 2300 * r, 520, 1.1, .1, .75); this.osc(b, 520 * r, 1750 * r, .075, .42, { at: .035, a: .006 }); this.osc(b, 900 * r, 2500 * r, .05, .16, { at: .085, a: .005 }); }
-  // Squirt: jato contínuo; cada tiro só mantém a torneira aberta, com gorgolejo por cima
-  w1(k, r) {
-    const c = this.c, n = c.currentTime; if (!this.jet) { const s = c.createBufferSource(), f = c.createBiquadFilter(), h = c.createBiquadFilter(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); s.buffer = this.nb; s.loop = true; f.type = 'bandpass'; f.frequency.value = 2700; f.Q.value = .9; h.type = 'peaking'; h.frequency.value = 850; h.Q.value = 3; h.gain.value = 13; l.frequency.value = 17; lg.gain.value = 650; l.connect(lg).connect(f.frequency); l.start(); g.gain.value = 0; s.connect(f).connect(h).connect(g).connect(this.out); s.start(); this.jet = g; this.jetT = -1; }
-    const g = this.jet.gain; if (n - this.jetT > .2) { const b = this.bus(.3, 2); this.air(b, 'bandpass', 900, 3400, 1.2, .08, .9); this.osc(b, 260, 700, .07, .5); } this.jetT = n; g.cancelScheduledValues(n); g.setTargetAtTime(.3, n, .012); g.setTargetAtTime(0, n + .075, .035);
-    if (Math.random() < .55) { const f = (420 + Math.random() * 700) * r; this.tone(f, f * 1.7, .045, .05); }
+  // Droplet: tiro de pistola com silenciador; estalo, soco no peito, sopro de pressão e o ferrolho voltando
+  w0(k, r) { const b = this.bus(.72, 3.6, .2); this.air(b, 'highpass', 4200, 1800, .7, .018, 1.3); this.osc(b, 190 * r, 46, .13, 1.5); this.air(b, 'lowpass', 5200 * r, 320, .9, .11, 1.5); this.air(b, 'bandpass', 1700 * r, 750, 1, .06, 1); this.osc(b, 1500 * r, 210, .045, .45); this.air(b, 'bandpass', 2600, 1100, .7, .2, .16, .05, .02); this.air(b, 'bandpass', 3400, 2900, 3, .02, .5, .075); this.air(b, 'bandpass', 2300, 1900, 3, .025, .42, .115); }
+  // ruído branco estéreo para o jato; a forma do som vem dos filtros, então criar isto custa poucos milissegundos
+  spray() { const c = this.c, n = c.sampleRate * 3 | 0, B = c.createBuffer(2, n, c.sampleRate); for (let h = 0; h < 2; h++) { const d = B.getChannelData(h); for (let i = 0; i < n; i++) d[i] = Math.random() * .5 - .25; } return B; }
+  // Squirt: um som só, contínuo; abre quando o gatilho é apertado e fecha quando é solto. Os disparos não tocam nada
+  w1() {}
+  jet(on) {
+    if (!this.c || on === !!this.jetOn || (on && this.c.state !== 'running' && !this.c.startRendering)) return; this.jetOn = on; const c = this.c, n = c.currentTime;
+    // água sob alta pressão num bico fino: chiado agudo, estreito e firme, sem grave nem borbulho; o bico assobia de leve
+    if (!this.jetG) {
+      const s = c.createBufferSource(), g = c.createGain(), F = (type, f, q, v = 0) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = v; return b; };
+      const hp = F('highpass', 1300, .6), body = F('peaking', 3400, .9, 8), top = F('lowpass', 9500, .5), nz = F('bandpass', 2500, 9), ng = c.createGain(); ng.gain.value = .9; s.buffer = this.spray(); s.loop = true; g.gain.value = 0;
+      s.connect(hp).connect(body).connect(top).connect(g); s.connect(nz).connect(ng).connect(g); g.connect(this.out); s.start(); this.jetG = g.gain; this.jetF = [[body.frequency, 3400, 1500], [nz.frequency, 2500, 1100], [top.frequency, 9500, 2600]];
+    }
+    // a pressão sobe e cai depressa: abre com um "tss" e fecha seco
+    for (const [a, v, t] of [[this.jetG, on ? .3 : 0, on ? .012 : .035], ...this.jetF.map(([a, x, y]) => [a, on ? x : y, on ? .03 : .05])]) { a.cancelAndHoldAtTime(n); a.setTargetAtTime(v, n, t); }
   }
   // Tide: pistão de água; batida grave e alternada, com um tique mecânico
   w2(k, r) { const e = this.tp = !this.tp, m = e ? 1 : .89, b = this.bus(.3, 3); this.osc(b, 230 * m * r, 58, .075, 1.1); this.air(b, 'bandpass', 1500 * m * r, 420, 1, .07, .95); this.air(b, 'highpass', 6500, 4000, .7, .014, .55); this.osc(b, 1350 * m, 1150 * m, .018, .22, { type: 'square', at: .038 }); this.osc(b, 380 * r, 820 * r, .045, .24, { at: .022, a: .005 }); }
@@ -47,6 +56,14 @@ export class Audio {
   swap() { this.tone(520, 880, .07, .08); this.noise(2600, 2, .05, .1); }
   crack() { this.noise(5200, 2, .05, .22, 'highpass'); this.tone(2600 + Math.random() * 1600, 1900, .12, .05, 'triangle'); }
   smash(k = .6) { this.noise(3000, .6, .5, .5 * k, 'highpass', 6500); this.noise(700, .8, .8, .5 * k, 'lowpass', 180); for (let i = 0; i < 12; i++) this.tone(1800 + Math.random() * 4200, 1500 + Math.random() * 3000, .1 + Math.random() * .3, .045 * k, 'sine', Math.random() * .4, true); }
+  // morte: tudo afunda num grave enquanto o vidro range; depois estoura e a água escorre
+  dying() { if (!this.c) return; const b = this.bus(.5, 2, .5); this.osc(b, 220, 38, 1, .9); this.osc(b, 440, 415, .8, .2, { type: 'triangle', a: .05 }); this.air(b, 'bandpass', 400, 2600, 4, .8, .5, 0, .5); }
+  shatter() { if (!this.c) return; const b = this.bus(.8, 2.6, .5); this.air(b, 'highpass', 2600, 6500, .6, .6, .9); this.osc(b, 130, 30, .6, 1.3); this.air(b, 'lowpass', 2600, 260, .8, 1.7, .9, .04, .06); this.smash(.8); for (let i = 0; i < 14; i++) this.tone(260 + Math.random() * 500, 600 + Math.random() * 800, .08, .07, 'sine', .3 + i * .1 + Math.random() * .06, true); [784, 622, 523, 392].forEach((f, i) => this.tone(f, f, 1.3, .07, 'sine', .9 + i * .28, true)); }
+  // afundando: borbulho grave
+  sink() { if (!this.c) return; this.noise(420, .8, .3, .22, 'lowpass', 160); for (let i = 0; i < 5; i++) { const f = 150 + Math.random() * 160; this.tone(f, f * 1.8, .09, .13, 'sine', i * .06 + Math.random() * .03); } }
+  // tanque se refazendo: vidro que canta subindo, depois água enchendo num tom que sobe
+  regrow(up) { if (!this.c) return; const b = this.bus(.3, 1.4, .5), d = up ? .6 : 0; if (up) { this.osc(b, 320, 1240, .7, .2, { a: .1 }); this.osc(b, 643, 2490, .7, .08, { a: .1 }); this.air(b, 'highpass', 3000, 8000, .7, .5, .18, 0, .2); } this.air(b, 'bandpass', 380, 1500, 1.6, 1.5, .55, d, .25); for (let i = 0; i < 9; i++) this.osc(b, 230 + i * 45, 420 + i * 85, .09, .14, { at: d + .1 + i * .15 + Math.random() * .05, a: .01 }); }
+  ping() { this.tone(1175, 1175, .6, .06, 'sine', 0, true); this.tone(1760, 1760, .8, .05, 'sine', .07, true); }
   jump(k = 0) { this.tone(300 + k * 130, 640 + k * 200, .16, .13); } land() { this.noise(260, 1, .12, .2, 'lowpass'); } step() { this.noise(900, 1.5, .04, .035); }
   dash() { this.noise(700, .8, .28, .3, 'bandpass', 2600); } pad() { this.tone(240, 1250, .4, .2, 'sine', 0, true); } hurt() { this.tone(230, 90, .25, .25, 'triangle'); } empty() { this.tone(190, 170, .06, .08, 'square'); }
   boom() { this.noise(420, .7, .6, .6, 'lowpass', 90); this.tone(170, 45, .5, .4); for (let i = 0; i < 5; i++) this.tone(500 + i * 170, 1100 + i * 200, .1, .06, 'sine', i * .04); }

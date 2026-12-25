@@ -119,7 +119,7 @@ const build = [
 // mira: tranco da retícula por tiro; cd: intervalo; n: jatos por disparo; rj: rajada; esp: dispersão (mira, quadril); ret: escala do desenho da retícula; rec: recuo
 export const WEAPONS = [
   { nome: 'Droplet', mira: 430, tipo: 'Precision pistol', cd: .2, dmg: 24, vel: 110, r: .1, vida: 1.4, esp: [.001, .005], rec: 1.6, zoom: 48, c: [.35, .95, 1, 1.4] },
-  { nome: 'Squirt', mira: 130, tipo: 'Water stream', cd: .05, dmg: 6, vel: 58, r: .075, vida: .55, esp: [.018, .034], rec: .45, zoom: 54, c: [.72, .55, 1, 1.3] },
+  { nome: 'Squirt', jato: 1, mira: 60, tipo: 'Water stream', cd: .05, dmg: 6, vel: 95, r: .075, vida: .36, grav: 1.5, esp: [.0015, .003], rec: .45, zoom: 54, c: [.72, .55, 1, 1.3] },
   { nome: 'Tide', mira: 340, tipo: 'Automatic', cd: .092, dmg: 11, vel: 95, r: .085, vida: 1.4, esp: [.003, .011], rec: 1, zoom: 48, c: [.35, .85, 1, 1.4] },
   { nome: 'Pulse', mira: 260, tipo: 'Three-round burst', cd: .4, rj: 3, dmg: 17, vel: 125, r: .1, vida: 1.4, esp: [.002, .007], rec: 1.1, zoom: 46, c: [.4, 1, 1, 1.9] },
   { nome: 'Hydro', mira: 300, ret: .36, tipo: '12 gauge', cd: .82, bomba: 1, kb: 1.5, cai: [7, 26, .25], n: 14, dmg: 11.5, eco: .7, vel: 72, r: .15, vida: .55, esp: [.07, .1], rec: 7, zoom: 54, c: [.3, .75, 1, 1.4] },
