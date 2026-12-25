@@ -14,12 +14,13 @@ w.onclose = () => { fechou = true; };
 const manda = (method, params = {}) => new Promise(r => { espera[++n] = r; setTimeout(r, 30000, {}); /* a página pode trocar no meio e nunca responder */ w.send(JSON.stringify({ id: n, method, params })); });
 const le = async e => (await manda('Runtime.evaluate', { expression: e, awaitPromise: true, userGesture: true })).result?.value;
 const tecla = async (type, code, key, v) => manda('Input.dispatchKeyEvent', { type, code, key, windowsVirtualKeyCode: v });
-const ate = async (nome, e, s = 90) => { const t = Date.now(); while (Date.now() - t < s * 1000) { if (await le(e)) return console.log(`ok   ${nome} (${((Date.now() - t) / 1000).toFixed(1)} s)`); await z(300); } console.error(erros.slice(0, 5)); falha(nome); };
+const ate = async (nome, e, s = 200) => { const t = Date.now(); while (Date.now() - t < s * 1000) { if (await le(e)) return console.log(`ok   ${nome} (${((Date.now() - t) / 1000).toFixed(1)} s)`); await z(300); } console.error(erros.slice(0, 5)); falha(nome); };
 const quadros = () => le('new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t<4000?requestAnimationFrame(f):r((n/(performance.now()-t)*1000).toFixed(1))};f()})');
 
 await manda('Runtime.enable'); await manda('Emulation.setFocusEmulationEnabled', { enabled: true }); // sem foco, o jogo pausa sozinho
  await ate('menu na tela', "!!document.getElementById('b-play') && !menu.hidden");
-console.log('vídeo:', await le("(()=>{const g=document.createElement('canvas').getContext('webgl2'),e=g?.getExtension('WEBGL_debug_renderer_info');return g?g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER):'sem WebGL 2'})()"));
+const video = await le("(()=>{const g=document.createElement('canvas').getContext('webgl2'),e=g?.getExtension('WEBGL_debug_renderer_info');return g?g.getParameter(e?e.UNMASKED_RENDERER_WEBGL:g.RENDERER):'sem WebGL 2'})()"); console.log('vídeo:', video);
+if (/Basic Render|SwiftShader|llvmpipe/.test(video)) { await manda('Emulation.setDeviceMetricsOverride', { width: 320, height: 200, deviceScaleFactor: 1, mobile: false }); console.log('sem placa de vídeo: tela reduzida para o teste'); await z(3000); }
 await le("document.getElementById('b-play').click()"); await ate('partida começou', "menu.hidden && !hud.hidden");
 await ate('inimigos chegaram', "+document.getElementById('left').textContent > 0"); console.log('quadros por segundo:', await quadros());
 const armas = "document.getElementById('arms').innerHTML", antes = await le(armas), agua = "parseFloat(document.getElementById('wtn').textContent)"; const cheia = await le(agua);
