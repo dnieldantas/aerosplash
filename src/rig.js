@@ -110,7 +110,7 @@ export class Rig {
     }
     this.shift = damp(this.shift || 0, shift, 14, dt); const gait = this.walk * (1 - free0), climb = -(nr.x * dx + nr.z * dz);
     const bob = up2 * .32 * (1 - free0);
-    const hipY = .64 + bob + this.squash - this.slide * .34 - this.surf * .08 - bd * .07 - Math.abs(bank) * .22 + bd * (s.board?.y || 0) - Math.min(sp, 14) * .007 * ground * (1 - bd * .75) - Math.abs(climb) * .12 + Math.sin(t * 2.1) * .012;
+    const hipY = .64 + bob + this.squash - this.slide * .34 - this.surf * .08 - bd * .07 - Math.abs(bank) * .22 + bd * ((s.board?.y || 0) - (s.board?.ar || 0) * .2) - Math.min(sp, 14) * .007 * ground * (1 - bd * .75) - Math.abs(climb) * .12 + Math.sin(t * 2.1) * .012;
     const T = c.set(this.lean.x, 0, this.lean.z).multiplyScalar(1 - .5 * this.slide); if (sp > .1) { T.x -= vx / sp * .55 * this.slide; T.z -= vz / sp * .55 * this.slide; } T.x += this.wn.x * this.wall * .85 + dx * this.dsh * .7 + fx * this.fold; T.z += this.wn.z * this.wall * .85 + dz * this.dsh * .7 + fz * this.fold;
     T.x += nr.x * .55 + dx * climb * .5 + rx * this.shift * .035 * ground; T.z += nr.z * .55 + dz * climb * .5 + rz * this.shift * .035 * ground; T.x += rx * this.turn * sp * -.004 * (1 - bd); T.z += rz * this.turn * sp * -.004 * (1 - bd);
     if (bd > .01) { const by = s.board.yaw, m = 1 - bd * .82; T.x = T.x * m - Math.cos(by) * bank * .95 - hs * .16 * bd; T.z = T.z * m + Math.sin(by) * bank * .95 - hc * .16 * bd; } // tronco ereto, peito um pouco à frente; na curva o corpo todo deita para dentro
@@ -126,7 +126,7 @@ export class Rig {
       let tx = (F.x - s.pos.x) / sc * sw + hc * w * side * free0, tz = (F.z - s.pos.z) / sc * sw - hs * w * side * free0, ty = F.h * sw;
       if (ground > .3) ty += (s.groundY ? THREE.MathUtils.clamp((s.groundY(s.pos.x + tx * sc, s.pos.z + tz * sc) - s.pos.y) / sc, -.45, .5) : 0) * ground * (1 - Math.max(this.surf, bd)); if (bd > .01) ty += bd * (.1 + s.board.y + Math.sin(s.board.pitch) * side * this.st * w);
       const up = THREE.MathUtils.clamp(s.vel.y / sc * .018, -.2, .2);
-      tx += this.air * (-vx * .02 + fx * side * .13); tz += this.air * (-vz * .02 + fz * side * .13); ty += this.air * (.02 + side * .09 - up * .4 + Math.max(0, up) * .9 * (side > 0 ? 1.5 : .5)); // sobe encolhendo um joelho, desce esticando
+      const solto = this.air * (1 - bd); tx += solto * (-vx * .02 + fx * side * .13); tz += solto * (-vz * .02 + fz * side * .13); ty += solto * (.02 + side * .09 - up * .4 + Math.max(0, up) * .9 * (side > 0 ? 1.5 : .5)); // sobe encolhendo um joelho, desce esticando; na prancha, os pés não saem dela
       tx -= dx * this.dsh * .6; tz -= dz * this.dsh * .6; ty += this.dsh * (.34 + side * .08);
       tx += this.slide * dx * (.55 + side * .1); tz += this.slide * dz * (.55 + side * .1); ty += this.slide * (.08 + (side > 0 ? .08 : 0));
       tx += this.surf * (1 - bd) * (hs * -side * .16); tz += this.surf * (1 - bd) * (hc * -side * .16);
