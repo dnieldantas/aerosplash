@@ -65,7 +65,7 @@ export class Audio {
   regrow(up) { if (!this.c) return; const b = this.bus(.3, 1.4, .5), d = up ? .6 : 0; if (up) { this.osc(b, 320, 1240, .7, .2, { a: .1 }); this.osc(b, 643, 2490, .7, .08, { a: .1 }); this.air(b, 'highpass', 3000, 8000, .7, .5, .18, 0, .2); } this.air(b, 'bandpass', 380, 1500, 1.6, 1.5, .55, d, .25); for (let i = 0; i < 9; i++) this.osc(b, 230 + i * 45, 420 + i * 85, .09, .14, { at: d + .1 + i * .15 + Math.random() * .05, a: .01 }); }
   ping() { this.tone(1175, 1175, .6, .06, 'sine', 0, true); this.tone(1760, 1760, .8, .05, 'sine', .07, true); }
   jump(k = 0) { this.tone(300 + k * 130, 640 + k * 200, .16, .13); } land() { this.noise(260, 1, .12, .2, 'lowpass'); }
-  // passo: onde = 'grama' (baque macio e folhas), 'piso' (batida oca) ou 'vidro' (toque que ressoa); k de 0 a 1 pela velocidade. Os pés alternam e nenhum passo sai igual
+  // passo: onde = 'grama' (terra fofa), 'piso' (batida oca) ou 'vidro' (toque que ressoa); k de 0 a 1 pela velocidade. Os pés alternam e nenhum passo sai igual
   step(onde = 'grama', k = .5) {
     if (!this.c) return; const p = this.pe = !this.pe, r = (p ? 1 : .9) * (.94 + Math.random() * .12), b = this.bus((.135 + k * .135) * (.85 + Math.random() * .3), onde === 'grama' ? 1.1 : 1.6, onde === 'grama' ? 0 : .12);
     // grama: pé afundando em terra fofa; tudo grave e de ataque macio, porque é o som que mais se repete no jogo. Agudo aqui soa a vidro
