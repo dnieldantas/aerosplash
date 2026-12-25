@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "vite build && electron .",
-    "app": "vite build && electron-builder --linux AppImage"
+    "app": "vite build && electron-builder --linux AppImage",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
     "electron": "^45.8.2",

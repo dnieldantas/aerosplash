@@ -6,6 +6,8 @@ Shooter em terceira pessoa com estética Frutiger Aero. Three.js + Electron, tud
 - `npm start`: compila e abre como aplicativo
 - `npm run app`: gera `release/AeroSplash-<versão>.AppImage`
 
+Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 `F11` alterna tela cheia. O argumento `--janela` abre em janela.
 
 | Arquivo | Conteúdo |
