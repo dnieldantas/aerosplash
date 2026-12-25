@@ -98,7 +98,7 @@ export class Rig {
     const anda = sp > .5 && free0 <= .6, meio = (1.9 * reach / Math.max(sp, .5) + dur) / 2; let pisa = -1; // meio: segundos entre um pé e o outro
     if (anda) {
       if (!this.anda) { const i = this.feet.findIndex(F => F.t < 1); this.vez = 1 - (i < 0 ? this.ult || 0 : i); this.falta = i < 0 ? 0 : Math.max(0, 1 - this.feet[i].t * this.feet[i].dur / meio); }
-      const F = this.feet[this.vez], o = this.feet[1 - this.vez]; this.falta -= dt / meio * (1 + THREE.MathUtils.clamp((F.d || 0) / reach - 1.15, 0, .5)); // pé esticado, como ao inverter a direção, apressa o ritmo dos dois
+      const F = this.feet[this.vez], o = this.feet[1 - this.vez]; this.falta -= dt / meio * (1 + THREE.MathUtils.clamp((F.d || 0) / reach - 1.15, 0, 1.6)); // pé esticado, como ao inverter a direção, apressa o ritmo dos dois
       if (this.falta <= 0 && F.t >= 1 && o.t > .5) { pisa = this.vez; this.vez = 1 - this.vez; this.falta = Math.max(.6, 1 + this.falta); }
     } else if (free0 <= .6 && this.feet.every(F => F.t >= 1)) { const [E, D] = this.feet, i = (D.d || 0) > (E.d || 0) ? 1 : 0; if (this.feet[i].d > .11) pisa = i; } // parado: ajeita um pé de cada vez
     this.anda = anda;
