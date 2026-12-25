@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rig, gelMaterial } from './rig.js';
 import { WEAPONS, makeGun, updateGun } from './weapons.js';
 import { efeitos } from './powers.js';
-import { WORLD_R, castWorld, contactN, groundAt, heightAt, pads, resolve, wallAt } from './world.js';
+import { castWorld, contactN, groundAt, heightAt, pads, resolve, solidAt, wallAt, WORLD_R } from './world.js';
 
 const RUN = 10.5, SURF = 16, damp = (x, y, k, dt) => x + (y - x) * (1 - Math.exp(-k * dt)), clamp = THREE.MathUtils.clamp;
 const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), t3 = new THREE.Vector3(), RAD = .4, H = 1.9;
@@ -16,7 +16,7 @@ export class Player {
   }
   // power-ups da partida: up guarda os níveis, k os valores já calculados
   power(id) { this.up[id] = (this.up[id] || 0) + 1; this.k = efeitos(this.up); if (id === 'vida') this.hp = Math.min(this.k.vida, this.hp + 25); if (id === 'impulso') this.dashes++; if (id === 'escudo') this.guard = 0; }
-  reset() { this.up = {}; this.k = efeitos(this.up); this.guard = 0; this.fuel = 0; this.thrust = false; this.dual(false); this.pos.set(0, 5.3, 12); this.vel.set(0, 0, 0); Object.assign(this, { yaw: 0, pitch: -.05, hp: 100, water: 100, grounded: true, onWater: false, coyote: 0, buf: 0, jumps: 1, dashes: 2, dashT: 0, dashCd: 0, sliding: false, slopeV: 0, inv: 0, fireCd: 0, bombCd: 0, regen: 0, wet: 0, soak: 0, sunk: 0, depth: 0, gasp: 0, adrift: false, wjT: 0, gliding: false, flow: 0, dead: false, wall: null, wallCd: 0, wallLast: null, touch: null, touchT: 0 }); this.cam.y = this.pos.y; }
+  reset() { this.up = {}; this.k = efeitos(this.up); this.guard = 0; this.fuel = 0; this.thrust = false; this.board = null; this.dual(false); this.pos.set(0, 5.3, 12); this.vel.set(0, 0, 0); Object.assign(this, { yaw: 0, pitch: -.05, hp: 100, water: 100, grounded: true, onWater: false, coyote: 0, buf: 0, jumps: 1, dashes: 2, dashT: 0, dashCd: 0, sliding: false, slopeV: 0, inv: 0, fireCd: 0, bombCd: 0, regen: 0, wet: 0, soak: 0, sunk: 0, depth: 0, gasp: 0, adrift: false, wjT: 0, gliding: false, flow: 0, dead: false, wall: null, wallCd: 0, wallLast: null, touch: null, touchT: 0 }); this.cam.y = this.pos.y; }
   move(dt, I) {
     const v = this.vel, p = this.pos, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     // entrada analógica: teclas também aceleram/curvam suavemente
@@ -46,7 +46,7 @@ export class Player {
     if (this.wall) { const k = wallAt(p, 1.2, this.wall.c); if (k) { const pull = (k.gap - RAD - .01) * Math.min(1, dt * 25); p.x -= k.nx * pull; p.z -= k.nz * pull; } }
     if (v.y <= .01 && (p.y <= gr.h || (wasG && p.y - gr.h < .4 && this.coyote > .05))) {
       this.slopeV = wasG ? damp(this.slopeV, (gr.h - oy) / dt, 20, dt) : 0; p.y = gr.h; v.y = 0; this.grounded = true; this.sphN = false; this.onWater = gr.water;
-      if (!wasG) { this.rig.land(clamp(-fall * .16, .5, 4)); if (fall < -5) this.punchCam(0, -Math.min(.05, -fall * .0022)); this.g.audio.land(); if (fall < -11 && !gr.water) { const q = this.slope(); this.g.fx.rings.add(p.x + q.x * .12, p.y + .13, p.z + q.z * .12, q.x, 1, q.z, 1 + Math.min(1.6, -fall * .06), .55); } if (gr.water) { this.g.fx.splash(p, 40, 4, .1); } }
+      if (!wasG) { this.rig.land(clamp(-fall * .16, .5, 4)); if (fall < -5) this.punchCam(0, -Math.min(.05, -fall * .0022)); if (gr.water) this.g.audio.splash(clamp((-fall - 3) / 14, .15, 1), !!this.k.prancha); else this.g.audio.land(); if (fall < -11 && !gr.water) { const q = this.slope(); this.g.fx.rings.add(p.x + q.x * .12, p.y + .13, p.z + q.z * .12, q.x, 1, q.z, 1 + Math.min(1.6, -fall * .06), .55); } if (gr.water) { this.g.fx.splash(p, 40, 4, .1); } }
     } else { this.grounded = onSph && v.y <= 0; this.sphN = this.grounded; this.onWater = false; if (p.y < gr.h) p.y = gr.h; }
     for (const k of pads) if (Math.hypot(p.x - k.x, p.z - k.z) < k.r && p.y - k.y < .7 && p.y >= k.y - .3 && v.y <= 1) { v.y = 25; this.grounded = false; this.coyote = 0; this.jumps = this.k.pulos; k.k = 1; k.sv = -11; this.g.fx.rings.add(k.x, k.y + .5, k.z, 0, 1, 0, 2.6, .5, 1); this.rig.land(-3); this.g.audio.pad(); this.g.fx.bubbles(p, 24, 5); }
   }
@@ -92,8 +92,32 @@ export class Player {
     if (this.sliding && Math.random() < .6) g.fx.bubbles(this.pos, 1, 1.5, .09); if (this.gliding && Math.random() < .3) g.fx.bubbles(t1.copy(this.pos).setY(this.pos.y + 1), 1, .8);
     // normal da superfície sob os pés: terreno, plataforma ou cúpula
     const N = this.N ||= new THREE.Vector3(0, 1, 0); if (this.sphN && this.grounded) N.copy(contactN); else if (this.grounded && !this.onWater) { const q = this.slope(); N.set(clamp(q.x, -1, 1), 1, clamp(q.z, -1, 1)).normalize(); } else N.set(0, 1, 0);
-    this.rig.update(dt, { normal: N, pos: (this.rp ||= new THREE.Vector3()).copy(this.pos).setY(this.pos.y - this.depth), vel: this.vel, yaw: this.yaw, pitch: this.pitch, grounded: this.grounded || !!this.wall, wall: this.wall, slide: this.sliding, surf: this.onWater && sp > 1, hand: this.hand, groundY: this.wall ? null : this.sphN ? (x, z) => this.pos.y - ((x - this.pos.x) * N.x + (z - this.pos.z) * N.z) / N.y : (x, z) => groundAt(x, z, this.pos.y).h - this.depth, dash: this.dashT > 0, ready: I.ads || I.fire || this.fireCd > -.5, onStep: () => { g.audio.step(this.wall || this.sphN ? 'vidro' : this.pos.y > heightAt(this.pos.x, this.pos.z) + .2 ? 'piso' : 'grama', Math.min(1, sp / 13)); if (this.wall && this.touch) this.wallRing(this.touch, 1.25, .5); } });
+    const B = this.prancha(dt, sp);
+    this.rig.update(dt, { board: B.k > .01 ? B : null, normal: N, pos: (this.rp ||= new THREE.Vector3()).copy(this.pos).setY(this.pos.y - this.depth), vel: this.vel, yaw: this.yaw, pitch: this.pitch, grounded: this.grounded || !!this.wall, wall: this.wall, slide: this.sliding, surf: this.onWater && sp > 1, hand: this.hand, groundY: this.wall ? null : this.sphN ? (x, z) => this.pos.y - ((x - this.pos.x) * N.x + (z - this.pos.z) * N.z) / N.y : (x, z) => groundAt(x, z, this.pos.y).h - this.depth, dash: this.dashT > 0, ready: I.ads || I.fire || this.fireCd > -.5, onStep: () => { g.audio.step(this.wall || this.sphN ? 'vidro' : this.pos.y > heightAt(this.pos.x, this.pos.z) + .2 ? 'piso' : 'grama', Math.min(1, sp / 13)); if (this.wall && this.touch) this.wallRing(this.touch, 1.25, .5); } });
     updateGun(this.rig.gun, dt, this.water, this.rig.lean, this.rig.kick); if (this.rig.gun2) updateGun(this.rig.gun2, dt, this.water, this.rig.lean, this.rig.kick);
+  }
+  // onde o voo atual termina: segundos até tocar e se é no mar. Refeito a cada quadro, porque pulo duplo, dash e jato mudam o destino
+  pouso(max = 2.4) {
+    const p = this.pos, v = this.vel, h = .06; let x = p.x, y = p.y, z = p.z, vx = v.x, vy = v.y, vz = v.z;
+    for (let t = h; t < max; t += h) {
+      const oy = y, ox = x, oz = z; vy -= (vy > 0 ? 25 : 29) * h; if (this.gliding) vy = Math.max(vy, -3); x += vx * h; z += vz * h; y += vy * h;
+      const g = groundAt(x, z, oy, .1); if (vy <= 0 && y <= g.h) return { t, mar: g.water };
+      if (y > .1 && solidAt(x, y + .3, z)) { if (vy <= 0 && solidAt(ox, y, oz)) return { t, mar: false }; x = ox; z = oz; vx = vz = 0; } // cúpula embaixo, ou parede que só barra o avanço
+    }
+    return null;
+  }
+  // prancha: aponta para onde se desliza, deita na curva e acompanha o pulo. Só se desfaz, ainda no ar, quando o voo vai acabar em terra; indo para o mar, forma-se antes do toque
+  prancha(dt, sp) {
+    const B = this.board ||= { k: 0, p: 0, on: false, troca: 0, ar: 0, yaw: 0, roll: 0, pitch: 0, y: 0, t: 0 }, v = this.vel, p = this.pos, mar = this.onWater && this.grounded, voa = !this.grounded && !this.wall; let on = false;
+    if (!this.k.prancha || this.dead) on = false;
+    else if (mar) on = groundAt(p.x + v.x * .22, p.z + v.z * .22, p.y).water; // chegando à praia, some antes da areia
+    else if (voa) { const q = this.pouso(); on = !q ? B.on : q.mar ? B.on || q.t < .4 : B.on && q.t > .46; }
+    B.troca = on === B.on ? 0 : B.troca + dt; if (B.troca > .05 || (on !== B.on && !voa)) { B.on = on; B.troca = 0; } // na beira da ilha a previsão oscila; espera firmar
+    B.p = clamp(B.p + (B.on ? dt / .22 : -dt / (voa || mar ? .32 : .16)), 0, 1); B.k = B.p * B.p * (3 - 2 * B.p); B.ar = damp(B.ar, voa ? 1 : 0, voa ? 9 : 16, dt); B.t += dt;
+    const to = sp > 1 ? Math.atan2(-v.x, -v.z) : B.k > .1 ? B.yaw : this.yaw; if (B.k < .02) B.yaw = to; const w = Math.atan2(Math.sin(to - B.yaw), Math.cos(to - B.yaw)) * (1 - Math.exp(-(voa ? 5 : 9) * dt)); B.yaw += w;
+    B.roll = damp(B.roll, clamp(w / Math.max(dt, .004) * (.05 + sp * .012), -.55, .55), 7, dt); B.pitch = damp(B.pitch, voa ? clamp(v.y * .034, -.26, .4) : .02 + Math.min(.1, sp * .007) + Math.sin(B.t * 2.1) * .02, voa ? 9 : 11, dt); B.y = (Math.sin(B.t * 2.1 + 1) * .015 - .025) * (1 - B.ar) + B.ar * .13; // no ar o bico segue a subida e a queda, e os joelhos recolhem a prancha
+    if (mar && B.on && sp > 5 && Math.abs(B.roll) > .18) for (let i = 0; i < 5; i++) { const s = Math.sign(B.roll), c = Math.cos(B.yaw), n = Math.sin(B.yaw), z = Math.random() * .9; this.g.fx.drops.add(t1.set(p.x - c * s * .3 + n * z, .08, p.z + n * s * .3 + c * z), t2.set(c * s * (3 + Math.random() * 5) + v.x * .3, 2 + Math.random() * 4 * Math.abs(B.roll) * 2, -n * s * (3 + Math.random() * 5) + v.z * .3), .03 + Math.random() * .06, 1); } // leque de água para fora da curva
+    this.g.audio.surf(mar && B.k > .3 && sp > .8 ? Math.min(1, sp / 16) : 0, Math.min(1, Math.abs(B.roll) * 2.2)); return B;
   }
   // akimbo: uma segunda arma igual na outra mão
   dual(on) { const r = this.rig, w = on ? (this.guns2 ||= [])[this.arm] ||= makeGun(this.arm) : null; if (r.gun2 === w || (!w && !r.gun2)) return; r.gun2?.removeFromParent(); r.gun2 = w; if (w) r.root.add(w); }

@@ -1,6 +1,6 @@
 // Todo o som é sintetizado: nenhum arquivo de áudio.
 // Canais de volume: cada som passa pelo canal do seu método; o que não está na lista vai para "efeitos"
-const CANAL = { music: 'musica', fire: 'armas', jet: 'armas', empty: 'armas', swap: 'armas', boom: 'armas', shoot: 'inimigos', beep: 'inimigos', step: 'passos', land: 'passos', sink: 'mar' };
+const CANAL = { music: 'musica', fire: 'armas', jet: 'armas', empty: 'armas', swap: 'armas', boom: 'armas', shoot: 'inimigos', beep: 'inimigos', step: 'passos', land: 'passos', sink: 'mar', surf: 'mar', splash: 'mar' };
 export class Audio {
   constructor() {
     this.vol = { geral: .6, musica: 1, armas: 1, inimigos: 1, passos: 1, mar: 1, efeitos: 1 };
@@ -21,7 +21,7 @@ export class Audio {
   // nos canais o ganho é o quadrado do controle, que soa mais uniforme ao ouvido: 50% são 12 dB a menos
   volume(k, v) { this.vol[k] = v; if (!this.ch) return; if (k === 'geral') this.geral.gain.value = v; else this.ch[k].seco.gain.value = this.ch[k].eco.gain.value = v * v; }
   // amostra de cada canal, para ajustar o volume de ouvido
-  amostra(k) { if (!this.c) return; if (k === 'musica') { if (!this.mus) this.em(k, () => this.chime([349, 440, 523])); } else if (k === 'armas') this.fire(0); else if (k === 'inimigos') this.shoot(.8, 2); else if (k === 'passos') for (let i = 0; i < 4; i++) setTimeout(() => this.step(), i * 140); else if (k === 'mar') this.sink(); else if (k === 'efeitos') this.ping(); else this.select(); }
+  amostra(k) { if (!this.c) return; if (k === 'musica') { if (!this.mus) this.em(k, () => this.chime([349, 440, 523])); } else if (k === 'armas') this.fire(0); else if (k === 'inimigos') this.shoot(.8, 2); else if (k === 'passos') for (let i = 0; i < 4; i++) setTimeout(() => this.step(), i * 140); else if (k === 'mar') this.splash(.6, true); else if (k === 'efeitos') this.ping(); else this.select(); }
   src(at) { const s = this.c.createBufferSource(); s.buffer = this.nb; s.start(at, Math.random()); return s; }
   tone(f0, f1, t, v, type = 'sine', at = 0, wet = false) { if (!this.c) return; const c = this.c, n = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), n + t); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + .006); g.gain.exponentialRampToValueAtTime(.0001, n + t); o.connect(g).connect(this.out); if (wet) g.connect(this.echo); o.start(n); o.stop(n + t + .02); }
   noise(f, qv, t, v, type = 'bandpass', f1 = f) { if (!this.c) return; const c = this.c, n = c.currentTime, s = this.src(n), b = c.createBiquadFilter(), g = c.createGain(); b.type = type; b.Q.value = qv; b.frequency.setValueAtTime(f, n); b.frequency.exponentialRampToValueAtTime(f1, n + t); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0001, n + t); s.connect(b).connect(g).connect(this.out); s.stop(n + t); }
@@ -53,6 +53,23 @@ export class Audio {
     }
     // a pressão sobe e cai depressa: abre com um "tss" e fecha seco
     for (const [a, v, t] of [[this.jetG, on ? .3 : 0, on ? .012 : .035], ...this.jetF.map(([a, x, y]) => [a, on ? x : y, on ? .03 : .05])]) { a.cancelAndHoldAtTime(n); a.setTargetAtTime(v, n, t); }
+  }
+  // prancha cortando a água: som contínuo que engrossa e clareia com a velocidade k (0 a 1) e chia na curva c (0 a 1); 0 é silêncio
+  surf(k = 0, c = 0) {
+    if (!this.c || (!k && !this.sfK) || (k && this.c.state !== 'running' && !this.c.startRendering)) return; const a = this.c, n = a.currentTime, B = (type, f, q) => { const b = a.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+    if (!this.sf) {
+      const s = a.createBufferSource(), o = a.createGain(), hp = B('highpass', 130, .5), f = this.sf = { corpo: B('lowpass', 500, .5), chiado: B('bandpass', 2600, .6) }; s.buffer = this.spray(); s.loop = true; o.gain.value = 1; s.connect(hp);
+      for (const x of ['corpo', 'chiado']) { const g = a.createGain(); g.gain.value = 0; hp.connect(f[x]).connect(g).connect(o); f['g' + x] = g.gain; }
+      // marolas: duas ondas lentas e fora de passo fazem o volume respirar, sem virar um chiado parado
+      for (const [h, v] of [[2.3, .16], [5.7, .1]]) { const l = a.createOscillator(), g = a.createGain(); l.frequency.value = h; g.gain.value = v; l.connect(g).connect(o.gain); l.start(); } o.connect(this.out); s.start(0, Math.random());
+    }
+    this.sfK = k; const f = this.sf, v = Math.min(1, k); for (const [p, x] of [[f.gcorpo, v ** .8 * 1.9], [f.gchiado, v * v * (.26 + c * .3)], [f.corpo.frequency, 380 + v * 900], [f.chiado.frequency, 1700 + v * 700 + c * 600]]) p.setTargetAtTime(x, n, k ? .07 : .05);
+  }
+  // queda na água: pancada, espirro que se abre e gotas caindo de volta; com a prancha, o casco estala antes. k: força (0 a 1)
+  splash(k = .6, casco = false) {
+    if (!this.c) return; const b = this.bus(.3 + k * .3, 1.5, .1), r = .92 + Math.random() * .16; if (casco) { this.air(b, 'bandpass', 900 * r, 420, 1.1, .05, 1.5); this.osc(b, 210 * r, 88, .09, .8); }
+    this.osc(b, 125 * r, 44, .17, .5 + k * .5); this.air(b, 'lowpass', 1500 * r, 280, .6, .26, 1.4, .01, .008); this.air(b, 'bandpass', 1900 * r, 3300, .5, .34 + k * .22, .6, .035, .05); this.air(b, 'highpass', 4300, 2600, .5, .5 + k * .3, .1, .1, .09);
+    for (let i = 0, n = 5 + k * 6 | 0; i < n; i++) { const f = 480 + Math.random() * 900; this.osc(b, f, f * 1.7, .045, .07 + Math.random() * .06, { at: .22 + Math.random() * .45, a: .006 }); }
   }
   // Tide: pistão de água; batida grave e alternada, com um tique mecânico
   w2(k, r) { const e = this.tp = !this.tp, m = e ? 1 : .89, b = this.bus(.3, 3); this.osc(b, 230 * m * r, 58, .075, 1.1); this.air(b, 'bandpass', 1500 * m * r, 420, 1, .07, .95); this.air(b, 'highpass', 6500, 4000, .7, .014, .55); this.osc(b, 1350 * m, 1150 * m, .018, .22, { type: 'square', at: .038 }); this.osc(b, 380 * r, 820 * r, .045, .24, { at: .022, a: .005 }); }
