@@ -1,6 +1,8 @@
-// Power-ups: ao limpar uma wave, você escolhe 1 de 3. Valem até o fim da partida e acumulam por nível.
+// Power-ups: em algumas waves você escolhe 1 de 3 ao terminar. Valem até o fim da partida e acumulam por nível.
+// Ritmo: uma escolha no meio do ciclo de 5 waves e outra, de 2 níveis, ao vencer o boss (3, 5, 8, 10, 13...)
+export const niveisDa = w => w % 5 === 0 ? 2 : w % 5 === 3 ? 1 : 0;
 // Para criar um novo: uma linha em POWERS, o número dele em efeitos() e um símbolo #u-<id> em index.html.
-// txt(n): o que o cartão mostra para o nível n (sempre o total, não o acréscimo)
+// txt(n, q): o que o cartão mostra para o nível n (o total, não o acréscimo); q é quantos níveis se ganha
 export const POWERS = {
   dano: { nome: 'High Pressure', max: 5, cor: 'agua', txt: n => `Shots deal ${15 * n}% more damage` },
   ritmo: { nome: 'Rapid Flow', max: 4, cor: 'agua', txt: n => `Fire ${10 * n}% faster` },
@@ -10,7 +12,7 @@ export const POWERS = {
   custo: { nome: 'Fine Nozzle', max: 3, cor: 'tanque', txt: n => `Shots use ${12 * n}% less water` },
   recarga: { nome: 'Quick Refill', max: 3, cor: 'tanque', txt: n => `Water refills ${30 * n}% faster` },
   colete: { nome: 'Life Vest', max: 2, cor: 'tanque', txt: n => `Stay afloat ${n > 1 ? 'three times' : 'twice'} as long at sea` },
-  vida: { nome: 'Big Heart', max: 4, cor: 'corpo', txt: n => `${100 + 25 * n} maximum health, and heal 25 now` },
+  vida: { nome: 'Big Heart', max: 4, cor: 'corpo', txt: (n, q) => `${100 + 25 * n} maximum health, and heal ${25 * q} now` },
   gole: { nome: 'Refresher', max: 3, cor: 'corpo', txt: n => `Heal ${5 + 3 * n} for each enemy broken` },
   escudo: { nome: 'Bubble Shield', max: 3, cor: 'corpo', txt: n => `Blocks one hit every ${ESPERA(n)} seconds` },
   impulso: { nome: 'Extra Dash', max: 2, cor: 'passo', txt: n => `Hold ${2 + n} dashes` },

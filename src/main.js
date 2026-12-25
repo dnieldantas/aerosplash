@@ -6,7 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { LightAA } from './aa.js';
 import { Scope } from './scope.js';
-import { POWERS, sortear } from './powers.js';
+import { POWERS, niveisDa, sortear } from './powers.js';
 import { CURA, Pickups } from './pickups.js';
 import { RETICLES } from './reticles.js';
 import { UI } from './ui/ui.js'; import { Shots } from './shots.js';
@@ -206,13 +206,14 @@ function waves(dt) {
       const [x, z] = far ? spawnPoint(P.pos, 28, 40) : spawnPoint(P.pos); g.enemies.push(new Enemy(g, k, x, z, g.wave)); g.lull = --g.squad <= 0; if (g.lull) { g.squad = 3 + Math.floor(g.wave / 3); g.spawnT = Math.max(2.2, 6 - g.wave * .22) * (P.hp < 35 ? 1.6 : 1); } else g.spawnT = Math.max(.2, .6 - g.wave * .03);
     }
   }
-  else if (!g.enemies.length) { if (!g.pause) { g.pause = 3.5; if (g.wave) { g.offer = true; say('Wave clear'); mend(true); g.score += 200 * g.wave; g.audio.chime([784, 1047, 1318, 1568]); } } g.pause -= dt; if (g.offer && g.pause < 1.9) { g.offer = false; offer(); } else if (g.pause <= 0) { g.pause = 0; nextWave(); } }
+  else if (!g.enemies.length) { if (!g.pause) { g.pause = 3.5; if (g.wave) { g.offer = niveisDa(g.wave) > 0; say('Wave clear'); mend(true); g.score += 200 * g.wave; g.audio.chime([784, 1047, 1318, 1568]); } } g.pause -= dt; if (g.offer && g.pause < 1.9) { g.offer = false; offer(); } else if (g.pause <= 0) { g.pause = 0; nextWave(); } }
 }
-// escolha de power-up: o jogo congela e a próxima wave só começa depois dela
+// escolha de power-up, nas waves que dão uma: o jogo congela e a próxima wave só começa depois dela
 function offer() {
   if (P.dead) return;
-  const l = sortear(P.up); if (!l.length) return; g.state = 'pick'; g.audio.jet(false); aimT = mouse.l = mouse.r = false; $('hud').hidden = true;
-  ui.choose('Choose a power-up', l.map(id => { const u = POWERS[id], n = (P.up[id] || 0) + 1; return { id, nome: u.nome, cor: u.cor, txt: u.txt(n), n, max: u.max }; }), id => { P.power(id); upsHud(id); play(); g.audio.chime([659, 988, 1319]); }); document.exitPointerLock?.();
+  const l = sortear(P.up), ganho = niveisDa(g.wave) || 1; if (!l.length) return; g.state = 'pick'; g.audio.jet(false); aimT = mouse.l = mouse.r = false; $('hud').hidden = true;
+  const sobe = id => Math.min(ganho, POWERS[id].max - (P.up[id] || 0));
+  ui.choose(ganho > 1 ? 'Boss reward: 2 levels' : 'Choose a power-up', l.map(id => { const u = POWERS[id], q = sobe(id), n = (P.up[id] || 0) + q; return { id, nome: u.nome, cor: u.cor, txt: u.txt(n, q), n, q, max: u.max }; }), id => { for (let q = sobe(id); q > 0; q--) P.power(id); upsHud(id); play(); g.audio.chime([659, 988, 1319]); }); document.exitPointerLock?.();
 }
 function upsHud(novo) { $('ups').hidden = false; $('ups').innerHTML = Object.entries(P.up).map(([id, n]) => `<i class="${POWERS[id].cor}${id === novo ? ' novo' : ''}" id="up-${id}"><svg><use href="#u-${id}"/></svg>${POWERS[id].max > 1 ? `<b>${n}</b>` : ''}</i>`).join(''); }
 let sayT = 0, hurtA = 0, hitA = 0; // aviso de wave: cada letra bate na tela, passa do ponto e assenta; na saída elas sobem em fila
