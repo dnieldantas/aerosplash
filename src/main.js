@@ -6,6 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { LightAA } from './aa.js';
 import { Scope } from './scope.js';
+import { Choice } from './choice.js';
 import { BOLHAS, DURA, Drops } from './drops.js';
 import { Gear } from './gear.js';
 import { POWERS, efeitos, escolhaDa, sortear } from './powers.js';
@@ -53,19 +54,21 @@ const size = () => { const w = innerWidth, h = innerHeight; if (!w || !h) return
 
 // ---------- entrada ----------
 const keys = {}, press = {}, mouse = { x: 0, y: 0, l: false, r: false }; let sens = 1, free = false, wheelT = 0, aimT = false; const look = { x: 0, y: 0 };
-addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = true; press[e.code] = true; if (['Space', 'Tab', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && g.state === 'play') e.preventDefault(); if (e.code === 'Escape' && g.state === 'play') pause(); const d = /^(?:Digit|Numpad)([1-6])$/.exec(e.code); if (d && g.state === 'play') P.pick(d[1] - 1); if (e.code === 'KeyX' && !e.repeat && g.state === 'play') aimT = !aimT; });
+addEventListener('keydown', e => { if (e.repeat) return; keys[e.code] = true; press[e.code] = true; if (['Space', 'Tab', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && g.state === 'play') e.preventDefault(); if (e.code === 'Escape' && g.state === 'play') pause(); const d = /^(?:Digit|Numpad)([1-6])$/.exec(e.code); if (d && g.state === 'play') { if (escolha.on && d[1] <= escolha.list.length) segura = { i: d[1] - 1, tecla: e.code, solta: () => P.pick(d[1] - 1) }; else P.pick(d[1] - 1); } if (e.code === 'KeyX' && !e.repeat && g.state === 'play') aimT = !aimT; });
 addEventListener('wheel', e => { if (g.state === 'play' && Math.abs(e.deltaY) > 1 && performance.now() - wheelT > 110) { wheelT = performance.now(); if (P.scoped) { P.zoomLv = e.deltaY < 0 ? 1 : 0; g.audio.swap(); } else P.pick(P.arm + Math.sign(e.deltaY)); } }, { passive: true });
 addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; if (g.state === 'play') pause(); });
 addEventListener('mousemove', e => { if (g.state === 'play' && (document.pointerLockElement || free)) { mouse.x += clamp(e.movementX, -300, 300); mouse.y += clamp(e.movementY, -300, 300); } });
 addEventListener('mousedown', e => { if (g.state === 'dying') press.click = true; if (g.state !== 'play') return; if (e.button === 0) mouse.l = true; if (e.button === 2) { mouse.r = true; aimT = false; } }); addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; }); addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && g.state === 'play' && !free) pause(); });
 let padPrev = [];
+let segura = null; // tecla ou direcional apertado durante a escolha: segurar escolhe, um toque troca de arma
 function input(dt) {
   const I = { x: (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), y: (keys.KeyS ? 1 : 0) - (keys.KeyW ? 1 : 0), jump: press.Space, jumpHeld: keys.Space, dash: press.ShiftLeft || press.ShiftRight, slide: keys.KeyC, fire: mouse.l || keys.Enter || keys.NumpadEnter, ads: mouse.r || aimT, bomb: press.KeyF, lean: (keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0), mx: mouse.x * .0021 * sens, my: mouse.y * .0021 * sens }, l = Math.hypot(I.x, I.y); if (l > 1) { I.x /= l; I.y /= l; }
   // câmera pelas setas: o touchpad costuma ser desligado pelo sistema enquanto há teclas pressionadas
   const lx = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0), ly = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0), lk = v => 1 - Math.exp(-(v ? 7 : 16) * dt); look.x += (lx - look.x) * lk(lx); look.y += (ly - look.y) * lk(ly); I.mx += look.x * 2.9 * dt * sens; I.my += look.y * 1.7 * dt * sens;
   const p = navigator.getGamepads?.().find(x => x && x.mapping === 'standard');
-  if (p) { const dz = v => Math.abs(v) < .14 ? 0 : v, b = i => p.buttons[i].pressed, j = i => b(i) && !padPrev[i], [a, c, x, y] = p.axes.map(dz); if (a || c) { I.x = a; I.y = c; } I.mx += x * Math.abs(x) * 3.2 * dt * sens; I.my += y * Math.abs(y) * 2.2 * dt * sens; if (j(15)) P.pick(P.arm + 1); if (j(14)) P.pick(P.arm - 1); I.jump ||= j(0); I.jumpHeld ||= b(0); I.dash ||= j(1); I.slide ||= b(10); I.bomb ||= j(3); I.fire ||= b(7); I.ads ||= b(6); I.lean += (b(5) ? 1 : 0) - (b(4) ? 1 : 0); if (j(9)) pause(); padPrev = p.buttons.map(q => q.pressed); }
+  if (p) { const dz = v => Math.abs(v) < .14 ? 0 : v, b = i => p.buttons[i].pressed, j = i => b(i) && !padPrev[i], [a, c, x, y] = p.axes.map(dz); if (a || c) { I.x = a; I.y = c; } I.mx += x * Math.abs(x) * 3.2 * dt * sens; I.my += y * Math.abs(y) * 2.2 * dt * sens; if (segura && segura.tecla === undefined) segura.fim = !b(segura.botao); if (escolha.on) [14, 12, 15].forEach((q, i) => { if (j(q) && i < escolha.list.length) segura = { i, botao: q, solta: () => i !== 1 && P.pick(P.arm + i - 1) }; }); else { if (j(15)) P.pick(P.arm + 1); if (j(14)) P.pick(P.arm - 1); } I.jump ||= j(0); I.jumpHeld ||= b(0); I.dash ||= j(1); I.slide ||= b(10); I.bomb ||= j(3); I.fire ||= b(7); I.ads ||= b(6); I.lean += (b(5) ? 1 : 0) - (b(4) ? 1 : 0); if (j(9)) pause(); padPrev = p.buttons.map(q => q.pressed); }
+  if (segura) { if (segura.tecla ? !keys[segura.tecla] : segura.fim) { if (!segura.feito && (segura.t || 0) < .22) segura.solta(); segura = null; } else { segura.t = (segura.t || 0) + dt; segura.feito ||= !escolha.on; } } escolha.held = segura && !segura.feito ? segura.i : -1;
   if (I.ads) { I.mx *= .6; I.my *= .6; } mouse.x = mouse.y = 0; for (const k in press) delete press[k]; return I;
 }
 
@@ -126,7 +129,7 @@ const golpes = (() => {
 g.hurt = (n, dir, kb) => { if (P.inv > 0 || P.dead) return; if (P.k.escudo && P.guard <= 0) return bolha.pop(); P.hp -= n; P.inv = .35; P.vel.x += dir.x * kb; P.vel.z += dir.z * kb; P.vel.y = Math.max(P.vel.y, dir.y * kb); P.cam.shake = .8; P.flow *= .6; hurtA = 1; g.audio.hurt(); golpes.add(dir, n); if (P.hp <= 0) die(dir); };
 g.onKill = e => { g.score += Math.round(e.T.pts * mult()); P.hp = Math.min(P.k.vida, P.hp + (e.type === 'boss' ? 50 : P.k.gole)); P.flow = Math.min(1, P.flow + .12); drops.kill(e, g.wave, g.enemies.filter(q => !q.dead).length + g.queue.length); if (P.k.onda) respingo(e); };
 // bolhas temporárias que caem dos inimigos
-const gear = new Gear(scene, g.fx), drops = new Drops(scene), forca = () => drops.on('dobro') ? 2 : 1, lerdo = () => drops.on('lento') ? .5 : 1;
+const escolha = new Choice(scene, g), gear = new Gear(scene, g.fx), drops = new Drops(scene), forca = () => drops.on('dobro') ? 2 : 1, lerdo = () => drops.on('lento') ? .5 : 1;
 function apanha(dt) {
   const agua = drops.on('agua'), o = drops.update(dt, P.pos, g.enemies.length + g.queue.length > 0); if (o) { const p = V(o.x, o.y + 1.1, o.z); g.audio.pop(); g.audio.chime([784, 988, 1175, 1568]); g.fx.bubbles(p, 30, 5); g.fx.rings.add(p.x, p.y, p.z, 0, 1, 0, 3, .5, 1); P.cam.shake = Math.max(P.cam.shake, .25); tempHud(o.id); if (o.id === 'jetpack') P.fuel = BOLHAS.jetpack.dura; }
   drops.left.jetpack = P.fuel; P.dual(drops.on('akimbo')); gear.update(P, dt, g.audio);
@@ -175,7 +178,7 @@ function boom(p) {
 function shoot(dt, I) {
   P.fireCd -= dt; P.bombCd -= dt; if (!I.fire) P.fluindo = false; if (!I.fire && !I.bomb && !P.burst) return; const f = V(0, 0, -1).applyQuaternion(camera.quaternion), skip = P.cam.real + .6, o = camera.position.clone().addScaledVector(f, skip); let d = castWorld(o, f, 130, 0, .35);
   for (const e of g.enemies) { const c = e.pos.clone().setY(e.pos.y + e.s).sub(o), t = c.dot(f); if (t > 0 && t < d && c.addScaledVector(f, -t).length() < e.s) d = t; }
-  if (WEAPONS[P.arm].jato) { const k = Math.log(d); jetD += (k - jetD) * (P.fluindo ? 1 - Math.exp(-dt / .09) : 1); d = Math.exp(jetD); } P.fluindo = !!WEAPONS[P.arm].jato && I.fire; // jato: a convergência da mira desliza, em vez de saltar, quando algo cruza a retícula
+  d = Math.min(d, escolha.ray(o, f)); if (WEAPONS[P.arm].jato) { const k = Math.log(d); jetD += (k - jetD) * (P.fluindo ? 1 - Math.exp(-dt / .09) : 1); d = Math.exp(jetD); } P.fluindo = !!WEAPONS[P.arm].jato && I.fire; // jato: a convergência da mira desliza, em vez de saltar, quando algo cruza a retícula
   const alvo = o.addScaledVector(f, d), dois = P.rig.gun2 && P.rig.muzzle2, dir2 = dois && alvo.clone().sub(dois).normalize(); if (dois && dir2.dot(f) < .3) dir2.copy(f);
   const dir = alvo.sub(P.rig.muzzle).normalize(); if (dir.dot(f) < .3) dir.copy(f);
   if (I.bomb && P.bombCd <= 0) { const gasto = drops.on('agua') ? 0 : P.k.bombaAgua; if (P.water >= gasto) { P.water -= gasto; P.bombCd = .6; P.regen = 1.4; P.wet = .75; P.rig.kick = 1.8; P.punchCam(.35, .035, 5); g.shots.push({ p: P.rig.muzzle.clone(), v: dir.multiplyScalar(30).addScaledVector(P.vel, .3), t: 3, r: .42, bomb: true, c: [.5, .95, 1, 1] }); g.audio.jump(2); } else g.audio.empty(); return; }
@@ -194,7 +197,7 @@ function updateShots(dt) {
   g.shots = g.shots.filter(b => {
     const h = b.foe ? lento : dt; b.t -= h; if (b.bomb) b.v.y -= 16 * h; else if (b.grav) b.v.y -= b.grav * h; const sp = b.v.length(), n = Math.max(1, Math.ceil(sp * h / .3)); dir.copy(b.v).divideScalar(sp);
     for (let i = 0; i < n; i++) {
-      b.p.addScaledVector(b.v, h / n); if (b.cai) b.d += sp * h / n;
+      b.p.addScaledVector(b.v, h / n); if (b.cai) b.d += sp * h / n; if (escolha.hit(b)) return false;
       if (b.foe) { const y = clamp(b.p.y, P.pos.y + .2, P.pos.y + (P.sliding ? 1.1 : 1.75)); if (Math.hypot(b.p.x - P.pos.x, b.p.y - y, b.p.z - P.pos.z) < b.r + .36) { if (b.splash) { g.foeBoom(b.p, b.splash, b.dmg); return false; } if (P.inv > 0) continue; g.hurt(b.dmg, dir, 4); return false; } }
       else for (const e of g.enemies) { if (e.dead || e === b.furou) continue; const k = e.hitTest(b.p, b.r); if (k) { if (b.bomb) boom(b.p); else { e.hit(b.cai ? b.dmg * (1 - clamp((b.d - b.cai[0]) / (b.cai[1] - b.cai[0]), 0, 1) * (1 - b.cai[2])) : b.dmg, b.p, dir, k); if (b.kb && !e.dead) { const q = b.kb / e.s ** 2 * (1 - clamp(b.d / 22, 0, 1)); e.vel.addScaledVector(dir, q); e.vel.y += q * .35; if (e.s < 1.5) e.stun = Math.max(e.stun, .22); } } if (P.k.fura && !b.bomb && !b.furou && k !== 'shield') { b.furou = e; b.dmg *= .6; break; } return false; } }
       for (const t of g.fx.tanks) if (t.contains(b.p)) { if (b.bomb) boom(b.p); else if (b.splash) g.foeBoom(b.p, b.splash, b.dmg); else t.hit(b.p, b.foe ? 8 : b.dmg); g.fx.splash(b.p, b.k === 1 ? 1 : 4, 2, b.k === 1 ? .026 : .04); tiros.land(b, dir); return false; }
@@ -220,15 +223,16 @@ function waves(dt) {
       const [x, z] = far ? spawnPoint(P.pos, 28, 40) : spawnPoint(P.pos); g.enemies.push(new Enemy(g, k, x, z, g.wave)); g.lull = --g.squad <= 0; if (g.lull) { g.squad = 3 + Math.floor(g.wave / 3); g.spawnT = Math.max(2.2, 6 - g.wave * .22) * (P.hp < 35 ? 1.6 : 1); } else g.spawnT = Math.max(.2, .6 - g.wave * .03);
     }
   }
-  else if (!g.enemies.length) { if (!g.pause) { g.pause = 3.5; if (g.wave) { g.offer = !!escolhaDa(g.wave); say('Wave clear'); mend(true); g.score += 200 * g.wave; g.audio.chime([784, 1047, 1318, 1568]); } } g.pause -= dt; if (g.offer && g.pause < 1.9) { g.offer = false; offer(); } else if (g.pause <= 0) { g.pause = 0; nextWave(); } }
+  else if (!g.enemies.length) { if (!g.pause) { g.pause = 3.5; if (g.wave) { { const q = escolhaDa(g.wave); if (q) guardadas.push({ q }); g.offer = guardadas.length > 0; } say('Wave clear'); mend(true); g.score += 200 * g.wave; g.audio.chime([784, 1047, 1318, 1568]); } } if (!escolha.on) g.pause -= dt; if (g.offer && g.pause < 2.6) { g.offer = false; offer(); } else if (g.pause <= 0) { g.pause = 0; nextWave(); } }
 }
-// escolha de power-up, nas waves que dão uma: o jogo congela e a próxima wave só começa depois dela
+// escolha de power-up, nas waves que dão uma: o jogo segue, e a próxima wave espera por ela
+const guardadas = []; // escolhas ainda não feitas
 function offer() {
   if (P.dead) return;
-  const boss = escolhaDa(g.wave) === 'boss', l = sortear(P.up, boss); if (!l.length) return; g.state = 'pick'; g.audio.jet(false); aimT = mouse.l = mouse.r = false; $('hud').hidden = true;
-  ui.choose(boss ? 'Boss reward' : 'Choose a power-up', l.map(id => { const u = POWERS[id], n = (P.up[id] || 0) + 1; return { id, nome: u.nome, cor: u.cor, txt: u.txt(n), n, max: u.max }; }), id => { P.power(id); upsHud(id); play(); g.audio.chime([659, 988, 1319]); }); document.exitPointerLock?.();
+  const o = guardadas[0], boss = o.q === 'boss', l = (o.l ||= sortear(P.up, boss)).filter(id => (P.up[id] || 0) < POWERS[id].max); if (!l.length) return void guardadas.shift(); // o sorteio fica guardado: esperar não troca as opções
+  g.audio.chime([523, 784]); escolha.open(boss ? 'Boss reward' : 'Choose a power-up', l.map(id => { const u = POWERS[id], n = (P.up[id] || 0) + 1; return { id, nome: u.nome, cor: u.cor, txt: u.txt(n), n, max: u.max }; }), P, id => { P.power(id); upsHud(id); g.audio.chime([659, 988, 1319]); guardadas.shift(); if (guardadas.length) { g.offer = true; g.pause = 2.9; } });
 }
-function upsHud(novo) { $('ups').hidden = false; $('ups').innerHTML = Object.entries(P.up).map(([id, n]) => `<i class="${POWERS[id].cor}${id === novo ? ' novo' : ''}" id="up-${id}"><svg><use href="#u-${id}"/></svg>${POWERS[id].max > 1 ? `<b>${n}</b>` : ''}</i>`).join(''); }
+function upsHud(novo) { $('ups').hidden = false; $('ups').innerHTML = Object.entries(P.up).map(([id, n]) => `<i class="${POWERS[id].cor}${id === novo ? ' novo' : ''}" id="up-${id}"><svg><use href="#u-${id}"/></svg>${POWERS[id].max > 1 ? `<b>${n}</b>` : ''}</i>`).join(''); $('temp').style.top = Object.keys(P.up).length > 6 ? '7.200rem' : ''; }
 let sayT = 0, hurtA = 0, hitA = 0; // aviso de wave: cada letra bate na tela, passa do ponto e assenta; na saída elas sobem em fila
 const say = (t, d = '') => {
   const m = $('msg'), [a, b] = t.split(': '); let n = 0; m.textContent = ''; m.className = '';
@@ -245,9 +249,9 @@ function armHud() { // painel de armas com miniaturas dos próprios modelos
   const el = $('arms'), ic = gunIcons(renderer, scene.environment); el.innerHTML = WEAPONS.map((w, i) => `<div><img src="${ic[i]}" alt=""></div>`).join('') + '<p></p>';
   g.onPick = i => { [...el.children].forEach((d, k) => d.classList.toggle('on', k === i)); const p = el.lastChild; p.innerHTML = `${WEAPONS[i].nome}<small>${WEAPONS[i].tipo}</small>`; p.className = ''; void p.offsetWidth; p.className = 'v'; }; g.onPick(P.arm);
 }
-function reset() { undie(); for (const e of g.enemies) { e.las?.removeFromParent(); e.rig.dispose(); } for (const f of g.falling) f.m.removeFromParent(); Object.assign(g, { enemies: [], falling: [], shots: [], score: 0, wave: 0, queue: [], pause: 0, offer: false }); for (const t of g.fx.tanks) t.reset(); P.reset(); upsHud(); bolha.clear(); drops.reset(); tempHud(); gear.clear(); tiros2.clear(); P.cam.real = undefined; dir.reset(); g.marks.clear(); cures.reset(); drunk = 100; $('msg').className = ''; $('msg').textContent = ''; sayT = 0; tiros.clear(); golpes.clear(); flash.intensity = 0; P.cam.sc = 0; scope.g.visible = false; rays.uniforms.sa.value = 0; P.rig.root.visible = true; menuT = 0; }
+function reset() { undie(); for (const e of g.enemies) { e.las?.removeFromParent(); e.rig.dispose(); } for (const f of g.falling) f.m.removeFromParent(); Object.assign(g, { enemies: [], falling: [], shots: [], score: 0, wave: 0, queue: [], pause: 0, offer: false }); guardadas.length = 0; segura = null; for (const t of g.fx.tanks) t.reset(); P.reset(); upsHud(); bolha.clear(); drops.reset(); tempHud(); gear.clear(); escolha.clear(); tiros2.clear(); P.cam.real = undefined; dir.reset(); g.marks.clear(); cures.reset(); drunk = 100; $('msg').className = ''; $('msg').textContent = ''; sayT = 0; tiros.clear(); golpes.clear(); flash.intensity = 0; P.cam.sc = 0; scope.g.visible = false; rays.uniforms.sa.value = 0; P.rig.root.visible = true; menuT = 0; }
 async function play() {
-  const fresh = g.state !== 'pause' && g.state !== 'pick'; if (fresh) { reset(); aimT = false; ui.flash(); } for (const k in keys) keys[k] = false; for (const k in press) delete press[k]; // Enter que escolheu "Play" não vira tiro
+  const fresh = g.state !== 'pause'; if (fresh) { reset(); aimT = false; ui.flash(); } for (const k in keys) keys[k] = false; for (const k in press) delete press[k]; // Enter que escolheu "Play" não vira tiro
   g.audio.start(); g.audio.quiet(); g.state = 'play'; ui.hide(); $('hud').hidden = false; free = false; try { await $('c').requestPointerLock({ unadjustedMovement: true }); } catch { try { await $('c').requestPointerLock(); } catch { free = true; } }
 }
 const num = n => n.toLocaleString('en-US'), ui = new UI(g.audio, a => ({ play, home: lobby, exit: () => window.close() })[a]());
@@ -261,7 +265,7 @@ function renasce() {
 }
 function die(dir) {
   if (P.up.folego) return renasce();
-  P.dead = true; g.state = 'dying'; aimT = mouse.l = mouse.r = false; for (const k in press) delete press[k]; $('hud').hidden = $('ups').hidden = true; bolha.clear(); gear.clear(); P.dual(false); g.audio.quiet(); g.audio.dying(); scope.g.visible = false; P.cam.sc = 0; rays.uniforms.sa.value = 0; P.rig.root.visible = true;
+  P.dead = true; g.state = 'dying'; aimT = mouse.l = mouse.r = false; for (const k in press) delete press[k]; $('hud').hidden = $('ups').hidden = true; bolha.clear(); gear.clear(); escolha.clear(); P.dual(false); g.audio.quiet(); g.audio.dying(); scope.g.visible = false; P.cam.sc = 0; rays.uniforms.sa.value = 0; P.rig.root.visible = true;
   Object.assign(DIE, { t: 0, crack: 0, broke: false, dir: V(dir?.x, 0, dir?.z).normalize(), at: P.pos.clone(), a: Math.atan2(camera.position.x - P.pos.x, camera.position.z - P.pos.z), d: clamp(Math.hypot(camera.position.x - P.pos.x, camera.position.z - P.pos.z), 2.6, 5), y: camera.position.y - P.pos.y, look: V(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(4).add(camera.position) });
   DIE.gm ||= crackMaterial('#39c4ff', 7); DIE.lm ||= liquidMaterial('#1fb2ff'); DIE.lm.uniforms.level.value = 999; for (const h of DIE.gm.uniforms.hits.value) h.set(0, 0, 0, 0); DIE.gm.uniforms.flash.value = 2.2;
   for (const m of Object.values(P.rig.parts)) { m.material = DIE.gm; m.renderOrder = 2; const l = new THREE.Mesh(m.geometry, DIE.lm); l.scale.set(.9, .95, .9); l.renderOrder = 1; l.frustumCulled = false; m.add(l); }
@@ -291,7 +295,7 @@ function dying(dt) {
   for (const o of [...g.enemies]) if (!o.dead) o.update(h); g.enemies = g.enemies.filter(o => !o.dead); updateFalling(g, h); updateShots(h); g.marks.update(h); g.fx.update(h, P.pos); flash.intensity *= Math.exp(-dt * 7); g.world.update(h, P.pos, camera.position);
   if (t > 3.9 || (t > 1.3 && (press.Space || press.Enter || press.click))) over();
 }
-function pause() { if (g.state !== 'play') return; g.audio.jet(false); g.state = 'pause'; aimT = mouse.l = mouse.r = false; $('hud').hidden = true; ui.show('pause', 'Paused', [['Wave', g.wave], ['Score', num(g.score)]]); document.exitPointerLock?.(); }
+function pause() { if (g.state !== 'play') return; segura = null; g.audio.jet(false); g.state = 'pause'; aimT = mouse.l = mouse.r = false; $('hud').hidden = true; ui.show('pause', 'Paused', [['Wave', g.wave], ['Score', num(g.score)]]); document.exitPointerLock?.(); }
 function over() { g.state = 'over'; $('ups').hidden = false; ui.flash(); aimT = mouse.l = mouse.r = false; const old = +localStorage.best || 0, best = Math.max(g.score, old); localStorage.best = best; $('hud').hidden = true; ui.show('over', 'Game Over', [['Wave', g.wave], ['Score', num(g.score)], [g.score > old ? 'New best!' : 'Best', num(best)]]); document.exitPointerLock?.(); }
 $('sens').value = localStorage.sens || 1; $('vol').value = localStorage.vol || .6; $('cmove').value = localStorage.cmove ?? 1; $('mblur').value = localStorage.mblur ?? 1; const opts = () => { sens = +$('sens').value; g.audio.volume(+$('vol').value); localStorage.sens = sens; localStorage.vol = $('vol').value; P.cam.motion = +(localStorage.cmove = $('cmove').value); blurK = +(localStorage.mblur = $('mblur').value); }; for (const k of ['sens', 'vol', 'cmove', 'mblur']) { $(k).addEventListener('input', opts); $(k).sync(); } opts(); ui.show('menu');
 
@@ -325,20 +329,19 @@ function lobbyView(dt) {
   const a = .1 + Math.sin(menuT * .22) * .05 + LOB.px * .1, d = 5.3, c = Math.cos(a), s = Math.sin(a), o = LOB.side * Math.min(1, camera.aspect / 1.6); camera.position.set(P.pos.x + s * d + c * o, P.pos.y + 1.12 + Math.sin(menuT * .31) * .05 - LOB.py * .25, P.pos.z + c * d - s * o); camera.lookAt(P.pos.x + c * o, P.pos.y + .98, P.pos.z - s * o); if (camera.fov !== 38) { camera.fov = 38; camera.updateProjectionMatrix(); }
 }
 const jetDir = V(), jetDir2 = V(); let jetD = 0, jet = false; // gatilho da Squirt apertado neste quadro
-const parado = () => g.state === 'pause' || g.state === 'pick';
 function step(dt, over = null) {
   ui.gamepad(); g.audio.jet(jet && g.state === 'play'); jet = false;
-  if (g.state === 'play') { const I = { ...input(dt), ...over }; if (I.ads) { const w = WEAPONS[P.arm], z = w.luneta ? Math.max(.16, camera.fov / 50) : Math.min(1, w.zoom / 48); I.mx *= z; I.my *= z; } P.update(dt, I); P.camera(dt, camera, I); g.world.zf = Math.min(4, 72 / camera.fov); scope.update(dt, camera, P.cam.sc, I.mx * 50 / camera.fov, I.my * 50 / camera.fov, P.rig.kick, P.cam.motion ?? 1, P.cam.bt * .5, rays.uniforms); aim(I, dt); shoot(dt, I); for (const e of [...g.enemies]) if (!e.dead) e.update(dt * lerdo()); g.enemies = g.enemies.filter(e => !e.dead); updateFalling(g, dt); updateShots(dt); g.marks.update(dt * lerdo()); refill(dt); bolha.update(dt); apanha(dt); treadLawn(dt); wade(dt); waves(dt); g.fx.update(dt, P.pos); flash.intensity *= Math.exp(-dt * 22); g.world.update(dt, P.pos, camera.position); g.audio.music('jogo'); hud(dt); }
+  if (g.state === 'play') { const I = { ...input(dt), ...over }; if (I.ads) { const w = WEAPONS[P.arm], z = w.luneta ? Math.max(.16, camera.fov / 50) : Math.min(1, w.zoom / 48); I.mx *= z; I.my *= z; } P.update(dt, I); P.camera(dt, camera, I); g.world.zf = Math.min(4, 72 / camera.fov); scope.update(dt, camera, P.cam.sc, I.mx * 50 / camera.fov, I.my * 50 / camera.fov, P.rig.kick, P.cam.motion ?? 1, P.cam.bt * .5, rays.uniforms); aim(I, dt); shoot(dt, I); for (const e of [...g.enemies]) if (!e.dead) e.update(dt * lerdo()); g.enemies = g.enemies.filter(e => !e.dead); updateFalling(g, dt); updateShots(dt); g.marks.update(dt * lerdo()); refill(dt); bolha.update(dt); apanha(dt); escolha.update(dt, P, camera, I.fire || P.burst, serie); treadLawn(dt); wade(dt); waves(dt); g.fx.update(dt, P.pos); flash.intensity *= Math.exp(-dt * 22); g.world.update(dt, P.pos, camera.position); g.audio.music('jogo'); hud(dt); }
   else if (g.state === 'dying') dying(dt);
-  else if (!parado()) { menuT += dt; if (g.state === 'menu') { lobbyView(dt); ui.logo.update(dt); g.audio.music('menu'); } else { const a = menuT * .06 + .9; camera.position.set(Math.sin(a) * 40, 15 + Math.sin(menuT * .1) * 3, Math.cos(a) * 40); camera.lookAt(0, 10, 0); if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } } g.fx.update(dt, P.pos); updateFalling(g, dt); g.world.update(dt, P.pos, camera.position); }
+  else if (g.state !== 'pause') { menuT += dt; if (g.state === 'menu') { lobbyView(dt); ui.logo.update(dt); g.audio.music('menu'); } else { const a = menuT * .06 + .9; camera.position.set(Math.sin(a) * 40, 15 + Math.sin(menuT * .1) * 3, Math.cos(a) * 40); camera.lookAt(0, 10, 0); if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } } g.fx.update(dt, P.pos); updateFalling(g, dt); g.world.update(dt, P.pos, camera.position); }
 }
 let resize = false; // trocar o tamanho apaga o canvas: só pode acontecer antes de desenhar, senão pisca um quadro vazio
 const ft = []; let last = performance.now(), warm = 0, good = 0, cap = 9; const maxS = scale;
 function frame(now) {
-  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (resize) { resize = false; size(); } step(clamp(raw, .001, .05)); if (!parado() || g.drawn !== g.state || import.meta.env.DEV) { if (!g.warm) { tiros.warm(); tiros2.warm(); liveReflect(12); } else if (tick & 1) liveReflect(); mixReflect(); if (!g.warm) { armHud(); requestAnimationFrame(() => ui.flash()); } g.warm = true; mirrors(); sunOnScreen(); motionBlur(raw); renderer.shadowMap.needsUpdate = !!(tick & 1) || !g.drawn; composer.render(); } g.drawn = g.state;
+  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (resize) { resize = false; size(); } step(clamp(raw, .001, .05)); if (g.state !== 'pause' || g.drawn !== 'pause' || import.meta.env.DEV) { if (!g.warm) { tiros.warm(); tiros2.warm(); liveReflect(12); } else if (tick & 1) liveReflect(); mixReflect(); if (!g.warm) { armHud(); requestAnimationFrame(() => ui.flash()); } g.warm = true; mirrors(); sunOnScreen(); motionBlur(raw); renderer.shadowMap.needsUpdate = !!(tick & 1) || !g.drawn; composer.render(); } g.drawn = g.state;
   // resolução adaptativa para manter a fluidez
 // ignora os segundos de carregamento e engasgos soltos (média sem os 5% piores); abaixo de 72% o ganho não compensa a perda de nitidez
 if (raw < .25 && (g.state === 'play' || g.state === 'menu')) { ft.push(raw); if (ft.length >= 90) { const f = 85 / ft.sort((a, b) => a - b).slice(0, 85).reduce((q, x) => q + x, 0); ft.length = 0; cap += .004; if (warm++ < 2) return; if (f < 55 && scale > .72) { cap = scale * .97; scale = Math.max(.72, scale * .92); good = 0; resize = true; } else { if (f > 57 && ++good >= 5 && scale * 1.06 <= Math.min(maxS, cap)) { scale *= 1.06; good = 0; resize = true; } } } }
 }
 size(); requestAnimationFrame(frame);
-if (import.meta.env.DEV) window.__g = { refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, cures, drops, Diretor, TYPES, dir, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };
+if (import.meta.env.DEV) window.__g = { refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, cures, drops, escolha, Diretor, TYPES, dir, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };
