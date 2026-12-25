@@ -22,7 +22,7 @@ export class Foam {
         float meio=smoothstep(1.,.15,x)*fim*fim,borda=smoothstep(.3,.0,abs(x-.8))*fim*(.55+o.w*.4),f=max(meio*.8,borda*.9)*min(1.,o.z); float a=smoothstep(.34,.64,f*.9+(n-.5)*.95)*smoothstep(0.,.15,f)*smoothstep(0.,.06,o.y+.03)*smoothstep(1.,.92,x); gl_FragColor=vec4(mix(vec3(.72,.92,.98),vec3(1.),smoothstep(.35,.7,n)),a*(.2+.5*fim)); }`));
     for (const m of [this.saia, this.fita]) { m.frustumCulled = false; m.layers.set(1); scene.add(m); }
   }
-  // B: a prancha (veja player.js); on: ela está na água; sp: velocidade; em pausa nada anda, porque o tempo é próprio
+  // B: a prancha (veja player.js); sp: velocidade. O tempo é próprio, para que em pausa nada ande
   update(dt, P, B, sp) {
     this.t += dt; const u = this.u, on = !!B && B.k > .3 && P.onWater && P.grounded, V = Math.min(1, sp / 14); u.t.value = this.t % 600; if (this.t > 600) { this.t = 0; this.a.array.fill(-99); this.a.needsUpdate = true; }
     u.k.value += ((on ? 1 : 0) - u.k.value) * (1 - Math.exp(-10 * dt)); u.v.value += (V - u.v.value) * (1 - Math.exp(-6 * dt)); this.saia.visible = u.k.value > .02;

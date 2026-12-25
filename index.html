@@ -37,12 +37,20 @@
   <nav id="bars"></nav>
   <section class="panel" id="results" hidden></section>
   <section class="panel" id="settings" hidden aria-label="Settings">
-    <header><div class="tabs"><button class="on" data-tab="options">Options</button><button data-tab="controls">Controls</button></div><button class="close" id="setclose" aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+    <header><div class="tabs"><button class="on" data-tab="options">Options</button><button data-tab="sound">Sound</button><button data-tab="controls">Controls</button></div><button class="close" id="setclose" aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
     <div class="page" id="t-options">
-      <label class="opt"><span>Volume</span><input id="vol" type="range" min="0" max="1" step="0.05" value="0.6"><output></output></label>
       <label class="opt"><span>Sensitivity</span><input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"><output></output></label>
       <label class="opt"><span>Camera motion</span><input id="cmove" type="range" min="0" max="1.5" step="0.1" value="1"><output></output></label>
       <label class="opt"><span>Motion blur</span><input id="mblur" type="range" min="0" max="1.5" step="0.1" value="1"><output></output></label>
+    </div>
+    <div class="page" id="t-sound" hidden>
+      <label class="opt"><span>Master</span><input id="vol" type="range" min="0" max="1" step="0.05" value="0.6"><output></output></label>
+      <label class="opt"><span>Music</span><input id="vol-musica" type="range" min="0" max="1.5" step="0.05" value="1"><output></output></label>
+      <label class="opt"><span>Weapons</span><input id="vol-armas" type="range" min="0" max="1.5" step="0.05" value="1"><output></output></label>
+      <label class="opt"><span>Enemies</span><input id="vol-inimigos" type="range" min="0" max="1.5" step="0.05" value="1"><output></output></label>
+      <label class="opt"><span>Footsteps</span><input id="vol-passos" type="range" min="0" max="1.5" step="0.05" value="1"><output></output></label>
+      <label class="opt"><span>Sea and board</span><input id="vol-mar" type="range" min="0" max="1.5" step="0.05" value="1"><output></output></label>
+      <label class="opt"><span>Effects</span><input id="vol-efeitos" type="range" min="0" max="1.5" step="0.05" value="1"><output></output></label>
     </div>
     <dl class="page" id="t-controls" hidden>
       <dt>W A S D</dt><dd>Run, or surf on water</dd>

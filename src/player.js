@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rig, gelMaterial } from './rig.js';
 import { WEAPONS, makeGun, updateGun } from './weapons.js';
 import { efeitos } from './powers.js';
-import { WORLD_R, castWorld, contactN, groundAt, pads, resolve, solidAt, wallAt } from './world.js';
+import { castWorld, contactN, groundAt, heightAt, pads, resolve, solidAt, wallAt, WORLD_R } from './world.js';
 
 const RUN = 10.5, SURF = 16, damp = (x, y, k, dt) => x + (y - x) * (1 - Math.exp(-k * dt)), clamp = THREE.MathUtils.clamp;
 const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), t3 = new THREE.Vector3(), RAD = .4, H = 1.9;
@@ -93,7 +93,7 @@ export class Player {
     // normal da superfície sob os pés: terreno, plataforma ou cúpula
     const N = this.N ||= new THREE.Vector3(0, 1, 0); if (this.sphN && this.grounded) N.copy(contactN); else if (this.grounded && !this.onWater) { const q = this.slope(); N.set(clamp(q.x, -1, 1), 1, clamp(q.z, -1, 1)).normalize(); } else N.set(0, 1, 0);
     const B = this.prancha(dt, sp);
-    this.rig.update(dt, { board: B.k > .01 ? B : null, normal: N, pos: (this.rp ||= new THREE.Vector3()).copy(this.pos).setY(this.pos.y - this.depth), vel: this.vel, yaw: this.yaw, pitch: this.pitch, grounded: this.grounded || !!this.wall, wall: this.wall, slide: this.sliding, surf: this.onWater && sp > 1, hand: this.hand, groundY: this.wall ? null : this.sphN ? (x, z) => this.pos.y - ((x - this.pos.x) * N.x + (z - this.pos.z) * N.z) / N.y : (x, z) => groundAt(x, z, this.pos.y).h - this.depth, dash: this.dashT > 0, ready: I.ads || I.fire || this.fireCd > -.5, onStep: () => { g.audio.step(); if (this.wall && this.touch) this.wallRing(this.touch, 1.25, .5); } });
+    this.rig.update(dt, { board: B.k > .01 ? B : null, normal: N, pos: (this.rp ||= new THREE.Vector3()).copy(this.pos).setY(this.pos.y - this.depth), vel: this.vel, yaw: this.yaw, pitch: this.pitch, grounded: this.grounded || !!this.wall, wall: this.wall, slide: this.sliding, surf: this.onWater && sp > 1, hand: this.hand, groundY: this.wall ? null : this.sphN ? (x, z) => this.pos.y - ((x - this.pos.x) * N.x + (z - this.pos.z) * N.z) / N.y : (x, z) => groundAt(x, z, this.pos.y).h - this.depth, dash: this.dashT > 0, ready: I.ads || I.fire || this.fireCd > -.5, onStep: () => { g.audio.step(this.wall || this.sphN ? 'vidro' : this.pos.y > heightAt(this.pos.x, this.pos.z) + .2 ? 'piso' : 'grama', Math.min(1, sp / 13)); if (this.wall && this.touch) this.wallRing(this.touch, 1.25, .5); } });
     updateGun(this.rig.gun, dt, this.water, this.rig.lean, this.rig.kick); if (this.rig.gun2) updateGun(this.rig.gun2, dt, this.water, this.rig.lean, this.rig.kick);
   }
   // onde o voo atual termina: segundos até tocar e se é no mar. Refeito a cada quadro, porque pulo duplo, dash e jato mudam o destino

@@ -99,12 +99,19 @@ export class Rig {
     let want = s.yaw; if (sp > .6) { let r = angDiff(s.yaw, Math.atan2(-vx, -vz)); if (Math.abs(r) > 1.85) r = angDiff(0, r + Math.PI); want = s.yaw + r * .72; } if (bd > .3) want = this.bh;
     this.hip += angDiff(this.hip, want) * (1 - Math.exp(-11 * dt)); this.tor += angDiff(this.tor, bd > .3 ? this.bh + THREE.MathUtils.clamp(angDiff(this.bh, s.yaw), -1.6, 1.6) * .5 : s.yaw + angDiff(s.yaw, this.hip) * .18) * (1 - Math.exp(-20 * dt));
     const dx = sp > .1 ? vx / sp : 0, dz = sp > .1 ? vz / sp : 0, hc = Math.cos(this.hip), hs = Math.sin(this.hip), t = this.time = (this.time || 0) + dt, free0 = Math.max(this.air, this.slide, this.surf, bd), ground = 1 - this.air;
-    // passos: o pé fica preso ao mundo até ficar longe de onde o corpo precisa dele
+    // passos: o pé fica preso ao mundo e pisa à frente do movimento, em qualquer direção. Andando, um relógio só dita a vez de cada pé, com meio ciclo entre eles; sem ele as pernas se juntam e o corpo galopa
     const reach = Math.min(.1 + sp * .062, .68), dur = THREE.MathUtils.clamp(.3 - sp * .015, .145, .3); let up2 = 0, shift = 0;
+    const anda = sp > .5 && free0 <= .6, meio = (1.9 * reach / Math.max(sp, .5) + dur) / 2; let pisa = -1; // meio: segundos entre um pé e o outro
+    if (anda) {
+      if (!this.anda) { const i = this.feet.findIndex(F => F.t < 1); this.vez = 1 - (i < 0 ? this.ult || 0 : i); this.falta = i < 0 ? 0 : Math.max(0, 1 - this.feet[i].t * this.feet[i].dur / meio); }
+      const F = this.feet[this.vez], o = this.feet[1 - this.vez]; this.falta -= dt / meio * (1 + THREE.MathUtils.clamp((F.d || 0) / reach - 1.15, 0, 1.6)); // pé esticado, como ao inverter a direção, apressa o ritmo dos dois
+      if (this.falta <= 0 && F.t >= 1 && o.t > .5) { pisa = this.vez; this.vez = 1 - this.vez; this.falta = Math.max(.6, 1 + this.falta); }
+    } else if (free0 <= .6 && this.feet.every(F => F.t >= 1)) { const [E, D] = this.feet, i = (D.d || 0) > (E.d || 0) ? 1 : 0; if (this.feet[i].d > .11) pisa = i; } // parado: ajeita um pé de cada vez
+    this.anda = anda;
     for (const F of this.feet) {
-      const o = this.feet[F.side < 0 ? 1 : 0], hx = s.pos.x + (hc * .19 * F.side - this.wn.x * this.wall * .2) * sc, hz = s.pos.z + (-hs * .19 * F.side - this.wn.z * this.wall * .2) * sc;
-      if (!F.init || free0 > .6 || Math.hypot(F.x - hx, F.z - hz) > 2.4 * sc) { F.x = F.fx = hx; F.z = F.fz = hz; F.t = 1; F.init = true; }
-      if (F.t >= 1) { const ex = (F.x - hx) / sc, ez = (F.z - hz) / sc, d = Math.hypot(ex, ez), behind = -(ex * dx + ez * dz); if ((sp > .5 ? behind > reach * .9 || d > reach * 1.7 : d > .11) && (o.t >= 1 || o.t > .55) && !(o.t >= 1 && o.d > d + .02 && sp > .5)) { F.fx = F.x; F.fz = F.z; F.t = 0; F.dur = dur; } F.d = d; }
+      const hx = s.pos.x + (hc * .19 * F.side - this.wn.x * this.wall * .2) * sc, hz = s.pos.z + (-hs * .19 * F.side - this.wn.z * this.wall * .2) * sc;
+      if (!F.init || free0 > .6 || Math.hypot(F.x - hx, F.z - hz) > 2.4 * sc) { F.x = F.fx = hx; F.z = F.fz = hz; F.t = 1; F.d = 0; F.init = true; }
+      if (F.t >= 1) { const ex = (F.x - hx) / sc, ez = (F.z - hz) / sc, d = Math.hypot(ex, ez); if (F === this.feet[pisa]) { this.ult = pisa; F.fx = F.x; F.fz = F.z; F.t = 0; F.dur = dur; } F.d = d; }
       if (F.t < 1) { F.t = Math.min(1, F.t + dt / F.dur); const lead = sp > .3 ? reach + sp * (1 - F.t) * F.dur : 0, gx = hx + dx * lead * sc, gz = hz + dz * lead * sc, e = F.t * F.t * (3 - 2 * F.t); F.x = F.fx + (gx - F.fx) * e; F.z = F.fz + (gz - F.fz) * e; F.d = 0; if (F.t >= 1 && free0 < .4) { if (sp > 1.5) s.onStep?.(); this.sv -= .12 + sp * .03; } }
       F.h = Math.sin(F.t * Math.PI) * (F.t < 1 ? .09 + Math.min(sp, 12) * .033 : 0); up2 += F.h; shift -= F.side * (F.h > 0 ? 1 : 0);
     }

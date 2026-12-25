@@ -22,7 +22,9 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/pickups.js` | itens de cura |
 | `src/scope.js` | luneta física da Íris |
 | `src/reticles.js` | retícula de cada arma |
-| `src/player.js` | movimento e câmera |
+| `src/player.js` | movimento, câmera e regra da prancha |
+| `src/gear.js` | modelos da prancha e da mochila a jato |
+| `src/foam.js` | espuma e rastro da prancha |
 | `src/enemies.js` | comportamento dos inimigos de vidro |
 | `src/shots.js` | aparência dos tiros de cada arma |
 | `src/foes.js` | tipos de inimigo, armas deles e montagem das ondas |
