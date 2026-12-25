@@ -1,7 +1,7 @@
 // Espuma da prancha: a saia esconde a linha onde o casco entra na água, e o rastro fica no mar, abre e se desfaz.
 import * as THREE from 'three';
 
-const N = 96, PASSO = .42, VIDA = 2.8; // pontos do rastro, metros entre eles e segundos até sumir
+const N = 96, PASSO = .42, VIDA = 1.9; // pontos do rastro, metros entre eles e segundos até sumir
 const RUIDO = `float hs(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
   float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y); }
   float bolhas(vec2 p){ return ns(p)*.5+ns(p*2.3+7.)*.3+ns(p*5.1+3.)*.2; }`;
@@ -11,14 +11,14 @@ export class Foam {
     this.t = 0; this.i = 0; this.last = null; this.vivo = 0; const u = this.u = { t: { value: 0 }, k: { value: 0 }, v: { value: 0 }, b: { value: new THREE.Vector3() } }; // b: altura, inclinação do bico e inclinação lateral
     // quanto o casco toca a água em cada ponto; as medidas são as da prancha em gear.js
     const TOQUE = `float toque(vec2 q){ float z=clamp(q.y/1.15,-1.,1.),w=.36*(1.-max(0.,-z)*.22),e=length(q/vec2(w,1.15)),d=(e-1.)*w; vec2 c=q/max(e,1.);
-      float H=b.x+c.x*b.z-c.y*b.y+z*z*(z<0.?.2:.05)-.045,m=smoothstep(.15,-.02,H),L=.07+v*.12+max(0.,z)*v*.16; return m*smoothstep(L,-.01,d)*(1.-.35*smoothstep(-.02,-.14,d)); }`;
-    const g = new THREE.PlaneGeometry(2.2, 3.8, 44, 76).rotateX(-Math.PI / 2); this.saia = new THREE.Mesh(g, mat(u, `uniform vec3 b; uniform float v,t,k; varying vec2 q; varying float h; ${RUIDO} ${TOQUE} void main(){ q=position.xz; h=toque(q); vec3 p=position; p.y=.018+h*(.03+.075*v)*(.4+ns(q*7.+vec2(0.,-t*(1.+v*5.))))*k; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
-      `uniform vec3 b; uniform float v,t,k; varying vec2 q; varying float h; ${RUIDO} ${TOQUE} void main(){ float f=toque(q),n=bolhas(q*vec2(11.,8.)+vec2(0.,-t*(.6+v*9.))); float a=smoothstep(.36,.62,f*.95+(n-.5)*.75)*smoothstep(0.,.12,f); vec3 c=mix(vec3(.7,.9,.98),vec3(1.),smoothstep(.3,.65,n+f*.25)); gl_FragColor=vec4(c,a*k*(.6+.36*v)); }`)); this.saia.renderOrder = 1;
+      float H=b.x+c.x*b.z-c.y*b.y+z*z*(z<0.?.2:.05)-.045,m=smoothstep(.15,-.02,H),L=.06+v*.06+max(0.,z)*v*.07; return m*smoothstep(L,-.01,d)*(1.-.35*smoothstep(-.02,-.14,d)); }`;
+    const g = new THREE.PlaneGeometry(2.2, 3.8, 44, 76).rotateX(-Math.PI / 2); this.saia = new THREE.Mesh(g, mat(u, `uniform vec3 b; uniform float v,t,k; varying vec2 q; varying float h; ${RUIDO} ${TOQUE} void main(){ q=position.xz; h=toque(q); vec3 p=position; p.y=.018+h*(.03+.045*v)*(.4+ns(q*7.+vec2(0.,-t*(1.+v*5.))))*k; gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
+      `uniform vec3 b; uniform float v,t,k; varying vec2 q; varying float h; ${RUIDO} ${TOQUE} void main(){ float f=toque(q),n=bolhas(q*vec2(11.,8.)+vec2(0.,-t*(.6+v*9.))); float a=smoothstep(.36,.62,f*.95+(n-.5)*.75)*smoothstep(0.,.12,f); vec3 c=mix(vec3(.7,.9,.98),vec3(1.),smoothstep(.3,.65,n+f*.25)); gl_FragColor=vec4(c,a*k*(.6+.22*v)); }`)); this.saia.renderOrder = 1;
     // rastro: fita com dois vértices por ponto; dir: para o lado, com a força no comprimento; a: nascimento, lado e giro
     const f = new THREE.BufferGeometry(), ix = []; this.p = new THREE.BufferAttribute(new Float32Array(N * 6), 3); this.d = new THREE.BufferAttribute(new Float32Array(N * 4), 2); this.a = new THREE.BufferAttribute(new Float32Array(N * 6).fill(-99), 3); f.setAttribute('position', this.p); f.setAttribute('dir', this.d); f.setAttribute('a', this.a);
-    for (let i = 0; i < N - 1; i++) { const n = i * 2; ix.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); } f.setIndex(ix); this.fita = new THREE.Mesh(f, mat(u, `attribute vec2 dir; attribute vec3 a; uniform float t; varying vec4 o; varying vec2 w; void main(){ float i=(t-a.x)/${VIDA},s=length(dir); vec2 n=s>0.?dir/s:vec2(0.); float l=.2+sqrt(max(i,0.))*(.75+a.z*.5); vec3 p=position; p.xz+=n*a.y*l; p.y=.012; o=vec4(a.y,i,s,a.z); w=p.xz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+    for (let i = 0; i < N - 1; i++) { const n = i * 2; ix.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); } f.setIndex(ix); this.fita = new THREE.Mesh(f, mat(u, `attribute vec2 dir; attribute vec3 a; uniform float t; varying vec4 o; varying vec2 w; void main(){ float i=(t-a.x)/${VIDA},s=length(dir); vec2 n=s>0.?dir/s:vec2(0.); float l=.15+sqrt(max(i,0.))*(.5+a.z*.4); vec3 p=position; p.xz+=n*a.y*l; p.y=.012; o=vec4(a.y,i,s,a.z); w=p.xz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       `uniform float t; varying vec4 o; varying vec2 w; ${RUIDO} void main(){ if(o.y>1.||o.y<0.||o.z<.02) discard; float x=abs(o.x),n=bolhas(w*3.4+vec2(t*.12,-t*.08)),fim=1.-o.y;
-        float meio=smoothstep(1.,.15,x)*fim*fim,borda=smoothstep(.3,.0,abs(x-.8))*fim*(.55+o.w*.4),f=max(meio*1.15,borda)*min(1.,o.z); float a=smoothstep(.34,.64,f*.9+(n-.5)*.95)*smoothstep(0.,.15,f)*smoothstep(0.,.06,o.y+.03)*smoothstep(1.,.92,x); gl_FragColor=vec4(mix(vec3(.72,.92,.98),vec3(1.),smoothstep(.35,.7,n)),a*(.35+.55*fim)); }`));
+        float meio=smoothstep(1.,.15,x)*fim*fim,borda=smoothstep(.3,.0,abs(x-.8))*fim*(.55+o.w*.4),f=max(meio*.8,borda*.9)*min(1.,o.z); float a=smoothstep(.34,.64,f*.9+(n-.5)*.95)*smoothstep(0.,.15,f)*smoothstep(0.,.06,o.y+.03)*smoothstep(1.,.92,x); gl_FragColor=vec4(mix(vec3(.72,.92,.98),vec3(1.),smoothstep(.35,.7,n)),a*(.2+.5*fim)); }`));
     for (const m of [this.saia, this.fita]) { m.frustumCulled = false; m.layers.set(1); scene.add(m); }
   }
   // B: a prancha (veja player.js); on: ela está na água; sp: velocidade; em pausa nada anda, porque o tempo é próprio
