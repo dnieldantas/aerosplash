@@ -65,6 +65,7 @@ export class Audio {
   regrow(up) { if (!this.c) return; const b = this.bus(.3, 1.4, .5), d = up ? .6 : 0; if (up) { this.osc(b, 320, 1240, .7, .2, { a: .1 }); this.osc(b, 643, 2490, .7, .08, { a: .1 }); this.air(b, 'highpass', 3000, 8000, .7, .5, .18, 0, .2); } this.air(b, 'bandpass', 380, 1500, 1.6, 1.5, .55, d, .25); for (let i = 0; i < 9; i++) this.osc(b, 230 + i * 45, 420 + i * 85, .09, .14, { at: d + .1 + i * .15 + Math.random() * .05, a: .01 }); }
   ping() { this.tone(1175, 1175, .6, .06, 'sine', 0, true); this.tone(1760, 1760, .8, .05, 'sine', .07, true); }
   jump(k = 0) { this.tone(300 + k * 130, 640 + k * 200, .16, .13); } land() { this.noise(260, 1, .12, .2, 'lowpass'); } step() { this.noise(900, 1.5, .04, .035); }
+  thrust() { this.noise(620, .7, .2, .1, 'lowpass', 260); }
   dash() { this.noise(700, .8, .28, .3, 'bandpass', 2600); } pad() { this.tone(240, 1250, .4, .2, 'sine', 0, true); } hurt() { this.tone(230, 90, .25, .25, 'triangle'); } empty() { this.tone(190, 170, .06, .08, 'square'); }
   boom() { this.noise(420, .7, .6, .6, 'lowpass', 90); this.tone(170, 45, .5, .4); for (let i = 0; i < 5; i++) this.tone(500 + i * 170, 1100 + i * 200, .1, .06, 'sine', i * .04); }
   chime(n = [523, 784, 1047, 1318]) { n.forEach((f, i) => this.tone(f, f, 1.1, .1, 'sine', i * .11, true)); }

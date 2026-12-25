@@ -147,6 +147,10 @@ export class Rig {
       const grab = (side, to, k) => { const m = side < 0 ? P.armL : P.armR, p0 = m.position.clone(), q0 = m.quaternion.clone(); this.arm(side, sh(side), to, 1); if (k < 1) { m.position.lerpVectors(p0, m.position.clone(), k); m.quaternion.copy(q0.slerp(m.quaternion.clone(), k)); } };
       for (const side of [1, -1]) { const w = THREE.MathUtils.smoothstep(H * side, -.7, .1); free(side); if (fore && w < 1) grab(side, fore, this.hold); if (w > 0) grab(side, hr, w); }
     } else { free(1); free(-1); this.muzzle.copy(ch).multiplyScalar(sc).add(s.pos); }
+    if (this.gun && this.gun2) { // segunda arma: espelha a primeira na outra mão
+      const g = this.gun2, H = -(this.hs ?? 1), side = H < 0 ? -1 : 1, O = this.sp[side < 0 ? 'armL' : 'armR']; g.position.copy(ch).addScaledVector(this.aim, .64 - this.kick * .14).add(this.sway).add(O.o); g.position.x += rx * .4 * H; g.position.z += rz * .4 * H; g.position.y += .02 + up2 * .1 * gait - this.swap * .42; g.quaternion.copy(this.gun.quaternion); if (!g.muzzle) g.scale.setScalar(1.2);
+      const m = this.muzzle2 ||= V(); (g.muzzle ? m.copy(g.muzzle).multiply(g.scale) : m.set(0, .05, -.72)).applyQuaternion(g.quaternion).add(g.position).multiplyScalar(sc).add(s.pos); this.arm(side, sh(side), V(0, -.05, .1).applyQuaternion(g.quaternion).add(g.position), 1); O.squash(P[side < 0 ? 'armL' : 'armR']);
+    }
     if (this.glass) { this.gm.uniforms.flash.value *= Math.exp(-dt * 13); this.lm.uniforms.c0.value.set(s.pos.x, s.pos.z); this.lm.uniforms.slosh.value.set(-this.lean.x * 1.1, -this.lean.z * 1.1); }
   }
   arm(side, S, H, stick) { // stick=1: a ponta gruda em H; 0: o topo flutua junto do ombro

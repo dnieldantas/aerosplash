@@ -39,7 +39,7 @@ export class Enemy {
     if (this.dead) return; this.g.stats.hit = 1;
     if (part === 'shield') { this.shp -= dmg; this.shk = 1; const q = this.sh.worldToLocal(v1.copy(p)); q.z = 0; addCrack(this.sm, q, .16 + (1 - this.shp / this.shm) * .4); this.g.audio.crack(); this.g.fx.splash(p, 8, 3, .04, v2.copy(dir).multiplyScalar(-1.4)); if (this.shp <= 0) this.breakShield(dir); return; }
     if (part === 'balloon') { this.bhp -= dmg; this.g.stats.hit = 2; this.g.fx.splash(p, 6, 2, .04); if (this.bhp <= 0) this.popBalloon(dir); return; }
-    const m = this.rig.parts[part]; if (part === 'head') dmg *= 1.8; this.hp -= dmg; this.g.stats.hit = part === 'head' ? 2 : 1; this.g.audio.crack();
+    const m = this.rig.parts[part]; if (part === 'head') dmg *= this.g.player.k.cabeca; this.hp -= dmg; this.g.stats.hit = part === 'head' ? 2 : 1; this.g.audio.crack();
     const loc = m.worldToLocal(v1.copy(p)); const lim = part === 'head' ? .275 : .15; if (part === 'torso') { const y = THREE.MathUtils.clamp(loc.y, .05, .6); loc.y = 0; loc.setLength(.37 - Math.max(0, y - .2) * .42); loc.y = y; } else if (part === 'head') loc.setLength(lim); else { const y = THREE.MathUtils.clamp(loc.y, ...(/leg/.test(part) ? [.05, .42] : [-.2, .16])); loc.y = 0; if (loc.lengthSq() < 1e-6) loc.x = 1; loc.setLength(lim); loc.y = y; }
     addCrack(this.rig.gm, v2.copy(loc).add(m.userData.rest), (.24 + (1 - this.hp / this.max) * .42) * (this.type === 'boss' ? .8 : 1)); this.leaks.push({ m, l: loc.clone(), t: 5 }); if (this.leaks.length > 8) this.leaks.shift();
     this.g.fx.splash(p, 7, 2.4, .045 * this.s, v2.copy(dir).multiplyScalar(-.8)); for (let i = 0; i < 2; i++) this.g.fx.shards.add(p, v2.set(RR(-2, 2), RR(1, 4), RR(-2, 2)), RR(.04, .1));
