@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { Rig, makeBlaster } from './rig.js';
 import { addCrack, crackMaterial, setRest } from './glass.js';
-import { CHEFES, TYPES, balloon, bomb, danoDe, foeGun, laser, shieldGeo, shieldRim, vidaDe } from './foes.js';
+import { TYPES, chefeDa, balloon, bomb, danoDe, foeGun, laser, shieldGeo, shieldRim, vidaDe } from './foes.js';
 import { castWorld, gloss, groundAt, heightAt, resolve } from './world.js';
 
 const RR = (a, b) => a + (b - a) * Math.random(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), nv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 export class Enemy {
   constructor(g, type, x, z, wave) {
-    let T = TYPES[type]; if (type === 'boss') T = { ...T, ...CHEFES[Math.max(0, Math.ceil(wave / 5) - 1) % 3] }; this.T = T; this.g = g; this.type = type; this.hp = this.max = T.hp * (type === 'boss' ? 1 + .35 * Math.max(0, wave / 5 - 1) : vidaDe(wave)); this.dm = danoDe(wave); this.s = T.scale; this.sp = T.sp + Math.min(3, wave * .15); this.pos = new THREE.Vector3(x, 0, z); this.pos.y = groundAt(x, z, 60).h + 14; this.vel = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.leaks = []; this.level = 1; this.cd = RR(1, 3); this.hop = RR(1, 3); this.str = Math.random() < .5 ? -1 : 1; this.grounded = false; this.dead = false; this.atk = 0; this.stun = 0; this.ph = 0;
+    let T = TYPES[type]; if (type === 'boss') T = { ...T, ...chefeDa(wave) }; this.T = T; this.g = g; this.type = type; this.hp = this.max = T.hp * (type === 'boss' ? 1 + .35 * Math.max(0, wave / 5 - 1) : vidaDe(wave)); this.dm = danoDe(wave); this.s = T.scale; this.sp = T.sp + Math.min(3, wave * .15); this.pos = new THREE.Vector3(x, 0, z); this.pos.y = groundAt(x, z, 60).h + 14; this.vel = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.leaks = []; this.level = 1; this.cd = RR(1, 3); this.hop = RR(1, 3); this.str = Math.random() < .5 ? -1 : 1; this.grounded = false; this.dead = false; this.atk = 0; this.stun = 0; this.ph = 0;
     this.rig = new Rig(g.scene, { glass: T.glass, liquid: T.liquid, scale: T.scale, gun: T.gun ? T.gun === 'rifle' ? makeBlaster(0xf0e8ff, T.eye) : foeGun(T.gun) : null }); this.extras(type); const em = this.eye = gloss(T.eye, { emissive: T.eye, emissiveIntensity: 1.6 });
     for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.SphereGeometry(.05, 14, 10).scale(1, 1.5, .6), em); m.position.set(s * .095, .03, -.25); this.rig.parts.head.add(m); }
   }

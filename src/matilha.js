@@ -1,0 +1,169 @@
+/* A luta da matilha. O chefe cerca, ataca com aviso e uiva para chamar os cães; quem interrompe o uivo impede a invocação.
+   Depois de cada ataque grande ele cansa com as luzes acesas: é a hora de acertar a cabeça. As luzes também são a vida: apagam uma a uma.
+   Os cães seguem duas regras de alcateia: chegar até uma distância e abrir espaço dos outros. Só um ataca por vez. */
+import * as THREE from 'three';
+import { Canino } from './canino.js';
+import { CAES, makeDog } from './dogs.js';
+import { danoDe, laser, vidaDe } from './foes.js';
+import { WORLD_R, castWorld, groundAt, resolve } from './world.js';
+
+const { clamp } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), RR = (a, b) => a + (b - a) * Math.random(), R = Math.random;
+const v1 = V(), v2 = V(), v3 = V(), l0 = V(), OURO = [1, .72, .15, 1.7], LUZ = { grave: [.25, .8, 1, 1.7], agudo: [1, .5, .1, 1.8], ritmo: [.6, 1, .15, 1.6], coro: [1, .45, .8, 1.6] };
+const TIPOS = { // dist: a que distância do jogador cada um quer ficar
+  grave: { nome: 'Bass', hp: 105, sp: 5.6, dist: 4.5, pts: 250, cd: [1.6, 2.6] }, agudo: { nome: 'Treble', hp: 62, sp: 7.2, dist: 15, pts: 250, cd: [2, 3.2] },
+  ritmo: { nome: 'Beat', hp: 74, sp: 8.8, dist: 8, pts: 250, cd: [1.6, 2.8] }, coro: { nome: 'Choir', hp: 62, sp: 6.8, dist: 19, pts: 300, cd: [2.4, 3.4] },
+};
+
+class Bicho {
+  constructor(g, type, tipo, T, s, x, z, wave) {
+    const y = groundAt(x, z, g.player.pos.y + 2).h, teto = groundAt(x, z, 80).h > y + 1; // sob um disco suspenso, cai de baixo dele e não de cima
+    Object.assign(this, { g, type, tipo, T, s, sp: T.sp, dm: danoDe(wave), pos: V(x, y + (teto ? 1.5 : type === 'boss' ? 16 : 7), z), vel: V(), yaw: 0, stun: 0, dead: false, grounded: false, cd: RR(1.2, 2), est: 'cai', t: 0, giro: 5, vez: R() < .5 ? -1 : 1, atacando: false, aberto: false, idade: 0, cor: null, cheia: 0 });
+    const m = this.m = makeDog(tipo); g.scene.add(m); this.an = new Canino(m, s); this.rig = { root: m, feet: this.an.feet, dispose: () => { this.som?.(); m.removeFromParent(); m.dispose(); } }; m.position.copy(this.pos); this.acesas = m.nLuzes;
+    this.an.pisou = (i, u) => { if (type === 'boss') { g.audio.foe.step('piso', Math.min(1, u * .5)); if (u > 1.2) g.player.cam.shake = Math.max(g.player.cam.shake, .16 * clamp(1 - this.pos.distanceTo(g.player.pos) / 22, 0, 1)); } };
+  }
+  vai(est, pose = {}) { this.est = est; this.t = 0; this.n = 0; this.an.pose(pose); }
+  cabeca(o) { this.m.updateWorldMatrix(true, false); this.m.cabeca.updateWorldMatrix(false, false); return o.set(0, -.2, -.3).applyMatrix4(this.m.cabeca.matrixWorld); }
+  hitTest(p, r) {
+    if (this.dead || this.est === 'morre') return null; const s = this.s, c = Math.cos(this.yaw), n = Math.sin(this.yaw), x = p.x - this.pos.x, y = p.y - this.pos.y, z = p.z - this.pos.z; if (x * x + z * z > (1.25 * s + r) ** 2 || y < -r || y > 2.1 * s + r) return null;
+    l0.set(x * c - z * n, y, x * n + z * c).divideScalar(s); const q = r / s, H = this.m.cabeca.position, dx = l0.x - H.x, dy = l0.y - H.y, dz = l0.z - H.z; if (Math.abs(dx) < .4 + q && Math.abs(dy) < .47 + q && Math.abs(dz) < .26 + q) return 'head';
+    v3.copy(l0).sub(this.m.corpo.position); const e = this.m.corpo.rotation.x, yy = v3.y * Math.cos(e) + v3.z * Math.sin(e), zz = v3.z * Math.cos(e) - v3.y * Math.sin(e); if (((v3.x) / (.29 + q)) ** 2 + ((yy - .58) / (.28 + q)) ** 2 + ((zz - .12) / (.47 + q)) ** 2 < 1) return 'torso';
+    return Math.abs(Math.abs(l0.x) - .33) < .14 + q && l0.y < .62 && Math.abs(l0.z - .08) < .5 + q ? 'legL' : null;
+  }
+  hit(dmg, p, dir, part) {
+    if (this.dead || this.est === 'morre') return; const g = this.g, boss = this.type === 'boss', critico = part === 'head' && (!boss || this.aberto); if (critico) dmg *= g.player.k.cabeca;
+    this.hp -= dmg; this.dor = (this.dor || 0) + dmg; g.stats.hit = critico ? 2 : 1; this.m.plastico.emissiveIntensity = critico ? .5 : .22; g.audio.foe.crack(); g.fx.splash(p, critico ? 9 : 5, 2.6, .045 * Math.min(2, this.s), v2.copy(dir).multiplyScalar(-.9)); if (critico) g.fx.bubbles(p, 3, 2.4, .1);
+    const c = Math.cos(this.yaw), n = Math.sin(this.yaw); this.an.tranco((dir.x * c - dir.z * n) * -1.1 / this.s, (dir.x * n + dir.z * c) * 1.1 / this.s, clamp(dmg / 14, .3, 2)); this.vel.addScaledVector(dir, 1.2 / this.s ** 2);
+    const a = Math.max(0, Math.ceil(this.hp / this.max * this.m.nLuzes)); if (a < this.acesas) { this.acesas = a; this.cabeca(v1); g.fx.bubbles(v1, 6, 3, .1 * this.s); this.cacos(v1, 5, .3 * this.s, dir, this.s * .6); g.audio.foe.pop(); }
+    if (this.hp <= 0) this.die(dir);
+  }
+  cacos(p, n, r, dir, s) { for (let i = 0; i < n; i++) { v3.set(RR(-1, 1), RR(-1, 1), RR(-1, 1)).normalize(); this.g.fx.shards.add(v2.copy(p).addScaledVector(v3, r), v3.multiplyScalar(RR(1, 4)).addScaledVector(dir, 2).setY(RR(0, 4)), RR(.08, .2) * s); } }
+  burst(p, n, r, dir, s) { if (n === 20) this.m.dispose(); this.cacos(p, n, r, dir, s); this.g.fx.bubbles(p, 5, 2.6, .1 * s); }
+  // o brinquedo se desmonta: cabeça, patas e rabo saltam inteiros e quebram no chão
+  die(dir = UP) {
+    if (this.dead) return; this.dead = true; this.las?.removeFromParent(); const g = this.g, s = this.s, m = this.m; m.updateMatrixWorld(true); m.plastico.emissiveIntensity = 0;
+    const solta = (o, x, y, z, b) => { const e = new THREE.Group(); e.position.set(x, y, z).applyMatrix4(o.matrixWorld); g.scene.add(e); e.attach(o); g.falling.push({ m: e, v: V(this.vel.x * .4 + RR(-3, 3) + dir.x * 2, RR(3, 7) * Math.sqrt(s / 1.3), this.vel.z * .4 + RR(-3, 3) + dir.z * 2), w: V(RR(-1, 1), RR(-1, 1), RR(-1, 1)).normalize(), r: RR(3, 9), e: this, s: s * 1.4, b }); };
+    solta(m.cabeca, 0, 0, 0, 20); m.patas.forEach((o, i) => solta(o, i % 2 ? .33 : -.33, .3, i < 2 ? -.2 : .4, 9)); solta(m.rabo, 0, .05, 0, 4);
+    v1.copy(this.pos).setY(this.pos.y + .6 * s); this.cacos(v1.clone(), 26, .35 * s, dir, s); g.fx.splash(v1.copy(this.pos).setY(this.pos.y + .6 * s), 40, 4.5, .08 * s); g.fx.bubbles(v1, 26, 5, .14 * s); g.fx.rings.add(v1.x, v1.y, v1.z, 0, 1, 0, 2.4 * s, .5, 1); g.audio.foe.smash(s > 2 ? 1.2 : .6); g.audio.foe.late(s > 2 ? .5 : 1.5, .6); m.removeFromParent(); g.onKill(this);
+  }
+  // corpo no mundo: acelera para (wx, wz), cai, encosta nas coisas. Devolve a força da batida contra uma parede
+  anda(dt, wx, wz, k, ac = 6) {
+    const p = this.pos, v = this.vel, s = this.s, l = Math.max(1, Math.hypot(wx, wz)); if (this.av > 0) { this.av -= dt; const t = wx; wx = wx * .2 - wz * this.as; wz = wz * .2 + t * this.as; }
+    if (this.grounded) { const a = 1 - Math.exp(-ac * dt); v.x += (wx / l * this.sp * k - v.x) * a; v.z += (wz / l * this.sp * k - v.z) * a; } v.y -= 24 * dt; const oy = p.y, vh = Math.hypot(v.x, v.z); p.addScaledVector(v, dt); const r0 = Math.hypot(p.x, p.z); if (r0 > WORLD_R - 6) { p.x *= (WORLD_R - 6) / r0; p.z *= (WORLD_R - 6) / r0; }
+    const bx = p.x, bz = p.z; resolve(p, v, .4 * s, 1.35 * s); const bateu = Math.hypot(p.x - bx, p.z - bz) > .02 ? vh - Math.hypot(v.x, v.z) : 0, was = this.grounded, gr = groundAt(p.x, p.z, Math.max(p.y, oy)).h; if (bateu > .5 && was && !(this.av > 0)) { this.av = RR(.6, 1.1); this.as = R() < .5 ? 1 : -1; }
+    this.pousou = false; if (v.y <= 0 && (p.y <= gr || (was && p.y - gr < .35))) { this.pousou = !was; if (!was) this.an.pousa(clamp(-v.y / 14, .3, 1.3)); p.y = gr; v.y = 0; this.grounded = true; } else this.grounded = false; return bateu;
+  }
+  olha(dt, x, z, k = this.giro) { const d = Math.atan2(-x, -z) - this.yaw, e = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += clamp(e * (1 - Math.exp(-k * dt)), -5 * dt, 5 * dt); return e; }
+  separa(o) { for (const e of this.g.enemies) if (e !== this) { const x = this.pos.x - e.pos.x, z = this.pos.z - e.pos.z, d = Math.hypot(x, z), m = 1.6 * (this.s + e.s); if (d < m && d > .01) { o.x += x / d * (1 - d / m) * 2.6; o.z += z / d * (1 - d / m) * 2.6; } } return o; }
+  // parábola até um ponto, em T segundos
+  pula(x, y, z, T) { const p = this.pos; this.vel.set((x - p.x) / T, (y - p.y) / T + 12 * T, (z - p.z) / T); this.grounded = false; }
+  // batida no chão: anel que corre e se pula por cima
+  tremor(n, sp, dmg, cor, r, area) {
+    const g = this.g, p = this.pos, P = g.player; for (let i = 0; i < n; i++) { const a = i / n * 6.283; g.enemyShot(v3.copy(p).setY(p.y + .45), v1.set(Math.cos(a), 0, Math.sin(a)), sp, dmg * this.dm, .3, { c: cor, t: 24 / sp }); }
+    g.fx.rings.add(p.x, p.y + .15, p.z, 0, 1, 0, r * 2, .7); g.fx.splash(v1.copy(p).setY(p.y + .3), 14 * this.s | 0, 5, .08); g.world.lawn.stamp(p.x, p.z, r, .6, 0, 0, 10); g.audio.foe.boom(); const d = Math.hypot(P.pos.x - p.x, P.pos.z - p.z); P.cam.shake = Math.max(P.cam.shake, clamp(1 - d / 26, 0, .8)); if (area && d < r && Math.abs(P.pos.y - p.y) < 1.6) g.hurt(area * this.dm, v2.set((P.pos.x - p.x) / (d || 1), .5, (P.pos.z - p.z) / (d || 1)), 11);
+  }
+  encosta(alc, dmg, kb) { const P = this.g.player, x = P.pos.x - this.pos.x, z = P.pos.z - this.pos.z, d = Math.hypot(x, z) || 1; if (d < alc && Math.abs(P.pos.y - this.pos.y) < 1.2 * this.s) { this.g.hurt(dmg * this.dm, v2.set(x / d, .4, z / d), kb); return true; } return false; }
+  luzes(dt) {
+    const N = this.m.nLuzes, t = this.idade, a = this.acesas; this.m.plastico.emissiveIntensity *= Math.exp(-12 * dt); const f = this.est === 'tonto' ? () => R() < .5 ? .15 : .9 : this.aberto ? () => 1.25 + Math.sin(t * 18) * .45 : this.cheia > 0 ? i => i / N < this.cheia ? 1.7 : .25 : i => .5 + .6 * Math.max(0, Math.sin(t * 6.283 - i * .7)) ** 3;
+    this.m.acende(i => i < a ? f(i) : 0, this.cor);
+  }
+}
+
+export class Cao extends Bicho {
+  constructor(g, tipo, x, z, wave) {
+    super(g, 'cao', tipo, TIPOS[tipo], 1.3, x, z, wave); this.hp = this.max = this.T.hp * vidaDe(wave); this.cd = RR(1.6, 2.6);
+    if (tipo === 'agudo') { this.las = laser(); this.las.visible = false; g.scene.add(this.las); this.mira = V(); }
+  }
+  livre() { return !this.g.enemies.some(e => e !== this && e.type === 'cao' && e.atacando); }
+  fim(cansa = .7) { this.atacando = false; this.cheia = 0; this.cd = RR(...this.T.cd); this.vai('cansa', { ofega: 1, cabisbaixo: .35 }); this.t = -cansa; this.las && (this.las.visible = false); }
+  update(dt) {
+    const g = this.g, P = g.player, p = this.pos, dx = P.pos.x - p.x, dy = P.pos.y - p.y, dz = P.pos.z - p.z, d = Math.hypot(dx, dz) || .01, ux = dx / d, uz = dz / d, T = this.tipo; this.t += dt; this.idade += dt; this.stun -= dt; const w = l0.set(0, 0, 0).clone(); let k = 1, ac = 6, vira = 5, alvo = 0;
+    if (this.cai !== undefined) { k = 0; vira = 0; this.cheia = 0; if (this.las) this.las.visible = false; this.an.pose({ cabisbaixo: 1 }); } // o chefe caiu: a matilha desliga junto
+    else if (this.stun > 0 && !this.grounded) { this.atacando = false; this.cheia = 0; if (this.las) this.las.visible = false; if (this.est !== 'cai') this.vai('cai'); }
+    else if (this.est === 'cai') { if (this.grounded) { this.vai('ronda'); } }
+    else if (this.est === 'cansa') { k = 0; if (this.t > 0) this.vai('ronda'); }
+    else if (this.est === 'ronda') {
+      this.cd -= dt; const chefe = g.enemies.find(e => e.type === 'boss'), D = this.T.dist, f = clamp((d - D) / 2.5, -1, 1), lado = Math.abs(f) < .6 ? .55 : .3; if (R() < dt * .25) this.vez *= -1; w.set(ux * f - uz * this.vez * lado, 0, uz * f + ux * this.vez * lado);
+      if (T === 'coro' && chefe) { const cx = chefe.pos.x + (chefe.pos.x - P.pos.x) * .5 - p.x, cz = chefe.pos.z + (chefe.pos.z - P.pos.z) * .5 - p.z, c = Math.hypot(cx, cz); w.set(cx, 0, cz).multiplyScalar(c > 2.5 ? 1 / c : 0); } // fica atrás do chefe
+      this.separa(w); if (w.length() < .4) k = 0; else k = clamp(w.length(), .35, 1); if (Math.abs(f) < 1 && k < .7) k = Math.min(k, .5); this.an.quer.danca = k < .1 ? 1 : 0;
+      if (this.grounded && dy > 2.5 && d < 20 && P.grounded && this.cd < 1 && T !== 'coro' && T !== 'agudo') { this.pula(P.pos.x - ux * 2, P.pos.y + .4, P.pos.z - uz * 2, clamp(Math.sqrt(dy / 5), .9, 1.7)); this.cd = 1.2; this.vai('salta'); g.audio.foe.late(1.5, .5); }
+      else if (this.cd < 0 && this.grounded) {
+        if (T === 'coro') { if (g.enemies.some(e => e !== this && e.est !== 'morre' && e.hp < e.max * .97 && e.pos.distanceTo(p) < 26 && e.m)) { this.dor = 0; this.vai('canta', { uiva: 1, senta: 1 }); g.audio.foe.uivo(1.9, 1.3); } else this.cd = 1; }
+        else if (this.livre() && d < { grave: 7.5, ritmo: 13, agudo: 32 }[T] && Math.abs(dy) < (T === 'agudo' ? 30 : 3)) { this.atacando = true; if (T === 'grave') { this.vai('sobe', { empina: 1 }); g.audio.foe.late(.85, .8); g.marks.add(p.x + ux * .5, p.y, p.z + uz * .5, 3, .85); } else if (T === 'ritmo') { this.vai('mira', { agacha: 1 }); g.audio.foe.beep(1.2); } else { this.vai('foca', { encara: 1, agacha: .4 }); g.audio.foe.tone(700, 2100, 1.05, .035); } } else if (this.livre()) this.cd = .25; else this.cd = .5;
+      }
+    }
+    else if (this.est === 'salta') { k = 0; if (this.grounded) this.vai('ronda'); }
+    // Bass: empina e pisa com tudo
+    else if (this.est === 'sobe') { k = 0; this.cheia = this.t / .8; if (this.t > .72) { this.an.quer.empina = 0; } if (this.t > .85) { this.an.p.empina = 0; this.an.pousa(1.5); this.tremor(16, 11, 9, LUZ.grave, 3, 13); this.fim(1.3); } }
+    // Beat: três investidas no compasso, remirando entre elas
+    else if (this.est === 'mira') { k = 0; vira = 12; const T0 = this.n ? .3 : .55; this.cheia = clamp(this.t / T0, 0, 1); if (this.t > T0) { const n = this.n; this.vai('corre', { ofega: 1 }); this.n = n; this.dir = V(ux, 0, uz); this.tocou = false; g.audio.foe.late(1.55 + n * .16, .7); g.fx.rings.add(p.x, p.y + .6, p.z, ux, 0, uz, 1.5, .35, 1); } }
+    else if (this.est === 'corre') { vira = 0; this.vel.x = this.dir.x * 17; this.vel.z = this.dir.z * 17; w.copy(this.dir); k = 17 / this.sp; if (!this.tocou && this.encosta(1.35, 9, 8)) this.tocou = true; if (this.t > .36) { const n = this.n + 1; this.vel.multiplyScalar(.35); if (n < 3) { this.vai('mira', { agacha: 1 }); this.n = n; g.audio.foe.beep(1.2 + n * .2); } else this.fim(1.2); } }
+    // Treble: a linha segue você, trava um instante e então vem o feixe
+    else if (this.est === 'foca') {
+      k = 0; vira = 9; const o = this.cabeca(v1.clone()), trava = this.t > .95; this.cheia = this.t / 1.3; if (!trava) this.mira.copy(P.pos).setY(P.pos.y + 1).sub(o).normalize(); else vira = 0; const l = castWorld(o, this.mira, 60, 0, .5), L = this.las, e = trava ? .04 : .013; L.visible = true; L.position.copy(o); L.lookAt(v3.copy(o).add(this.mira)); L.scale.set(e, e, l); L.material.opacity = trava ? .5 + .5 * Math.sin(this.t * 90) : .4;
+      if (this.t > 1.3) { for (let i = 0; i < 3; i++) g.enemyShot(v2.copy(o).addScaledVector(this.mira, -i * 1.1), this.mira, 62, 13 * this.dm, .22, { c: LUZ.agudo, t: 1.1 }); g.fx.rings.add(o.x, o.y, o.z, this.mira.x, this.mira.y, this.mira.z, 1.3, .3, 1); g.audio.foe.shoot(1.6, 5); g.audio.foe.late(2, .8); this.an.late(1.2); this.fim(1); }
+    }
+    // Choir: canta e cura quem está perto; doeu, parou
+    else if (this.est === 'canta') {
+      k = 0; vira = 2; this.cheia = this.t / 1.3; if (this.dor > 14) { g.audio.foe.late(2.1, .7); this.an.late(1); this.fim(1.2); this.cd = 4.5; }
+      else if (this.t > 1.3) { for (const e of g.enemies) if (e !== this && e.m && e.est !== 'morre' && e.pos.distanceTo(p) < 26) { e.hp = Math.min(e.max, e.hp + e.max * (e.type === 'boss' ? .02 : .2)); e.acesas = Math.ceil(e.hp / e.max * e.m.nLuzes); g.fx.rings.add(e.pos.x, e.pos.y + .2, e.pos.z, 0, 1, 0, 1.6 * e.s, .8, 1); g.fx.bubbles(v1.copy(e.pos).setY(e.pos.y + e.s * .7), 9, 2, .1 * e.s); } g.fx.rings.add(p.x, p.y + .9, p.z, 0, 1, 0, 6, .9, 1); g.audio.foe.chime([784, 988, 1175]); this.fim(.4); this.cd = RR(4.5, 6); }
+    }
+    if (vira) { if (this.est === 'ronda' && this.vel.length() > 5) this.olha(dt, this.vel.x, this.vel.z, 7); else this.olha(dt, dx, dz, vira); const a = Math.atan2(-dx, -dz) - this.yaw; alvo = Math.atan2(Math.sin(a), Math.cos(a)); }
+    this.anda(dt, w.x, w.z, k, ac); if (this.dead) return; this.an.update(dt, { pos: p, vel: this.vel, yaw: this.yaw, grounded: this.grounded, alvo }); this.luzes(dt);
+  }
+}
+
+const ORDEM = ['ritmo', 'grave', 'coro', 'agudo'];
+export class Chefe extends Bicho {
+  constructor(g, x, z, wave, T) { super(g, 'boss', 'chefe', T, 3.2, x, z, wave); this.hp = this.max = T.hp * (1 + .35 * Math.max(0, wave / 5 - 1)); this.chamou = R() * 4 | 0; this.tUivo = 0; this.fase = 1; this.ult = ''; g.audio.foe.tone(320, 60, 1.1, .1); }
+  get caes() { return this.g.enemies.filter(e => e.type === 'cao' && !e.dead); }
+  cansa(t) { this.atacando = false; this.cheia = 0; this.cor = null; this.aberto = true; this.vai('cansa', { ofega: 1, cabisbaixo: .55 }); this.t = -t; }
+  tonto(t) { this.atacando = false; this.cheia = 0; this.cor = null; this.aberto = true; this.vai('tonto', { cabisbaixo: 1 }); this.t = -t; }
+  volta() { this.aberto = false; this.cor = null; this.cheia = 0; this.vai('ronda'); this.cd = RR(.9, 1.6) * (this.fase === 2 ? .72 : 1) + this.caes.length * .35; }
+  die(dir) { // as luzes se apagam cambaleando; só depois ele desmonta, e a matilha cai junto
+    if (this.est === 'morre') return; const g = this.g; this.hp = 0; this.acesas = this.m.nLuzes; this.dirM = dir.clone(); this.cor = null; this.cheia = 0; this.aberto = false; this.calaUivo(); this.vai('morre', { cabisbaixo: 1 }); g.audio.foe.uivo(.55, 1.5); g.player.cam.shake = .6; this.caes.forEach((c, i) => { c.stun = 9; c.cai = .5 + i * .3; });
+  }
+  calaUivo() { this.som?.(); this.som = null; }
+  uiva() { const fora = ORDEM.filter(t => !this.caes.some(c => c.tipo === t)); this.fila = []; const n = Math.min(this.fase, (this.fase === 1 ? 2 : 3) - this.caes.length); for (let i = 0; i < 4 && this.fila.length < n; i++) { const t = ORDEM[this.chamou++ % 4]; if (fora.includes(t)) this.fila.push(t); } if (!this.fila.length) this.fila.push(fora[0]); this.aberto = true; this.dor = 0; this.vai('uiva', { uiva: 1, senta: 1 }); this.som = this.g.audio.foe.uivo(.8, 2.6); }
+  escolhe(d, dy) {
+    const alto = dy > 3, l = [['late', d < 24 ? 3 : 1], ['bote', d > 5 ? 3 : 1.5], ['investe', d > 7 && Math.abs(dy) < 2.5 ? 2.6 : 0]].map(([n, k]) => [n, n === this.ult ? k * .25 : alto && n === 'bote' ? k * 3 : k]); let r = R() * l.reduce((a, b) => a + b[1], 0); const n = (l.find(a => (r -= a[1]) < 0) || l[0])[0]; this.ult = n; this.atacando = true; const A = this.g.audio.foe;
+    if (n === 'late') { this.vai('late', { encara: 1 }); A.tone(120, 260, .5, .12, 'sawtooth'); } else if (n === 'bote') { this.vai('arma', { agacha: 1 }); this.pulos = this.fase; A.late(.45, .7); } else { this.vai('cava', { cava: 1, agacha: .5 }); A.late(.5, .8); A.noise(300, .8, .7, .2, 'lowpass', 120); }
+  }
+  update(dt) {
+    const g = this.g, P = g.player, p = this.pos, dx = P.pos.x - p.x, dy = P.pos.y - p.y, dz = P.pos.z - p.z, d = Math.hypot(dx, dz) || .01, ux = dx / d, uz = dz / d, w = V(); let k = 1, vira = 3.4, ac = 4; this.t += dt; this.idade += dt; this.stun -= dt; this.tUivo -= dt;
+    if (this.est === 'cai') { k = 0; if (this.grounded) { this.tremor(0, 1, 0, OURO, 5, 0); this.vai('entra', { sacode: 1 }); g.audio.foe.late(.5, 1); } }
+    else if (this.est === 'entra') { k = 0; if (this.t > .7) this.an.pose({ encara: 1 }); if (this.t > 1.2) this.uiva(); }
+    else if (this.est === 'cansa' || this.est === 'tonto') { k = 0; vira = this.est === 'tonto' ? 0 : 1; if (this.t > 0) { if (this.fase === 1 && this.hp < this.max * .5) this.furia(); else this.volta(); } }
+    else if (this.est === 'furia') { k = 0; this.cor = 0xff3a2a; this.cheia = 1; if (this.n < 3 && this.t > .5 + this.n * .3) { this.n++; this.an.late(1.3); g.audio.foe.late(.5 - this.n * .03, 1); this.cabeca(v1); g.fx.rings.add(p.x, p.y + .5 + this.n, p.z, 0, 1, 0, 9, .6, 1); P.cam.shake = Math.max(P.cam.shake, .4); } if (this.t > 1.7) { this.volta(); this.cd = .3; this.tUivo = 0; } }
+    else if (this.est === 'ronda') {
+      this.cd -= dt; const f = d > 17 ? 1 : d < 8 ? -.8 : (d - 12) * .06; if (R() < dt * .2) this.vez *= -1; w.set(ux * f - uz * this.vez * .85, 0, uz * f + ux * this.vez * .85); this.separa(w); k = d > 24 ? 1.7 : 1;
+      if (this.cd < 0 && this.grounded) { if (this.fase === 1 && this.hp < this.max * .5) this.furia(); else if (this.tUivo < 0 && this.caes.length < (this.fase === 1 ? 2 : 3)) this.uiva(); else this.escolhe(d, dy); }
+    }
+    // uivo: parado, aberto e com as luzes na cor de quem vem. Bastante dano cala o uivo
+    else if (this.est === 'uiva') {
+      k = 0; vira = 0; const i = Math.min(this.fila.length - 1, this.t / 2.6 * this.fila.length | 0); this.cor = CAES[this.fila[i]].cor; this.cheia = clamp(this.t / 2.6, .15, 1); if ((this.t * 2.5 | 0) !== ((this.t - dt) * 2.5 | 0)) { this.cabeca(v1); g.fx.rings.add(v1.x, v1.y + .5, v1.z, 0, 1, 0, 5, .8, 1); }
+      if (this.dor > this.max * .15 && this.t > .8) { this.calaUivo(); g.audio.foe.late(1.1, 1); g.audio.foe.smash(.4); this.an.tranco(1.5, 1, 1.5); this.tUivo = 9; g.score += 150; g.aviso?.('Howl interrupted'); this.tonto(2.2); }
+      else if (this.t > 2.6) { this.fila.forEach((t, i) => { const a = this.yaw + (i - (this.fila.length - 1) / 2) * 1.8 + 1.57 * this.vez, x = p.x - Math.sin(a) * 6, z = p.z - Math.cos(a) * 6, c = new Cao(g, t, x, z, g.wave); g.enemies.push(c); g.fx.bubbles(c.pos, 18, 4, .16); g.fx.rings.add(x, groundAt(x, z, 60).h + .15, z, 0, 1, 0, 3, .8); }); this.som = null; g.audio.foe.chime([392, 523, 659]); this.tUivo = 11; this.cansa(.7); }
+    }
+    // latidos: três leques de som; o segundo passa pelos vãos do primeiro
+    else if (this.est === 'late') {
+      k = 0; vira = 5; this.cheia = clamp(this.t / .7, 0, 1); if (this.t > .7 + this.n * .46) { const n = this.n++, m = this.fase === 1 ? 5 : 7, o = this.cabeca(v1.clone()); this.an.late(1.25); g.audio.foe.late(.62 + n * .07, 1); const a = v2.copy(P.pos).setY(P.pos.y + 1).sub(o).normalize().clone(); g.fx.rings.add(o.x, o.y, o.z, a.x, a.y, a.z, 3.4, .4, 1); for (let i = 0; i < m; i++) g.enemyShot(o, v3.copy(a).applyAxisAngle(UP, (i - (m - 1) / 2 + (n === 1 ? .5 : 0)) * .15), 21, 12 * this.dm, .32, { c: OURO }); if (n === 2) this.cansa(1.5); }
+    }
+    // bote: agacha, marca o ponto e salta; o pouso solta um anel. Na segunda fase são dois seguidos
+    else if (this.est === 'arma') {
+      k = 0; vira = 6; const T0 = this.pulos < this.fase ? .45 : .8; this.cheia = clamp(this.t / T0, 0, 1); if (this.t > T0) { const T = clamp(d / 14, .85, 1.35), q = V(P.pos.x + P.vel.x * T * .7 - ux * .5, 0, P.pos.z + P.vel.z * T * .7 - uz * .5), r = Math.hypot(q.x, q.z); if (r > WORLD_R - 8) q.multiplyScalar((WORLD_R - 8) / r); q.y = groundAt(q.x, q.z, P.pos.y + 1).h; g.marks.add(q.x, q.y, q.z, 4.3, T); const n = this.pulos; this.vai('voa'); this.pulos = n - 1; this.pula(q.x, q.y, q.z, T); g.audio.foe.late(.6, 1); g.world.lawn.stamp(p.x, p.z, 3, .4, 0, 0, 8); }
+    }
+    else if (this.est === 'voa') { k = 0; vira = 0; if (this.grounded && this.t > .1) { this.tremor(this.fase === 1 ? 20 : 24, 13, 11, OURO, 4.3, 22); if (this.pulos > 0) { const n = this.pulos; this.vai('arma', { agacha: 1 }); this.pulos = n; } else this.cansa(1.9); } }
+    // investida: cava o chão e corre reto; quem o faz bater em algo o deixa tonto
+    else if (this.est === 'cava') { k = 0; vira = this.t < .75 ? 6 : 0; this.cheia = clamp(this.t / .95, 0, 1); if (R() < dt * 14) g.fx.splash(v1.set(p.x - Math.cos(this.yaw) * 1, p.y + .2, p.z + Math.sin(this.yaw) * 1), 2, 3, .07); if (this.t > .95) { this.vai('corre'); this.tocou = false; this.dir = V(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)); g.audio.foe.late(.55, 1); } }
+    else if (this.est === 'corre') {
+      const a = Math.atan2(this.dir.x * uz - this.dir.z * ux, this.dir.x * ux + this.dir.z * uz); if (d > 4) this.dir.applyAxisAngle(UP, clamp(-a, -.95 * dt, .95 * dt)); vira = 0; this.olha(dt, this.dir.x, this.dir.z, 12); w.copy(this.dir); k = 16.5 / this.sp; ac = 5; this.cheia = 1; if (!this.tocou && this.encosta(2.5, 21, 15)) this.tocou = true;
+    }
+    else if (this.est === 'morre') { k = 0; vira = 0; const N = this.m.nLuzes; const a = Math.max(0, Math.ceil(N * (1 - this.t / 1.5))); if (a < this.acesas) { this.acesas = a; g.audio.foe.pop(); this.cabeca(v1); g.fx.bubbles(v1, 7, 3, .2); } for (const c of this.caes) if (c.cai !== undefined && this.t > c.cai) c.die(UP); if (this.t > 1.75) { for (const c of this.caes) c.die(UP); g.marks.clear(); return super.die(this.dirM); } }
+    if (vira) this.olha(dt, this.est === 'ronda' && this.vel.length() > 3 ? dx * .45 / d + this.vel.x / 8 : dx, this.est === 'ronda' && this.vel.length() > 3 ? dz * .45 / d + this.vel.z / 8 : dz, vira);
+    const b = this.anda(dt, w.x, w.z, k, ac); if (this.est === 'corre') { if (b > 5) { this.cabeca(v1); g.fx.splash(v1, 30, 6, .12); this.cacos(v1.clone(), 12, .6, UP, 2); g.audio.foe.boom(); g.audio.foe.smash(.5); P.cam.shake = Math.max(P.cam.shake, .7); this.vel.set(-this.dir.x * 5, 5, -this.dir.z * 5); this.grounded = false; this.an.pousa(1.2); for (const t of g.fx.tanks) if (t.alive && Math.hypot(t.x - p.x, t.z - p.z) < t.r + 3.4) t.hit(V(t.x + (p.x - t.x) * .5, p.y + 1.6, t.z + (p.z - t.z) * .5), 60); this.tonto(2.8); } else if (this.t > 1.7) this.cansa(1.3); }
+    const a = Math.atan2(-dx, -dz) - this.yaw; this.an.update(dt, { pos: p, vel: this.vel, yaw: this.yaw, grounded: this.grounded, alvo: this.est === 'morre' || this.est === 'tonto' ? 0 : Math.atan2(Math.sin(a), Math.cos(a)) }); this.luzes(dt);
+  }
+  furia() { this.fase = 2; this.aberto = false; this.atacando = false; this.vai('furia', { sacode: 1 }); this.g.audio.foe.uivo(.65, .9); }
+}
+// monta os cinco modelos e os deixa minúsculos na cena durante o carregamento, para a luta não travar ao começar; devolve quem os retira
+export const aquece = scene => { const l = ['chefe', ...ORDEM].map(t => { const m = makeDog(t); m.traverse(o => { o.frustumCulled = false; }); m.scale.setScalar(.001); scene.add(m); return m; }); return () => { for (const m of l) { m.removeFromParent(); m.dispose(); } }; };

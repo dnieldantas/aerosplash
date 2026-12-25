@@ -19,10 +19,12 @@ export const TYPES = {
   boss: { nome: 'Giant', hp: 1100, sp: 5, glass: 0xc6e2ff, liquid: 0x1566e0, eye: 0xff3a1a, scale: 2.8, pts: 2000, custo: 0, desde: 99, gun: 'rifle', near: 9, far: 18, melee: 22 },
 };
 export const CHEFES = [
+  { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, hp: 1500, sp: 5.4 }, // a luta está em matilha.js
   { nome: 'Glass Giant', glass: 0xc6e2ff, liquid: 0x1566e0 },
   { nome: 'Tidal Giant', glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
   { nome: 'Storm Giant', glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
+export const chefeDa = w => CHEFES[Math.max(0, Math.ceil(w / 5) - 1) % CHEFES.length];
 const ESPECIAIS = [{ nome: 'Swarm', t: ['mini', 'mini', 'mini', 'flyer'] }, { nome: 'Minefield', t: ['bomber', 'bomber', 'runner'] }, { nome: 'Crossfire', t: ['shooter', 'sniper', 'mortar'] }];
 
 export const vidaDe = w => w < 10 ? 1 + .06 * (w - 1) : 1.48 * Math.pow(1.07, w - 9);
@@ -34,7 +36,7 @@ export class Diretor {
   onda(w) {
     const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = (3 + 2 * w + .1 * w * w) * (boss ? .5 : 1), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w);
     const max = k => k === 'heavy' ? 1 + Math.floor((w - 11) / 5) : k === 'runner' || k === 'mini' ? 99 : 1 + Math.ceil((w - TYPES[k].desde + 1) * .6), put = k => { const q = TYPES[k].bando || 1; for (let i = 0; i < q; i++) fila.push(k); n[k] = (n[k] || 0) + 1; b -= TYPES[k].custo * q; };
-    if (boss) { const c = CHEFES[(w / 5 - 1) % 3]; titulo = `Wave ${w}: ${c.nome}`; }
+    if (boss) { const c = chefeDa(w); titulo = `Wave ${w}: ${c.nome}`; dica = c.dica || ''; if (c.matilha) b *= w < 20 ? 0 : .6; } // na primeira vez, os cães são o reforço
     else if (novo.length) { const k = novo[novo.length - 1]; for (const t of novo) { put(t); if (TYPES[t].custo < 3) put(t); } titulo = `Wave ${w}`; dica = novo.map(t => TYPES[t].dica ? `${TYPES[t].nome}: ${TYPES[t].dica}` : '').filter(Boolean).join(' · '); }
     else if (w >= this.esp) { const e = ESPECIAIS[this.ne++ % 3]; pool = e.t.filter(k => TYPES[k].desde <= w); titulo = `Wave ${w}: ${e.nome}`; this.esp = w + 4 + (Math.random() * 3 | 0); b *= 1.1; for (let i = 0; b > .4 && fila.length < 30 && i < 200; i++) put(pool[Math.random() * pool.length | 0]); b = 0; }
     for (let i = 0; b > .4 && fila.length < 36 && i < 300; i++) { const k = Math.random() < .34 ? 'runner' : pool[Math.random() * pool.length | 0]; if ((n[k] || 0) < max(k) && TYPES[k].custo * (TYPES[k].bando || 1) <= b + .6) put(k); }

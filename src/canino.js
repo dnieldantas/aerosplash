@@ -18,7 +18,7 @@ export class Canino {
   }
   pose(o) { for (const k in this.quer) this.quer[k] = o[k] || 0; }
   // latido: a cabeça avança e o corpo recua; as orelhas chicoteiam atrás
-  late(k = 1) { this.bico.v += 5.2 * k; this.cab.v += 5 * k; this.arf.v += 1.5 * k; for (const o of this.ore) o.v -= 9 * k; this.sv.v -= .7 * k; }
+  late(k = 1) { this.bico.v += 9.5 * k; this.cab.v += 8 * k; this.arf.v += 1.5 * k; for (const o of this.ore) o.v -= 9 * k; this.sv.v -= .7 * k; }
   pousa(k = 1) { this.sv.v -= 2.6 * k; this.cab.v -= 5 * k; for (const o of this.ore) o.v += 8 * k; }
   tranco(x, z, k) { this.rol.v += x * k; this.arf.v += z * k; }
   update(dt, { pos, vel, yaw, grounded, alvo = 0 }) {
@@ -39,7 +39,7 @@ export class Canino {
     // cabeça: chega um pouco depois do corpo, olha para o alvo e quase não acompanha a inclinação dele
     mola(this.cab, clamp(-this.sv.v * .1, -.3, .3) - pica * .5, 120, 11, dt); mola(this.bico, 0, 190, 17, dt); this.olho += (clamp(alvo, -.75, .75) - this.olho) * (1 - Math.exp(-7 * dt));
     const H = g.cabeca; H.position.copy(PESCOCO).applyMatrix4(C.matrix); H.position.z -= this.bico.x * .55 + estica * .05 - p.uiva * .1 - p.cava * -.04; H.position.y += this.cab.x * .1 - p.agacha * .07 - p.cabisbaixo * .16 + p.uiva * .05 - p.cava * .1 - dan * bat * .03 - Math.sin(t * 1.7) * .006;
-    H.rotation.set(.1 + this.cab.x * .5 - pica * .7 - this.arf.x * .55 - this.incl * .7 + this.bico.x * .5 + p.uiva * (.62 + Math.sin(t * 9) * .02) - p.senta * .34 - p.empina * .55 + p.agacha * .08 - p.cabisbaixo * .42 - p.cava * .2 + dan * (.05 - bat * .13), this.olho * (1 - p.uiva) + (p.cabisbaixo * Math.sin(t * 2.6 + .6) * .22) + p.sacode * Math.sin(t * 33 - .9) * .25, rz * -.4 + p.sacode * Math.sin(t * 33 - .9) * .42 + dan * Math.sin(t * Math.PI - .5) * .12 + p.encara * .16);
+    H.rotation.set(.1 + this.cab.x * .5 - pica * .7 - this.arf.x * .55 - this.incl * .7 + this.bico.x * .9 + p.uiva * (.62 + Math.sin(t * 9) * .02) - p.senta * .34 - p.empina * .55 + p.agacha * .08 - p.cabisbaixo * .42 - p.cava * .2 + dan * (.05 - bat * .13), this.olho * (1 - p.uiva) + (p.cabisbaixo * Math.sin(t * 2.6 + .6) * .22) + p.sacode * Math.sin(t * 33 - .9) * .25, rz * -.4 + p.sacode * Math.sin(t * 33 - .9) * .42 + dan * Math.sin(t * Math.PI - .5) * .12 + p.encara * .16);
     // orelhas e rabo: molas soltas, atrasadas em relação à cabeça
     g.orelhas.forEach((o, i) => { const d = i ? 1 : -1, r0 = (o.userData.z ??= o.rotation.z), y0 = (o.userData.y ??= o.rotation.y), tique = fr(t * .19 + i * .37) < .025 ? .3 : 0; mola(this.ore[i], p.cabisbaixo * .55 + p.agacha * .28 - p.encara * .25 + tique + this.sv.v * -.12 + ar * clamp(vel.y / s * -.09, -.5, .4) + p.sacode * Math.sin(t * 33 - 1.6 + i) * .7 + dan * bat * .16, 150, 9, dt); mola(this.orx[i], clamp(sp * .075, 0, .6) + this.arf.x * .6 + p.uiva * .5 + Math.sin(F * TAU * (1 + tr * (1 - ga)) - 1.1) * anda * .1, 120, 9, dt); const abre = clamp(this.ore[i].x, -.8, .8); o.rotation.set(this.orx[i].x, y0, r0 - d * abre * (Math.abs(r0) > 1.7 ? .5 : 1)); });
     const feliz = .22 + dan * .35 + p.agacha * .5 + p.encara * .3; mola(this.rab, Math.sin(t * (8 + p.agacha * 16 + dan * 4.6)) * feliz * (1 - p.cabisbaixo) - w * .08, 260, 13, dt); g.rabo.rotation.set(lerp(0, .7, p.cabisbaixo) - ar * .3 - ga * .35 + p.agacha * -.3, 0, this.rab.x + sac * .5);
