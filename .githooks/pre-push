@@ -1,0 +1,8 @@
+#!/bin/sh
+# recusa envio direto para a main; ver CONTRIBUTING.md
+while read -r _ _ destino _; do
+  if [ "$destino" = "refs/heads/main" ]; then
+    echo "Envio direto para a main recusado. Use uma branch e um pull request (CONTRIBUTING.md)." >&2
+    exit 1
+  fi
+done
