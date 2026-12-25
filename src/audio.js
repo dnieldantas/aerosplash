@@ -1,15 +1,27 @@
 // Todo o som é sintetizado: nenhum arquivo de áudio.
+// Canais de volume: cada som passa pelo canal do seu método; o que não está na lista vai para "efeitos"
+const CANAL = { music: 'musica', fire: 'armas', jet: 'armas', empty: 'armas', swap: 'armas', boom: 'armas', shoot: 'inimigos', beep: 'inimigos', step: 'passos', land: 'passos', sink: 'mar' };
 export class Audio {
-  constructor() { this.v = .6; }
+  constructor() {
+    this.vol = { geral: .6, musica: 1, armas: 1, inimigos: 1, passos: 1, mar: 1, efeitos: 1 };
+    for (const k in CANAL) { const f = this[k]; this[k] = (...a) => this.em(CANAL[k], () => f.apply(this, a)); }
+    this.foe = new Proxy(this, { get: (_, k) => (...a) => this.em('inimigos', () => this[k](...a)) }); // audio.foe.x() toca x no canal dos inimigos
+  }
+  // roda f com as saídas trocadas para as do canal; um som chamado por outro fica no canal de quem chamou
+  em(canal, f) { if (!this.ch || this.preso) return f(); const { out, echo } = this; this.preso = true; this.out = this.ch[canal].seco; this.echo = this.ch[canal].eco; try { return f(); } finally { this.out = out; this.echo = echo; this.preso = false; } }
   start() {
     if (this.c) return this.c.resume();
-    const c = this.c = new AudioContext(); this.out = c.createGain(); this.out.gain.value = this.v; const comp = c.createDynamicsCompressor(); this.out.connect(comp).connect(c.destination);
+    const c = this.c = new AudioContext(), M = this.geral = c.createGain(), comp = c.createDynamicsCompressor(); M.connect(comp).connect(c.destination);
     const len = c.sampleRate * 2, b = this.nb = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    const dl = this.echo = c.createDelay(1), fb = c.createGain(), eg = c.createGain(); dl.delayTime.value = .29; fb.gain.value = .42; eg.gain.value = .3; dl.connect(fb).connect(dl); dl.connect(eg).connect(this.out);
-    const sea = this.src(0), lp = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = 480; g.gain.value = .05; lfo.frequency.value = .12; lg.gain.value = .03; lfo.connect(lg).connect(g.gain); lfo.start(); sea.loop = true; sea.connect(lp).connect(g).connect(this.out);
+    const dl = c.createDelay(1), fb = c.createGain(), eg = c.createGain(); dl.delayTime.value = .29; fb.gain.value = .42; eg.gain.value = .3; dl.connect(fb).connect(dl); dl.connect(eg).connect(M);
+    this.ch = {}; for (const k in this.vol) if (k !== 'geral') { const seco = c.createGain(), eco = c.createGain(); seco.connect(M); eco.connect(dl); this.ch[k] = { seco, eco }; } this.out = this.ch.efeitos.seco; this.echo = this.ch.efeitos.eco; for (const k in this.vol) this.volume(k, this.vol[k]);
+    const sea = this.src(0), lp = c.createBiquadFilter(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain(); lp.type = 'lowpass'; lp.frequency.value = 480; g.gain.value = .05; lfo.frequency.value = .12; lg.gain.value = .03; lfo.connect(lg).connect(g.gain); lfo.start(); sea.loop = true; sea.connect(lp).connect(g).connect(this.ch.mar.seco);
     this.next = c.currentTime + .2; this.bar = 0;
   }
-  volume(v) { this.v = v; if (this.out) this.out.gain.value = v; }
+  // nos canais o ganho é o quadrado do controle, que soa mais uniforme ao ouvido: 50% são 12 dB a menos
+  volume(k, v) { this.vol[k] = v; if (!this.ch) return; if (k === 'geral') this.geral.gain.value = v; else this.ch[k].seco.gain.value = this.ch[k].eco.gain.value = v * v; }
+  // amostra de cada canal, para ajustar o volume de ouvido
+  amostra(k) { if (!this.c) return; if (k === 'musica') { if (!this.mus) this.em(k, () => this.chime([349, 440, 523])); } else if (k === 'armas') this.fire(0); else if (k === 'inimigos') this.shoot(.8, 2); else if (k === 'passos') for (let i = 0; i < 4; i++) setTimeout(() => this.step(), i * 140); else if (k === 'mar') this.sink(); else if (k === 'efeitos') this.ping(); else this.select(); }
   src(at) { const s = this.c.createBufferSource(); s.buffer = this.nb; s.start(at, Math.random()); return s; }
   tone(f0, f1, t, v, type = 'sine', at = 0, wet = false) { if (!this.c) return; const c = this.c, n = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), n + t); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + .006); g.gain.exponentialRampToValueAtTime(.0001, n + t); o.connect(g).connect(this.out); if (wet) g.connect(this.echo); o.start(n); o.stop(n + t + .02); }
   noise(f, qv, t, v, type = 'bandpass', f1 = f) { if (!this.c) return; const c = this.c, n = c.currentTime, s = this.src(n), b = c.createBiquadFilter(), g = c.createGain(); b.type = type; b.Q.value = qv; b.frequency.setValueAtTime(f, n); b.frequency.exponentialRampToValueAtTime(f1, n + t); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0001, n + t); s.connect(b).connect(g).connect(this.out); s.stop(n + t); }
