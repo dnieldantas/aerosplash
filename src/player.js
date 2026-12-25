@@ -7,6 +7,7 @@ import { WORLD_R, castWorld, contactN, groundAt, pads, resolve, wallAt } from '.
 const RUN = 10.5, SURF = 16, damp = (x, y, k, dt) => x + (y - x) * (1 - Math.exp(-k * dt)), clamp = THREE.MathUtils.clamp;
 const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), t3 = new THREE.Vector3(), RAD = .4, H = 1.9;
 
+const DASH = 2.2; // segundos para recuperar cada carga do dash
 export class Player {
   constructor(scene, game) {
     this.hand = 1; /* mão da arma: 1 direita, -1 esquerda; vale também para as próximas partidas */ this.g = game; this.rig = new Rig(scene, { mat: () => this.gel ||= gelMaterial(), gun: makeGun(2) }); this.guns = []; this.guns[2] = this.rig.gun; this.arm = 2;
@@ -20,7 +21,7 @@ export class Player {
     const v = this.vel, p = this.pos, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     // entrada analógica: teclas também aceleram/curvam suavemente
     this.inp.x = damp(this.inp.x, I.x, 13, dt); this.inp.y = damp(this.inp.y, I.y, 13, dt); const mag = Math.min(1, this.inp.length()), wx = mag > .02 ? (cy * this.inp.x + sy * this.inp.y) : 0, wz = mag > .02 ? (-sy * this.inp.x + cy * this.inp.y) : 0, wl = Math.hypot(wx, wz) || 1;
-    this.coyote -= dt; this.buf -= dt; this.dashT -= dt; this.inv -= dt; if (this.dashes < this.k.impulsos && (this.dashCd -= dt) <= 0) { this.dashes++; this.dashCd = 1.1; }
+    this.coyote -= dt; this.buf -= dt; this.dashT -= dt; this.inv -= dt; if (this.dashes < this.k.impulsos && (this.dashCd -= dt) <= 0) { this.dashes++; this.dashCd = DASH; }
     if (I.jump) this.buf = .13; if (this.grounded) { this.coyote = .11; this.jumps = this.k.pulos; }
     let sp = Math.hypot(v.x, v.z); const was = this.sliding; this.sliding = I.slide && this.grounded && !this.onWater && (was ? sp > 2 : sp > 4.5);
     if (this.sliding && !was && sp < 15) { const k = Math.min(15, sp + 4) / sp; v.x *= k; v.z *= k; this.g.audio.dash(); }
@@ -33,7 +34,7 @@ export class Player {
       const ts = Math.max(max * mag, mag > .3 && !I.ads ? sp - (this.grounded ? 7 : 1.5) * dt : 0), k = this.grounded ? (this.onWater ? 2.6 : mag > .1 ? 8.5 : 10) : mag > .1 ? (this.wjT > 0 ? .5 : 2.6) : .25; this.wjT -= dt;
       v.x = damp(v.x, wx / wl * ts, k, dt); v.z = damp(v.z, wz / wl * ts, k, dt);
     }
-    if (I.dash && this.dashes > 0 && this.dashT <= 0) { this.endWall(.3); if (this.dashes === this.k.impulsos) this.dashCd = 1.1; this.dashes--; this.dashT = .16; this.hitBy = new Set(); this.inv = Math.max(this.inv, .22); const dx = mag > .1 ? wx / wl : -sy, dz = mag > .1 ? wz / wl : -cy, s = Math.max(24, sp + 6); v.x = dx * s; v.z = dz * s; v.y = Math.max(v.y, this.grounded ? 0 : 2); this.g.audio.dash(); this.g.fx.bubbles(t1.copy(p).setY(p.y + 1), 14, 3); this.endDash = true; this.g.fx.rings.add(p.x, p.y + .95, p.z, dx, 0, dz, 1.7, .45, 1); this.punchCam(0, 0, 13); this.cam.dash = 1; }
+    if (I.dash && this.dashes > 0 && this.dashT <= 0) { this.endWall(.3); if (this.dashes === this.k.impulsos) this.dashCd = DASH; this.dashes--; this.dashT = .16; this.hitBy = new Set(); this.inv = Math.max(this.inv, .22); const dx = mag > .1 ? wx / wl : -sy, dz = mag > .1 ? wz / wl : -cy, s = Math.max(24, sp + 6); v.x = dx * s; v.z = dz * s; v.y = Math.max(v.y, this.grounded ? 0 : 2); this.g.audio.dash(); this.g.fx.bubbles(t1.copy(p).setY(p.y + 1), 14, 3); this.endDash = true; this.g.fx.rings.add(p.x, p.y + .95, p.z, dx, 0, dz, 1.7, .45, 1); this.punchCam(0, 0, 13); this.cam.dash = 1; }
     if (this.endDash && this.dashT <= 0) { this.endDash = false; const s = Math.hypot(v.x, v.z), c = 16; if (s > c) { v.x *= c / s; v.z *= c / s; } }
     if (this.buf > 0 && !this.grounded && this.coyote <= 0 && this.touchT > 0) this.wallJump(wx / wl * mag, wz / wl * mag);
     if (this.buf > 0 && (this.coyote > 0 || this.jumps > 0)) { const air = this.coyote <= 0; if (air) this.jumps--; v.y = (10.8 + Math.max(0, this.slopeV) * .7) * (1 - .3 * this.sunk); this.buf = this.coyote = 0; this.grounded = false; this.dashT = 0; this.rig.land(-1.2); this.g.audio.jump(+air); if (air) { this.g.fx.bubbles(p, 12, 2.5); this.g.fx.rings.add(p.x, p.y + .05, p.z, 0, 1, 0, 1.3, .4, 1); } }
