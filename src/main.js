@@ -6,6 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { LightAA } from './aa.js';
 import { Scope } from './scope.js';
+import { BOLHAS, DURA, Drops } from './drops.js';
 import { POWERS, niveisDa, sortear } from './powers.js';
 import { CURA, Pickups } from './pickups.js';
 import { RETICLES } from './reticles.js';
@@ -122,11 +123,19 @@ const golpes = (() => {
     clear() { for (const o of l) { o.t = 0; o.e.style.opacity = 0; } } };
 })();
 g.hurt = (n, dir, kb) => { if (P.inv > 0 || P.dead) return; if (P.k.escudo && P.guard <= 0) return bolha.pop(); P.hp -= n; P.inv = .35; P.vel.x += dir.x * kb; P.vel.z += dir.z * kb; P.vel.y = Math.max(P.vel.y, dir.y * kb); P.cam.shake = .8; P.flow *= .6; hurtA = 1; g.audio.hurt(); golpes.add(dir, n); if (P.hp <= 0) die(dir); };
-g.onKill = e => { g.score += Math.round(e.T.pts * mult()); P.hp = Math.min(P.k.vida, P.hp + (e.type === 'boss' ? 50 : P.k.gole)); P.flow = Math.min(1, P.flow + .12); if (P.k.onda) respingo(e); };
+g.onKill = e => { g.score += Math.round(e.T.pts * mult()); P.hp = Math.min(P.k.vida, P.hp + (e.type === 'boss' ? 50 : P.k.gole)); P.flow = Math.min(1, P.flow + .12); drops.kill(e, g.wave, g.enemies.filter(q => !q.dead).length + g.queue.length); if (P.k.onda) respingo(e); };
+// bolhas temporárias que caem dos inimigos
+const drops = new Drops(scene), forca = () => drops.on('dobro') ? 2 : 1, lerdo = () => drops.on('lento') ? .45 : 1;
+function apanha(dt) {
+  const agua = drops.on('agua'), o = drops.update(dt, P.pos, g.enemies.length + g.queue.length > 0); if (o) { const p = V(o.x, o.y + 1.1, o.z); g.audio.pop(); g.audio.chime([784, 988, 1175, 1568]); g.fx.bubbles(p, 30, 5); g.fx.rings.add(p.x, p.y, p.z, 0, 1, 0, 3, .5, 1); P.cam.shake = Math.max(P.cam.shake, .25); tempHud(o.id); }
+  if (drops.on('agua')) { P.water = 100; drunk = 100; } else if (agua) P.regen = 0;
+  for (const e of $('temp').children) { const t = drops.left[e.dataset.id] || 0; e.firstElementChild.style.setProperty('--p', (t / DURA * 100).toFixed(1) + '%'); e.classList.toggle('fim', t < 3); if (!t) { e.remove(); g.audio.swap(); } }
+}
+function tempHud(id) { if (!id) return $('temp').textContent = ''; const b = BOLHAS[id]; $('temp').querySelector(`[data-id=${id}]`)?.remove(); $('temp').insertAdjacentHTML('beforeend', `<div data-id="${id}" style="--a:${b.cor[0]};--b:${b.cor[1]};--c:${b.cor[2]};--d:${b.cor[3]}"><i><svg><use href="#t-${id}"/></svg></i><span>${b.nome}</span></div>`); }
 // Chain Splash: o inimigo quebrado estoura em água e fere os vizinhos, nunca você
 function respingo(e0) {
   const p = e0.pos.clone().setY(e0.pos.y + e0.s), R = 4.2; g.fx.splash(p, 34, 7, .08); g.fx.rings.add(p.x, p.y, p.z, 0, 1, 0, R, .4, 1);
-  for (const e of [...g.enemies]) if (!e.dead) { const q = e.pos.clone().setY(e.pos.y + e.s), l = q.distanceTo(p); if (l < R + e.s * .4) { const n = q.clone().sub(p).normalize(); e.vel.addScaledVector(n, 5 / e.s); e.hit(P.k.onda * (1 - l / (R + 1) * .5), q, n, 'torso'); } }
+  for (const e of [...g.enemies]) if (!e.dead) { const q = e.pos.clone().setY(e.pos.y + e.s), l = q.distanceTo(p); if (l < R + e.s * .4) { const n = q.clone().sub(p).normalize(); e.vel.addScaledVector(n, 5 / e.s); e.hit(P.k.onda * forca() * (1 - l / (R + 1) * .5), q, n, 'torso'); } }
 }
 // Bubble Shield: película em volta do corpo; estoura no lugar do golpe e volta depois de um tempo
 const bolha = (() => {
@@ -156,7 +165,7 @@ function boom(p) {
   if (p.y < .6) g.fx.sea.hit(p.x, p.z, -.35, 1.8); for (const t of g.fx.tanks) { const d = Math.hypot(t.x - p.x, t.z - p.z); if (t.alive && d < 18) t.cup.tilt((t.x - p.x) / d * 9 / d, (t.z - p.z) / d * 9 / d); }
   g.world.lawn.stamp(p.x, p.z, 6.5, 0, 0, 0, 16); g.world.lawn.stamp(p.x, p.z, 1.6, 1, 0, 0, 6);
   g.audio.boom(); g.fx.splash(p, 90, 9, .13); g.fx.bubbles(p, 40, 7, .25); P.cam.shake = Math.max(P.cam.shake, clamp(1.1 - p.distanceTo(P.pos) / 26, 0, 1)); const R = 6.5 * K;
-  for (const e of [...g.enemies]) { const c = e.pos.clone().setY(e.pos.y + e.s), d = Math.max(0, c.distanceTo(p) - e.s * .5); if (d < R && !e.dead) { const n = c.sub(p).normalize(); e.vel.addScaledVector(n, 12 / e.s); e.vel.y = 7 / e.s; e.stun = .7; e.grounded = false; const at = e.pos.clone().setY(e.pos.y + e.s).addScaledVector(n, -.3); for (let i = 0; i < 3 && !e.dead; i++) e.hit(32 * K * (1 - d / R * .6), at.clone().add(V(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(.5)), n, i ? 'torso' : 'legL'); } }
+  for (const e of [...g.enemies]) { const c = e.pos.clone().setY(e.pos.y + e.s), d = Math.max(0, c.distanceTo(p) - e.s * .5); if (d < R && !e.dead) { const n = c.sub(p).normalize(); e.vel.addScaledVector(n, 12 / e.s); e.vel.y = 7 / e.s; e.stun = .7; e.grounded = false; const at = e.pos.clone().setY(e.pos.y + e.s).addScaledVector(n, -.3); for (let i = 0; i < 3 && !e.dead; i++) e.hit(32 * K * forca() * (1 - d / R * .6), at.clone().add(V(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(.5)), n, i ? 'torso' : 'legL'); } }
   for (const t of g.fx.tanks) if (t.alive && Math.hypot(t.x - p.x, t.z - p.z) < R - 1 + t.r && Math.abs(t.y + t.h / 2 - p.y) < R + t.h / 2) t.smash();
   const c = P.pos.clone().setY(P.pos.y + .9), d = c.distanceTo(p); if (d < R) { const n = c.sub(p).normalize(), k = 1 - d / R * .5; P.vel.x += n.x * 17 * k; P.vel.z += n.z * 17 * k; P.vel.y = Math.max(P.vel.y, 0) + (7 + n.y * 13) * k; P.grounded = false; P.coyote = 0; P.jumps = 1; }
 }
@@ -165,22 +174,22 @@ function shoot(dt, I) {
   for (const e of g.enemies) { const c = e.pos.clone().setY(e.pos.y + e.s).sub(o), t = c.dot(f); if (t > 0 && t < d && c.addScaledVector(f, -t).length() < e.s) d = t; }
   if (WEAPONS[P.arm].jato) { const k = Math.log(d); jetD += (k - jetD) * (P.fluindo ? 1 - Math.exp(-dt / .09) : 1); d = Math.exp(jetD); } P.fluindo = !!WEAPONS[P.arm].jato && I.fire; // jato: a convergência da mira desliza, em vez de saltar, quando algo cruza a retícula
   const dir = o.addScaledVector(f, d).sub(P.rig.muzzle).normalize(); if (dir.dot(f) < .3) dir.copy(f);
-  if (I.bomb && P.bombCd <= 0) { if (P.water >= P.k.bombaAgua) { P.water -= P.k.bombaAgua; P.bombCd = .6; P.regen = 1.4; P.wet = .75; P.rig.kick = 1.8; P.punchCam(.35, .035, 5); g.shots.push({ p: P.rig.muzzle.clone(), v: dir.multiplyScalar(30).addScaledVector(P.vel, .3), t: 3, r: .42, bomb: true, c: [.5, .95, 1, 1] }); g.audio.jump(2); } else g.audio.empty(); return; }
-  const w = WEAPONS[P.arm], rt = P.k.ritmo, forte = w.jato ? rt : 1, custo = w.custo * P.k.custo * forte, cd = w.jato || rt === 1 ? w.cd : (w.cd + dt / 2) / rt; // Rapid Flow: o jato já é contínuo, então ganha força em vez de cadência
+  if (I.bomb && P.bombCd <= 0) { const gasto = drops.on('agua') ? 0 : P.k.bombaAgua; if (P.water >= gasto) { P.water -= gasto; P.bombCd = .6; P.regen = 1.4; P.wet = .75; P.rig.kick = 1.8; P.punchCam(.35, .035, 5); g.shots.push({ p: P.rig.muzzle.clone(), v: dir.multiplyScalar(30).addScaledVector(P.vel, .3), t: 3, r: .42, bomb: true, c: [.5, .95, 1, 1] }); g.audio.jump(2); } else g.audio.empty(); return; }
+  const w = WEAPONS[P.arm], rt = P.k.ritmo * (drops.on('furia') ? 1.6 : 1), forte = w.jato ? rt : 1, custo = drops.on('agua') ? 0 : w.custo * P.k.custo * forte, cd = w.jato || rt === 1 ? w.cd : (w.cd + dt / 2) / rt; // Rapid Flow: o jato já é contínuo, então ganha força em vez de cadência
   jet = P.arm === 1 && I.fire && P.water >= custo; if (jet) { jetDir.copy(dir); P.rig.kick = Math.max(P.rig.kick, .4); flash.position.copy(P.rig.muzzle); flash.intensity = Math.max(flash.intensity, 9); } if (P.fireCd > 0 || (!I.fire && !P.burst)) return;
   if (P.water < custo) { P.fireCd = .2; P.burst = 0; g.audio.empty(); return; }
   if (w.rj) { P.burst = (P.burst || w.rj) - 1; P.fireCd = P.burst ? .055 : cd - .11; } else P.fireCd = cd + (rt > 1 && !w.jato ? Math.max(P.fireCd, -dt) : 0); // com Rapid Flow a sobra do quadro conta, senão o ganho some no arredondamento
   const rec = w.rec, sp = w.esp[I.ads ? 0 : 1], m = P.rig.muzzle; ret.v += w.mira * (I.ads ? .7 : 1); P.water -= custo; P.regen = w.cd + .45; P.wet = w.cd + .15; if (!w.jato) P.rig.kick = Math.min(1.8, .75 + rec * .25); if (!w.jato) P.punchCam(.05 * rec, .0065 * rec, rec > 3 ? 5 : 0, (Math.random() - .5) * .007 * Math.min(rec, 3)); P.pitch += .0025 * Math.min(rec, 2); P.cam.shake = Math.max(P.cam.shake, w.jato ? .02 : .12 * Math.min(rec, 3.5));
-  for (let i = 0; i < (w.n || 1); i++) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * sp, v = V(Math.cos(a) * q, Math.sin(a) * q, 0).applyQuaternion(camera.quaternion).add(dir).normalize(); const b = { k: P.arm, o: m.clone(), j: serie++, grav: w.grav, p: m.clone(), v: v.multiplyScalar(w.vel * (w.n ? .85 + Math.random() * .3 : 1)), t: w.vida, r: w.r, dmg: w.dmg * P.k.dano * forte, c: w.c, kb: w.kb, cai: w.cai, d: 0 }; g.shots.push(b); tiros.fired(b); } if (w.bomba) { P.rig.gun.pump = 1; P.vel.x -= dir.x * 3; P.vel.z -= dir.z * 3; }
+  for (let i = 0; i < (w.n || 1); i++) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * sp, v = V(Math.cos(a) * q, Math.sin(a) * q, 0).applyQuaternion(camera.quaternion).add(dir).normalize(); const b = { k: P.arm, o: m.clone(), j: serie++, grav: w.grav, p: m.clone(), v: v.multiplyScalar(w.vel * (w.n ? .85 + Math.random() * .3 : 1)), t: w.vida, r: w.r, dmg: w.dmg * P.k.dano * forca() * forte, c: w.c, kb: w.kb, cai: w.cai, d: 0 }; g.shots.push(b); tiros.fired(b); } if (w.bomba) { P.rig.gun.pump = 1; P.vel.x -= dir.x * 3; P.vel.z -= dir.z * 3; }
   if (w.jato) return; // jato: luz, recuo e som são contínuos
   flash.position.copy(m); flash.intensity = 10 + Math.min(rec, 5) * 5; g.fx.splash(m, rec > 3 ? 12 : 2, rec > 3 ? 3 : 1.4, .03, dir); if (rec > 3) g.fx.rings.add(m.x, m.y, m.z, dir.x, dir.y, dir.z, .5, .25, 1); g.audio.fire(P.arm, w.rj ? w.rj - 1 - P.burst : 0);
 }
 function updateShots(dt) {
-  const dir = V();
+  const dir = V(), lento = dt * lerdo();
   g.shots = g.shots.filter(b => {
-    b.t -= dt; if (b.bomb) b.v.y -= 16 * dt; else if (b.grav) b.v.y -= b.grav * dt; const sp = b.v.length(), n = Math.max(1, Math.ceil(sp * dt / .3)); dir.copy(b.v).divideScalar(sp);
+    const h = b.foe ? lento : dt; b.t -= h; if (b.bomb) b.v.y -= 16 * h; else if (b.grav) b.v.y -= b.grav * h; const sp = b.v.length(), n = Math.max(1, Math.ceil(sp * h / .3)); dir.copy(b.v).divideScalar(sp);
     for (let i = 0; i < n; i++) {
-      b.p.addScaledVector(b.v, dt / n); if (b.cai) b.d += sp * dt / n;
+      b.p.addScaledVector(b.v, h / n); if (b.cai) b.d += sp * h / n;
       if (b.foe) { const y = clamp(b.p.y, P.pos.y + .2, P.pos.y + (P.sliding ? 1.1 : 1.75)); if (Math.hypot(b.p.x - P.pos.x, b.p.y - y, b.p.z - P.pos.z) < b.r + .36) { if (b.splash) { g.foeBoom(b.p, b.splash, b.dmg); return false; } if (P.inv > 0) continue; g.hurt(b.dmg, dir, 4); return false; } }
       else for (const e of g.enemies) { if (e.dead) continue; const k = e.hitTest(b.p, b.r); if (k) { if (b.bomb) boom(b.p); else { e.hit(b.cai ? b.dmg * (1 - clamp((b.d - b.cai[0]) / (b.cai[1] - b.cai[0]), 0, 1) * (1 - b.cai[2])) : b.dmg, b.p, dir, k); if (b.kb && !e.dead) { const q = b.kb / e.s ** 2 * (1 - clamp(b.d / 22, 0, 1)); e.vel.addScaledVector(dir, q); e.vel.y += q * .35; if (e.s < 1.5) e.stun = Math.max(e.stun, .22); } } return false; } }
       for (const t of g.fx.tanks) if (t.contains(b.p)) { if (b.bomb) boom(b.p); else if (b.splash) g.foeBoom(b.p, b.splash, b.dmg); else t.hit(b.p, b.foe ? 8 : b.dmg); g.fx.splash(b.p, b.k === 1 ? 1 : 4, 2, b.k === 1 ? .026 : .04); tiros.land(b, dir); return false; }
@@ -232,7 +241,7 @@ function armHud() { // painel de armas com miniaturas dos próprios modelos
   const el = $('arms'), ic = gunIcons(renderer, scene.environment); el.innerHTML = WEAPONS.map((w, i) => `<div><img src="${ic[i]}" alt=""></div>`).join('') + '<p></p>';
   g.onPick = i => { [...el.children].forEach((d, k) => d.classList.toggle('on', k === i)); const p = el.lastChild; p.innerHTML = `${WEAPONS[i].nome}<small>${WEAPONS[i].tipo}</small>`; p.className = ''; void p.offsetWidth; p.className = 'v'; }; g.onPick(P.arm);
 }
-function reset() { undie(); for (const e of g.enemies) { e.las?.removeFromParent(); e.rig.dispose(); } for (const f of g.falling) f.m.removeFromParent(); Object.assign(g, { enemies: [], falling: [], shots: [], score: 0, wave: 0, queue: [], pause: 0, offer: false }); for (const t of g.fx.tanks) t.reset(); P.reset(); upsHud(); bolha.clear(); P.cam.real = undefined; dir.reset(); g.marks.clear(); cures.reset(); drunk = 100; $('msg').className = ''; $('msg').textContent = ''; sayT = 0; tiros.clear(); golpes.clear(); flash.intensity = 0; P.cam.sc = 0; scope.g.visible = false; rays.uniforms.sa.value = 0; P.rig.root.visible = true; menuT = 0; }
+function reset() { undie(); for (const e of g.enemies) { e.las?.removeFromParent(); e.rig.dispose(); } for (const f of g.falling) f.m.removeFromParent(); Object.assign(g, { enemies: [], falling: [], shots: [], score: 0, wave: 0, queue: [], pause: 0, offer: false }); for (const t of g.fx.tanks) t.reset(); P.reset(); upsHud(); bolha.clear(); drops.reset(); tempHud(); P.cam.real = undefined; dir.reset(); g.marks.clear(); cures.reset(); drunk = 100; $('msg').className = ''; $('msg').textContent = ''; sayT = 0; tiros.clear(); golpes.clear(); flash.intensity = 0; P.cam.sc = 0; scope.g.visible = false; rays.uniforms.sa.value = 0; P.rig.root.visible = true; menuT = 0; }
 async function play() {
   const fresh = g.state !== 'pause' && g.state !== 'pick'; if (fresh) { reset(); aimT = false; ui.flash(); } for (const k in keys) keys[k] = false; for (const k in press) delete press[k]; // Enter que escolheu "Play" não vira tiro
   g.audio.start(); g.audio.quiet(); g.state = 'play'; ui.hide(); $('hud').hidden = false; free = false; try { await $('c').requestPointerLock({ unadjustedMovement: true }); } catch { try { await $('c').requestPointerLock(); } catch { free = true; } }
@@ -309,7 +318,7 @@ const jetDir = V(); let jetD = 0, jet = false; // gatilho da Squirt apertado nes
 const parado = () => g.state === 'pause' || g.state === 'pick';
 function step(dt, over = null) {
   ui.gamepad(); g.audio.jet(jet && g.state === 'play'); jet = false;
-  if (g.state === 'play') { const I = { ...input(dt), ...over }; if (I.ads) { const w = WEAPONS[P.arm], z = w.luneta ? Math.max(.16, camera.fov / 50) : Math.min(1, w.zoom / 48); I.mx *= z; I.my *= z; } P.update(dt, I); P.camera(dt, camera, I); g.world.zf = Math.min(4, 72 / camera.fov); scope.update(dt, camera, P.cam.sc, I.mx * 50 / camera.fov, I.my * 50 / camera.fov, P.rig.kick, P.cam.motion ?? 1, P.cam.bt * .5, rays.uniforms); aim(I, dt); shoot(dt, I); for (const e of [...g.enemies]) if (!e.dead) e.update(dt); g.enemies = g.enemies.filter(e => !e.dead); updateFalling(g, dt); updateShots(dt); g.marks.update(dt); refill(dt); bolha.update(dt); treadLawn(dt); wade(dt); waves(dt); g.fx.update(dt, P.pos); flash.intensity *= Math.exp(-dt * 22); g.world.update(dt, P.pos, camera.position); g.audio.music('jogo'); hud(dt); }
+  if (g.state === 'play') { const I = { ...input(dt), ...over }; if (I.ads) { const w = WEAPONS[P.arm], z = w.luneta ? Math.max(.16, camera.fov / 50) : Math.min(1, w.zoom / 48); I.mx *= z; I.my *= z; } P.update(dt, I); P.camera(dt, camera, I); g.world.zf = Math.min(4, 72 / camera.fov); scope.update(dt, camera, P.cam.sc, I.mx * 50 / camera.fov, I.my * 50 / camera.fov, P.rig.kick, P.cam.motion ?? 1, P.cam.bt * .5, rays.uniforms); aim(I, dt); shoot(dt, I); for (const e of [...g.enemies]) if (!e.dead) e.update(dt * lerdo()); g.enemies = g.enemies.filter(e => !e.dead); updateFalling(g, dt); updateShots(dt); g.marks.update(dt * lerdo()); refill(dt); bolha.update(dt); apanha(dt); treadLawn(dt); wade(dt); waves(dt); g.fx.update(dt, P.pos); flash.intensity *= Math.exp(-dt * 22); g.world.update(dt, P.pos, camera.position); g.audio.music('jogo'); hud(dt); }
   else if (g.state === 'dying') dying(dt);
   else if (!parado()) { menuT += dt; if (g.state === 'menu') { lobbyView(dt); ui.logo.update(dt); g.audio.music('menu'); } else { const a = menuT * .06 + .9; camera.position.set(Math.sin(a) * 40, 15 + Math.sin(menuT * .1) * 3, Math.cos(a) * 40); camera.lookAt(0, 10, 0); if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } } g.fx.update(dt, P.pos); updateFalling(g, dt); g.world.update(dt, P.pos, camera.position); }
 }
@@ -322,4 +331,4 @@ function frame(now) {
 if (raw < .25 && (g.state === 'play' || g.state === 'menu')) { ft.push(raw); if (ft.length >= 90) { const f = 85 / ft.sort((a, b) => a - b).slice(0, 85).reduce((q, x) => q + x, 0); ft.length = 0; cap += .004; if (warm++ < 2) return; if (f < 55 && scale > .72) { cap = scale * .97; scale = Math.max(.72, scale * .92); good = 0; resize = true; } else { if (f > 57 && ++good >= 5 && scale * 1.06 <= Math.min(maxS, cap)) { scale *= 1.06; good = 0; resize = true; } } } }
 }
 size(); requestAnimationFrame(frame);
-if (import.meta.env.DEV) window.__g = { refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, cures, Diretor, TYPES, dir, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };
+if (import.meta.env.DEV) window.__g = { refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, cures, drops, Diretor, TYPES, dir, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };
