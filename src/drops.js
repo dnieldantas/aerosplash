@@ -1,14 +1,14 @@
 // Bolhas temporárias: raras, caem dos inimigos quebrados e dão um efeito forte por alguns segundos.
-// Para criar uma nova: uma linha em BOLHAS, um símbolo #t-<id> em index.html e o uso de drops.on('<id>') em main.js.
+// txt: a explicação que aparece ao apanhar. Para criar uma nova: uma linha em BOLHAS, um símbolo #t-<id> em index.html e o uso de drops.on('<id>') em main.js.
 import * as THREE from 'three';
 import { WORLD_R, groundAt } from './world.js';
 
 export const BOLHAS = {
-  dobro: { nome: 'Double Damage', cor: ['#ffd0a0', '#ff8a3c', '#f0401c', '#c42410'], luz: [1, .45, .15] },
-  agua: { nome: 'Endless Water', cor: ['#c8fbff', '#4fd4fa', '#1191dd', '#0a63b4'], luz: [.2, .8, 1] },
-  akimbo: { nome: 'Akimbo', cor: ['#fff6b0', '#ffd83e', '#f5a412', '#dd7f0a'], luz: [1, .8, .15] },
-  lento: { nome: 'Slow Tide', cor: ['#f0d8ff', '#c08cff', '#8648e0', '#5c28b4'], luz: [.7, .4, 1] },
-  jetpack: { nome: 'Jetpack (hold Space)', cor: ['#dcffc0', '#a6ea3e', '#4fb31a', '#33850c'], luz: [.5, 1, .25], dura: 7 }, // combustível, gasto só ao voar (player.js)
+  dobro: { nome: 'Double Damage', txt: 'Your shots and bombs hit twice as hard', cor: ['#ffd0a0', '#ff8a3c', '#f0401c', '#c42410'], luz: [1, .45, .15] },
+  agua: { nome: 'Endless Water', txt: 'Shoot and throw bombs without using water', cor: ['#c8fbff', '#4fd4fa', '#1191dd', '#0a63b4'], luz: [.2, .8, 1] },
+  akimbo: { nome: 'Akimbo', txt: 'A second gun: 60% damage, no extra water', cor: ['#fff6b0', '#ffd83e', '#f5a412', '#dd7f0a'], luz: [1, .8, .15] },
+  lento: { nome: 'Slow Tide', txt: 'Enemies and their shots move at half speed', cor: ['#f0d8ff', '#c08cff', '#8648e0', '#5c28b4'], luz: [.7, .4, 1] },
+  jetpack: { nome: 'Jetpack', txt: 'Hold Space in the air to fly until the fuel runs out', cor: ['#dcffc0', '#a6ea3e', '#4fb31a', '#33850c'], luz: [.5, 1, .25], dura: 7 }, // combustível, gasto só ao voar (player.js)
 };
 export const DURA = 15, FICA = 16; // segundos de efeito; segundos que a bolha espera no chão
 const IDS = Object.keys(BOLHAS), badge = id => { // selo redondo e brilhante com o ícone, desenhado uma vez

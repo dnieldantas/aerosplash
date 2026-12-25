@@ -126,7 +126,7 @@ const golpes = (() => {
 g.hurt = (n, dir, kb) => { if (P.inv > 0 || P.dead) return; if (P.k.escudo && P.guard <= 0) return bolha.pop(); P.hp -= n; P.inv = .35; P.vel.x += dir.x * kb; P.vel.z += dir.z * kb; P.vel.y = Math.max(P.vel.y, dir.y * kb); P.cam.shake = .8; P.flow *= .6; hurtA = 1; g.audio.hurt(); golpes.add(dir, n); if (P.hp <= 0) die(dir); };
 g.onKill = e => { g.score += Math.round(e.T.pts * mult()); P.hp = Math.min(P.k.vida, P.hp + (e.type === 'boss' ? 50 : P.k.gole)); P.flow = Math.min(1, P.flow + .12); drops.kill(e, g.wave, g.enemies.filter(q => !q.dead).length + g.queue.length); if (P.k.onda) respingo(e); };
 // bolhas temporárias que caem dos inimigos
-const gear = new Gear(scene, g.fx), drops = new Drops(scene), forca = () => drops.on('dobro') ? 2 : 1, lerdo = () => drops.on('lento') ? .45 : 1;
+const gear = new Gear(scene, g.fx), drops = new Drops(scene), forca = () => drops.on('dobro') ? 2 : 1, lerdo = () => drops.on('lento') ? .5 : 1;
 function apanha(dt) {
   const agua = drops.on('agua'), o = drops.update(dt, P.pos, g.enemies.length + g.queue.length > 0); if (o) { const p = V(o.x, o.y + 1.1, o.z); g.audio.pop(); g.audio.chime([784, 988, 1175, 1568]); g.fx.bubbles(p, 30, 5); g.fx.rings.add(p.x, p.y, p.z, 0, 1, 0, 3, .5, 1); P.cam.shake = Math.max(P.cam.shake, .25); tempHud(o.id); if (o.id === 'jetpack') P.fuel = BOLHAS.jetpack.dura; }
   drops.left.jetpack = P.fuel; P.dual(drops.on('akimbo')); gear.update(P, dt, g.audio);
@@ -134,7 +134,7 @@ function apanha(dt) {
   if (drops.on('agua')) { P.water = 100; drunk = 100; } else if (agua) P.regen = 0;
   for (const e of $('temp').children) { const t = drops.left[e.dataset.id] || 0; e.firstElementChild.style.setProperty('--p', (t / (BOLHAS[e.dataset.id].dura || DURA) * 100).toFixed(1) + '%'); e.classList.toggle('fim', t < 3); if (!t) { e.remove(); g.audio.swap(); } }
 }
-function tempHud(id) { if (!id) return $('temp').textContent = ''; const b = BOLHAS[id]; $('temp').querySelector(`[data-id=${id}]`)?.remove(); $('temp').insertAdjacentHTML('beforeend', `<div data-id="${id}" style="--a:${b.cor[0]};--b:${b.cor[1]};--c:${b.cor[2]};--d:${b.cor[3]}"><i><svg><use href="#t-${id}"/></svg></i><span>${b.nome}</span></div>`); }
+function tempHud(id) { if (!id) return $('temp').textContent = ''; const b = BOLHAS[id]; $('temp').querySelector(`[data-id=${id}]`)?.remove(); $('temp').insertAdjacentHTML('beforeend', `<div class="nova" data-id="${id}" style="--a:${b.cor[0]};--b:${b.cor[1]};--c:${b.cor[2]};--d:${b.cor[3]}"><i><svg><use href="#t-${id}"/></svg></i><span>${b.nome}<small>${b.txt}</small></span></div>`); const e = $('temp').lastChild; e.addEventListener('animationend', a => { if (a.animationName === 'destaque') e.classList.remove('nova'); }); } // sem a classe, voltar do pause não repete a explicação
 // Chain Splash: o inimigo quebrado estoura em água e fere os vizinhos, nunca você
 function respingo(e0) {
   const p = e0.pos.clone().setY(e0.pos.y + e0.s), R = 4.2; g.fx.splash(p, 34, 7, .08); g.fx.rings.add(p.x, p.y, p.z, 0, 1, 0, R, .4, 1);
