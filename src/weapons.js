@@ -116,14 +116,14 @@ const build = [
     return k.decal((x, w, h) => { x.translate(w, 0); x.scale(-1, 1); x.setTransform(1, 0, 0, 1, 0, 0); wave(x, h * .5, h * .5, h * .42, '#fff'); txt(x, 'ÍRIS', h * 1.12, h * .54, h * .8); }, .35, .0, .15, .042, .0625).end();
   },
 ];
-// mira: tranco da retícula por tiro; cd: intervalo; n: jatos por disparo; rj: rajada; esp: dispersão (mira, quadril); rec: recuo
+// mira: tranco da retícula por tiro; cd: intervalo; n: jatos por disparo; rj: rajada; esp: dispersão (mira, quadril); ret: escala do desenho da retícula; rec: recuo
 export const WEAPONS = [
-  { nome: 'Gota', mira: 430, tipo: 'pistola precisa', cd: .2, dmg: 24, vel: 110, r: .1, vida: 1.4, esp: [.001, .005], rec: 1.6, zoom: 48, som: 1.25, c: [.35, .95, 1, 1.4] },
-  { nome: 'Esguicho', mira: 130, tipo: 'jato contínuo', cd: .05, dmg: 6, vel: 58, r: .075, vida: .55, esp: [.018, .034], rec: .45, zoom: 54, som: 1.6, c: [.72, .55, 1, 1.3] },
-  { nome: 'Maré', mira: 340, tipo: 'automática', cd: .092, dmg: 11, vel: 95, r: .085, vida: 1.4, esp: [.003, .011], rec: 1, zoom: 48, som: 1, c: [.35, .85, 1, 1.4] },
-  { nome: 'Pulso', mira: 260, tipo: 'rajada de três', cd: .4, rj: 3, dmg: 17, vel: 125, r: .1, vida: 1.4, esp: [.002, .007], rec: 1.1, zoom: 46, som: .9, c: [.4, 1, 1, 1.9] },
-  { nome: 'Hidro', mira: 900, tipo: 'calibre 12', cd: .82, bomba: 1, kb: 1.5, cai: [7, 26, .25], n: 14, dmg: 11.5, eco: .7, vel: 72, r: .15, vida: .55, esp: [.07, .1], rec: 7, zoom: 54, som: .55, c: [.3, .75, 1, 1.4] },
-  { nome: 'Íris', mira: 1000, tipo: 'longo alcance', cd: .95, dmg: 95, vel: 210, r: .12, vida: 1.6, esp: [0, .022], rec: 6, zoom: 22, luneta: [{ fov: 20.6, x: 4 }, { fov: 10.4, x: 8 }], som: .7, c: [.55, 1, .75, 2] },
+  { nome: 'Droplet', mira: 430, tipo: 'Precision pistol', cd: .2, dmg: 24, vel: 110, r: .1, vida: 1.4, esp: [.001, .005], rec: 1.6, zoom: 48, c: [.35, .95, 1, 1.4] },
+  { nome: 'Squirt', mira: 130, tipo: 'Water stream', cd: .05, dmg: 6, vel: 58, r: .075, vida: .55, esp: [.018, .034], rec: .45, zoom: 54, c: [.72, .55, 1, 1.3] },
+  { nome: 'Tide', mira: 340, tipo: 'Automatic', cd: .092, dmg: 11, vel: 95, r: .085, vida: 1.4, esp: [.003, .011], rec: 1, zoom: 48, c: [.35, .85, 1, 1.4] },
+  { nome: 'Pulse', mira: 260, tipo: 'Three-round burst', cd: .4, rj: 3, dmg: 17, vel: 125, r: .1, vida: 1.4, esp: [.002, .007], rec: 1.1, zoom: 46, c: [.4, 1, 1, 1.9] },
+  { nome: 'Hydro', mira: 300, ret: .36, tipo: '12 gauge', cd: .82, bomba: 1, kb: 1.5, cai: [7, 26, .25], n: 14, dmg: 11.5, eco: .7, vel: 72, r: .15, vida: .55, esp: [.07, .1], rec: 7, zoom: 54, c: [.3, .75, 1, 1.4] },
+  { nome: 'Iris', mira: 1000, tipo: 'Long range', cd: .95, dmg: 95, vel: 210, r: .12, vida: 1.6, esp: [0, .022], rec: 6, zoom: 22, luneta: [{ fov: 20.6, x: 4 }, { fov: 10.4, x: 8 }], c: [.55, 1, .75, 2] },
 ];
 for (const w of WEAPONS) w.custo = w.dmg * (w.n || 1) * .19 * (w.eco || 1); // mesma água para o mesmo dano: um tanque cheio vale cerca de 525; na Hidro rende mais, porque de longe boa parte se perde
 export const makeGun = i => { const g = build[i](); if (WEAPONS[i].bomba) g.pump = 0; return g; };

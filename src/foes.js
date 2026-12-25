@@ -7,23 +7,23 @@ import { gloss, glass } from './world.js';
 
 // near/far: distância que o atirador procura; custo: peso no orçamento da onda; viva: quantos ao mesmo tempo
 export const TYPES = {
-  runner: { nome: 'Corredor', hp: 55, sp: 7.4, glass: 0xa8f0ff, liquid: 0x12b5e8, eye: 0xff7a1a, scale: 1, pts: 100, custo: 1, desde: 1, melee: 11 },
-  mini: { nome: 'Gotinha', dica: 'vem em bando e salta em você', hp: 16, sp: 9.6, glass: 0xc8ffd8, liquid: 0x2fd66a, eye: 0xffd21c, scale: .62, pts: 50, custo: .5, desde: 2, melee: 6, bando: 3 },
-  shooter: { nome: 'Atirador', dica: 'dispara rajadas de longe', hp: 70, sp: 5.6, glass: 0xe6c8ff, liquid: 0x8a5cf0, eye: 0xff2f7a, scale: 1.08, pts: 150, custo: 1.5, desde: 2, gun: 'rifle', near: 12, far: 21, viva: 5 },
-  bomber: { nome: 'Bolhão', dica: 'explode perto de você; estoure de longe', hp: 42, sp: 8.2, glass: 0xffd9b0, liquid: 0xff8a1e, eye: 0xff2a1a, scale: 1.05, pts: 150, custo: 1.5, desde: 3, viva: 4 },
-  flyer: { nome: 'Balonista', dica: 'estoure o balão para derrubar', hp: 48, sp: 6.2, glass: 0xffc8ec, liquid: 0xf04ab4, eye: 0xff2f7a, scale: .95, pts: 200, custo: 2, desde: 4, gun: 'pods', near: 9, far: 17, viva: 3 },
-  shield: { nome: 'Escudeiro', dica: 'o escudo segura a água; ataque por trás ou quebre', hp: 95, sp: 4.9, glass: 0xc8dcff, liquid: 0x2a66e8, eye: 0xffb01a, scale: 1.18, pts: 250, custo: 2.5, desde: 6, melee: 16, viva: 3 },
-  sniper: { nome: 'Vigia', dica: 'fuja da linha vermelha', hp: 52, sp: 5, glass: 0xf4f0c0, liquid: 0xe8c81a, eye: 0xff1a3a, scale: 1.1, pts: 250, custo: 2.5, desde: 8, gun: 'longa', near: 24, far: 40, viva: 2 },
-  mortar: { nome: 'Morteiro', dica: 'saia do círculo no chão', hp: 135, sp: 3.6, glass: 0xc0f4e8, liquid: 0x12a890, eye: 0xff7a1a, scale: 1.34, pts: 300, custo: 3, desde: 9, gun: 'morteiro', near: 16, far: 30, viva: 2 },
-  heavy: { nome: 'Colosso', dica: 'recarrega devagar; ataque na pausa', hp: 400, sp: 3.7, glass: 0xffc8c0, liquid: 0xe0322a, eye: 0xffd21c, scale: 1.75, pts: 700, custo: 6, desde: 11, gun: 'giratoria', near: 8, far: 18, melee: 18, viva: 1 },
-  boss: { nome: 'Gigante', hp: 1100, sp: 5, glass: 0xc6e2ff, liquid: 0x1566e0, eye: 0xff3a1a, scale: 2.8, pts: 2000, custo: 0, desde: 99, gun: 'rifle', near: 9, far: 18, melee: 22 },
+  runner: { nome: 'Runner', hp: 55, sp: 7.4, glass: 0xa8f0ff, liquid: 0x12b5e8, eye: 0xff7a1a, scale: 1, pts: 100, custo: 1, desde: 1, melee: 11 },
+  mini: { nome: 'Dripling', dica: 'hunts in packs and leaps at you', hp: 16, sp: 9.6, glass: 0xc8ffd8, liquid: 0x2fd66a, eye: 0xffd21c, scale: .62, pts: 50, custo: .5, desde: 2, melee: 6, bando: 3 },
+  shooter: { nome: 'Gunner', dica: 'fires bursts from a distance', hp: 70, sp: 5.6, glass: 0xe6c8ff, liquid: 0x8a5cf0, eye: 0xff2f7a, scale: 1.08, pts: 150, custo: 1.5, desde: 2, gun: 'rifle', near: 12, far: 21, viva: 5 },
+  bomber: { nome: 'Bubbler', dica: 'explodes up close, so pop it from afar', hp: 42, sp: 8.2, glass: 0xffd9b0, liquid: 0xff8a1e, eye: 0xff2a1a, scale: 1.05, pts: 150, custo: 1.5, desde: 3, viva: 4 },
+  flyer: { nome: 'Balloonist', dica: 'pop the balloon to bring it down', hp: 48, sp: 6.2, glass: 0xffc8ec, liquid: 0xf04ab4, eye: 0xff2f7a, scale: .95, pts: 200, custo: 2, desde: 4, gun: 'pods', near: 9, far: 17, viva: 3 },
+  shield: { nome: 'Shieldbearer', dica: 'flank it or break the shield', hp: 95, sp: 4.9, glass: 0xc8dcff, liquid: 0x2a66e8, eye: 0xffb01a, scale: 1.18, pts: 250, custo: 2.5, desde: 6, melee: 16, viva: 3 },
+  sniper: { nome: 'Watcher', dica: 'get out of the red line', hp: 52, sp: 5, glass: 0xf4f0c0, liquid: 0xe8c81a, eye: 0xff1a3a, scale: 1.1, pts: 250, custo: 2.5, desde: 8, gun: 'longa', near: 24, far: 40, viva: 2 },
+  mortar: { nome: 'Mortar', dica: 'leave the circle on the ground', hp: 135, sp: 3.6, glass: 0xc0f4e8, liquid: 0x12a890, eye: 0xff7a1a, scale: 1.34, pts: 300, custo: 3, desde: 9, gun: 'morteiro', near: 16, far: 30, viva: 2 },
+  heavy: { nome: 'Colossus', dica: 'slow to reload, so strike in the pause', hp: 400, sp: 3.7, glass: 0xffc8c0, liquid: 0xe0322a, eye: 0xffd21c, scale: 1.75, pts: 700, custo: 6, desde: 11, gun: 'giratoria', near: 8, far: 18, melee: 18, viva: 1 },
+  boss: { nome: 'Giant', hp: 1100, sp: 5, glass: 0xc6e2ff, liquid: 0x1566e0, eye: 0xff3a1a, scale: 2.8, pts: 2000, custo: 0, desde: 99, gun: 'rifle', near: 9, far: 18, melee: 22 },
 };
 export const CHEFES = [
-  { nome: 'GIGANTE DE VIDRO', glass: 0xc6e2ff, liquid: 0x1566e0 },
-  { nome: 'GIGANTE DAS MARÉS', glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
-  { nome: 'GIGANTE DA TEMPESTADE', glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
+  { nome: 'Glass Giant', glass: 0xc6e2ff, liquid: 0x1566e0 },
+  { nome: 'Tidal Giant', glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
+  { nome: 'Storm Giant', glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
-const ESPECIAIS = [{ nome: 'enxame', t: ['mini', 'mini', 'mini', 'flyer'] }, { nome: 'campo minado', t: ['bomber', 'bomber', 'runner'] }, { nome: 'fogo cruzado', t: ['shooter', 'sniper', 'mortar'] }];
+const ESPECIAIS = [{ nome: 'Swarm', t: ['mini', 'mini', 'mini', 'flyer'] }, { nome: 'Minefield', t: ['bomber', 'bomber', 'runner'] }, { nome: 'Crossfire', t: ['shooter', 'sniper', 'mortar'] }];
 
 export const vidaDe = w => w < 10 ? 1 + .06 * (w - 1) : 1.48 * Math.pow(1.07, w - 9);
 export const danoDe = w => Math.min(1.6, 1 + .025 * (w - 1));
@@ -32,11 +32,11 @@ export class Diretor {
   constructor() { this.reset(); }
   // monta a onda w: { fila, titulo, dica }
   onda(w) {
-    const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = (3 + 2 * w + .1 * w * w) * (boss ? .5 : 1), titulo = `Onda ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w);
+    const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = (3 + 2 * w + .1 * w * w) * (boss ? .5 : 1), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w);
     const max = k => k === 'heavy' ? 1 + Math.floor((w - 11) / 5) : k === 'runner' || k === 'mini' ? 99 : 1 + Math.ceil((w - TYPES[k].desde + 1) * .6), put = k => { const q = TYPES[k].bando || 1; for (let i = 0; i < q; i++) fila.push(k); n[k] = (n[k] || 0) + 1; b -= TYPES[k].custo * q; };
-    if (boss) { const c = CHEFES[(w / 5 - 1) % 3]; titulo = `Onda ${w}: ${c.nome.toLowerCase()}`; }
-    else if (novo.length) { const k = novo[novo.length - 1]; for (const t of novo) { put(t); if (TYPES[t].custo < 3) put(t); } titulo = `Onda ${w}`; dica = novo.map(t => TYPES[t].dica ? `${TYPES[t].nome}: ${TYPES[t].dica}` : '').filter(Boolean).join(' · '); }
-    else if (w >= this.esp) { const e = ESPECIAIS[this.ne++ % 3]; pool = e.t.filter(k => TYPES[k].desde <= w); titulo = `Onda ${w}: ${e.nome}`; this.esp = w + 4 + (Math.random() * 3 | 0); b *= 1.1; for (let i = 0; b > .4 && fila.length < 30 && i < 200; i++) put(pool[Math.random() * pool.length | 0]); b = 0; }
+    if (boss) { const c = CHEFES[(w / 5 - 1) % 3]; titulo = `Wave ${w}: ${c.nome}`; }
+    else if (novo.length) { const k = novo[novo.length - 1]; for (const t of novo) { put(t); if (TYPES[t].custo < 3) put(t); } titulo = `Wave ${w}`; dica = novo.map(t => TYPES[t].dica ? `${TYPES[t].nome}: ${TYPES[t].dica}` : '').filter(Boolean).join(' · '); }
+    else if (w >= this.esp) { const e = ESPECIAIS[this.ne++ % 3]; pool = e.t.filter(k => TYPES[k].desde <= w); titulo = `Wave ${w}: ${e.nome}`; this.esp = w + 4 + (Math.random() * 3 | 0); b *= 1.1; for (let i = 0; b > .4 && fila.length < 30 && i < 200; i++) put(pool[Math.random() * pool.length | 0]); b = 0; }
     for (let i = 0; b > .4 && fila.length < 36 && i < 300; i++) { const k = Math.random() < .34 ? 'runner' : pool[Math.random() * pool.length | 0]; if ((n[k] || 0) < max(k) && TYPES[k].custo * (TYPES[k].bando || 1) <= b + .6) put(k); }
     for (let i = fila.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [fila[i], fila[j]] = [fila[j], fila[i]]; } if (boss) fila.unshift('boss');
     return { fila, titulo, dica };

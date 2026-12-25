@@ -11,7 +11,7 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(f).toString());
   });
   Menu.setApplicationMenu(null);
-  const win = new BrowserWindow({ width: 1280, height: 800, fullscreen: !process.argv.includes('--janela'), backgroundColor: '#7fd0f5', title: 'AeroSplash', autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true } });
+  const win = new BrowserWindow({ width: 1280, height: 800, fullscreen: !process.argv.includes('--janela'), backgroundColor: '#7fd0f5', title: 'AeroSplash', autoHideMenuBar: true, webPreferences: { autoplayPolicy: 'no-user-gesture-required', contextIsolation: true, sandbox: true } });
   win.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); } });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.loadURL('jogo://app/index.html');
