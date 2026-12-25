@@ -4,18 +4,26 @@ import { NOISE, SUN, colliders, heightAt, liveEnv, nt, uTime } from './world.js'
 
 const mod = (a, n) => ((a % n) + n) % n, floatTex = (d, w, h, f, wrap) => { const t = new THREE.DataTexture(d, w, h, f, THREE.FloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
 
+const PAREDE = 4; // quanto o leito sobe onde há obstáculo; só o cálculo vê essa altura, nunca a malha (ou a água viraria uma cortina)
 // leito do chão: terreno, pisos baixos e obstáculos altos (parede)
 function bedAt(x, z) {
   const h0 = heightAt(x, z); let h = Math.max(0, h0);
   for (const c of colliders) { if (c.off || c.w) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > c.r * c.r) continue; if (c.s) { if (Math.abs(c.y - h0) < 1) return [h0 + 4, 1]; } else if (c.y0 <= h0 + .6) { if (c.y1 > h0 + 1.6) return [h0 + 4, 1]; h = Math.max(h, c.y1); } }
-  return [h, h0 < -.05 && h <= 0 ? 2 : 0]; // 1 parede, 2 mar
+  return [h, h0 < -.05 && h <= 0 ? 2 : 0]; // 1 parede, 2 mar ou beira de plataforma
+}
+// leito em volta de um tanque na altura y: a base conta de onde ele está, então vale também em cima de uma plataforma
+function bedNo(x, z, y, alto, perto) {
+  const h0 = heightAt(x, z); let h = Math.max(0, h0);
+  for (const c of perto) { if (c.off) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > c.r * c.r) continue; if (c.s) { if (Math.abs(c.y - y) < c.r * .8) return [y + 4, 1]; } else if (c.y1 <= y + 1.6) h = Math.max(h, c.y1); else if (c.y0 <= y + .6) return [y + 4, 1]; }
+  if (alto && h < y - 1.2) return [y - .5, 2]; return [h, h0 < -.05 && h <= 0 ? 2 : 0];
 }
 
 /* Águas rasas pelo modelo de canos: cada célula troca vazão com as vizinhas conforme a diferença de nível.
-   A água desce ladeira, contorna obstáculos, empoça e é absorvida. A janela de 25 m acompanha o jogador. */
+   A água desce ladeira, contorna obstáculos, empoça e é absorvida. A janela de 25 m acompanha o jogador;
+   as dos tanques (veja FX.poca) ficam paradas em volta de cada um, para a água escorrer a qualquer distância. */
 export class GroundFluid {
   constructor(scene) {
-    const N = this.N = 96; this.C = .26; for (const k of ['b', 'd', 'fl', 'fr', 'ft', 'fb', 'vx', 'vz']) this[k] = new Float32Array(N * N); this.kind = new Uint8Array(N * N); this.data = new Float32Array(N * N * 4); this.tex = floatTex(this.data, N, N, THREE.RGBAFormat, true); this.ox = this.oz = 1e6; this.box = null; this.G = 11;
+    this.fixa = null; this.forca = 0; const N = this.N = 96; this.C = .26; for (const k of ['b', 'd', 'fl', 'fr', 'ft', 'fb', 'vx', 'vz']) this[k] = new Float32Array(N * N); this.kind = new Uint8Array(N * N); this.data = new Float32Array(N * N * 4); this.tex = floatTex(this.data, N, N, THREE.RGBAFormat, true); this.ox = this.oz = 1e6; this.box = null; this.G = 11;
     const g = new THREE.PlaneGeometry(1, 1, N - 3, N - 3), p = g.attributes.position; for (let j = 0, q = 0; j < N - 2; j++) for (let i = 0; i < N - 2; i++, q++) p.setXYZ(q, i + 1, 0, j + 1); const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
     this.o = { value: new THREE.Vector2() };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { f: { value: this.tex }, o: this.o, uTime, nt, liveEnv, sun: { value: SUN } },
@@ -25,36 +33,49 @@ export class GroundFluid {
       void main(){ vec4 s=texture2D(f,vU); float e=1./${N}.; float d=s.g+(noise(vW.xz*4.)-.5)*.012*smoothstep(.05,.0,s.g); if(d<.006)discard;
         float gx=texture2D(f,vU-vec2(e,0)).r-texture2D(f,vU+vec2(e,0)).r,gz=texture2D(f,vU-vec2(0,e)).r-texture2D(f,vU+vec2(0,e)).r; vec2 v=s.ba; float sp=length(v);
         // ondinhas levadas pela correnteza, em duas fases que se revezam
-        float a=fract(uTime*.8),b=fract(uTime*.8+.5),w=abs(a*2.-1.); vec2 pa=vW.xz-v*a*.9,pb=vW.xz-v*b*.9; float q=.07; float h=mix(rip(pa),rip(pb),w); vec2 rg=vec2(h-mix(rip(pa+vec2(q,0)),rip(pb+vec2(q,0)),w),h-mix(rip(pa+vec2(0,q)),rip(pb+vec2(0,q)),w))/q*(.03+min(sp,3.)*.05);
+        float a=fract(uTime*.8),b=fract(uTime*.8+.5),w=abs(a*2.-1.); vec2 vl=v/max(1.,sp/1.6),pa=vW.xz-vl*a*.9,pb=vW.xz-vl*b*.9; float q=.07; float h=mix(rip(pa),rip(pb),w); vec2 rg=vec2(h-mix(rip(pa+vec2(q,0)),rip(pb+vec2(q,0)),w),h-mix(rip(pa+vec2(0,q)),rip(pb+vec2(0,q)),w))/q*(.03+min(sp,1.5)*.03);
         vec3 n=normalize(vec3(clamp(gx/${(this.C * 2).toFixed(2)},-1.5,1.5)+rg.x,1.,clamp(gz/${(this.C * 2).toFixed(2)},-1.5,1.5)+rg.y)); vec3 V=normalize(cameraPosition-vW),r=reflect(-V,n); r.y=abs(r.y);
         float F=.03+.97*pow(1.-max(dot(n,V),0.),4.); vec3 body=mix(vec3(.10,.42,.45),vec3(.02,.33,.5),smoothstep(0.,.7,d)); float A=1.-exp(-d*4.5);
         vec3 c=mix(body,textureLod(liveEnv,r,.5).rgb,F); float g=max(dot(r,sun),0.); c+=(pow(g,300.)*8.+pow(g,40.)*.35)*vec3(1.,.9,.7);
-        float foam=smoothstep(1.6,4.,sp+h*1.5)*smoothstep(.35,.75,noise(vW.xz*9.-v*uTime*.4))+smoothstep(.035,.012,d)*smoothstep(.25,.9,sp)*.5; c=mix(c,vec3(.95,1.,1.),clamp(foam,0.,1.)*.8);
+        float foam=smoothstep(1.6,4.,sp+h*1.5)*smoothstep(.3,.8,mix(noise(pa*8.),noise(pb*8.),w))+smoothstep(.035,.012,d)*smoothstep(.25,.9,sp)*.5; c=mix(c,vec3(.95,1.,1.),clamp(foam,0.,1.)*.8);
         gl_FragColor=vec4(c,clamp((.12+A*.72+F*.7+foam*.5+pow(g,300.))*smoothstep(.006,.022,d),0.,.96)); }` }));
     this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.layers.set(1); this.mesh.renderOrder = 1; scene.add(this.mesh);
   }
   id(i, j) { return mod(j, this.N) * this.N + mod(i, this.N); }
-  cell(i, j, keep) { const q = this.id(i, j), [h, k] = bedAt((i + .5) * this.C, (j + .5) * this.C); this.b[q] = h; this.kind[q] = k; if (!keep) { this.d[q] = this.fl[q] = this.fr[q] = this.ft[q] = this.fb[q] = this.vx[q] = this.vz[q] = 0; this.data[q * 4] = h; this.data[q * 4 + 1] = 0; } }
+  cell(i, j, keep) { const q = this.id(i, j), X = (i + .5) * this.C, Z = (j + .5) * this.C, f = this.fixa, [h, k] = f ? bedNo(X, Z, f.y, f.alto, f.perto) : bedAt(X, Z); this.b[q] = h; if (k === 1) keep = false; this.kind[q] = k; if (!keep) { this.d[q] = this.fl[q] = this.fr[q] = this.ft[q] = this.fb[q] = this.vx[q] = this.vz[q] = 0; this.data[q * 4] = k === 1 ? h - PAREDE : h; this.data[q * 4 + 1] = 0; } }
+  // prende a janela em volta de um tanque
+  prende(x, z, y) { const m = this.N * this.C / 2; this.fixa = { x, z, y, alto: y - Math.max(0, heightAt(x, z)) > 1.5, perto: colliders.filter(c => !c.w && Math.abs(c.x - x) < m + c.r && Math.abs(c.z - z) < m + c.r) }; this.box = this.feita = null; this.forca = 0; this.ox = Math.floor(x / this.C) - this.N / 2; this.oz = Math.floor(z / this.C) - this.N / 2; this.o.value.set(this.ox, this.oz); this.d.fill(0); for (let q = 0; q < this.d.length; q++) { this.data[q * 4] = y; this.data[q * 4 + 1] = 0; } this.tex.needsUpdate = true; }
+  // o leito de uma janela presa é calculado aos poucos, à medida que a água avança: quebrar um tanque não trava o quadro
+  garante(i0, j0, i1, j1) {
+    if (!this.fixa) return; const F = this.feita, m = this.N - 1; i0 = Math.max(this.ox, i0); j0 = Math.max(this.oz, j0); i1 = Math.min(this.ox + m, i1); j1 = Math.min(this.oz + m, j1); if (F && i0 >= F[0] && j0 >= F[1] && i1 <= F[2] && j1 <= F[3]) return;
+    const n = this.feita = F ? [Math.min(F[0], i0), Math.min(F[1], j0), Math.max(F[2], i1), Math.max(F[3], j1)] : [i0, j0, i1, j1]; for (let j = n[1]; j <= n[3]; j++) for (let i = n[0]; i <= n[2]; i++) if (!F || i < F[0] || i > F[2] || j < F[1] || j > F[3]) this.cell(i, j);
+  }
   follow(x, z) {
     const N = this.N, nx = Math.floor(x / this.C) - N / 2, nz = Math.floor(z / this.C) - N / 2; if (nx === this.ox && nz === this.oz) return; const px = this.ox, pz = this.oz, all = Math.abs(nx - px) >= N || Math.abs(nz - pz) >= N; this.ox = nx; this.oz = nz;
     for (let j = nz; j < nz + N; j++) { const oldJ = !all && j >= pz && j < pz + N; if (!oldJ) { for (let i = nx; i < nx + N; i++) this.cell(i, j); continue; } for (let i = nx; i < Math.min(px, nx + N); i++) this.cell(i, j); for (let i = Math.max(px + N, nx); i < nx + N; i++) this.cell(i, j); }
     this.o.value.set(nx, nz); if (this.box) { const B = this.box; B[0] = Math.max(B[0], nx); B[1] = Math.max(B[1], nz); B[2] = Math.min(B[2], nx + N - 1); B[3] = Math.min(B[3], nz + N - 1); if (B[0] > B[2] || B[1] > B[3]) this.box = null; this.tex.needsUpdate = true; }
   }
-  refresh(x, z, r) { const C = this.C; for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++) if (this.inside(i, j)) this.cell(i, j, true); }
+  refresh(x, z, r) { const C = this.C; this.garante(Math.floor((x - r) / C), Math.floor((z - r) / C), Math.ceil((x + r) / C), Math.ceil((z + r) / C)); for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++) if (this.inside(i, j)) this.cell(i, j, true); }
   inside(i, j) { return i >= this.ox + 1 && j >= this.oz + 1 && i < this.ox + this.N - 1 && j < this.oz + this.N - 1; }
-  // despeja volume (m³) num disco
-  add(x, z, vol, r = .2) {
-    const C = this.C, i0 = Math.floor((x - r) / C), i1 = Math.floor((x + r) / C), j0 = Math.floor((z - r) / C), j1 = Math.floor((z + r) / C), hit = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (this.inside(i, j) && ((i + .5) * C - x) ** 2 + ((j + .5) * C - z) ** 2 <= (r + C * .5) ** 2 && this.kind[this.id(i, j)] === 0) hit.push(this.id(i, j));
+  // despeja volume (m³) num disco; y, se vier, é a altura do piso onde ela cai
+  add(x, z, vol, r = .2, y = null) {
+    const C = this.C, i0 = Math.floor((x - r) / C), i1 = Math.floor((x + r) / C), j0 = Math.floor((z - r) / C), j1 = Math.floor((z + r) / C), hit = []; this.garante(i0 - 1, j0 - 1, i1 + 1, j1 + 1); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (this.inside(i, j) && ((i + .5) * C - x) ** 2 + ((j + .5) * C - z) ** 2 <= (r + C * .5) ** 2 && this.kind[this.id(i, j)] === 0 && (y === null || Math.abs(this.b[this.id(i, j)] - y) < 1.2)) hit.push(this.id(i, j));
     if (!hit.length) return false; for (const q of hit) this.d[q] += vol / (hit.length * C * C); const B = this.box; this.box = B ? [Math.min(B[0], i0), Math.min(B[1], j0), Math.max(B[2], i1), Math.max(B[3], j1)] : [i0, j0, i1, j1]; return true;
+  }
+  // água que sai pelo pé de uma coluna de raio r: entra num anel, já correndo para fora a v m/s
+  jorra(x, z, vol, r, v) {
+    const { C } = this, R = r + C * 1.5, l = []; let soma = 0; this.garante(Math.floor((x - R) / C) - 1, Math.floor((z - R) / C) - 1, Math.floor((x + R) / C) + 1, Math.floor((z + R) / C) + 1); for (let j = Math.floor((z - R) / C); j <= (z + R) / C; j++) for (let i = Math.floor((x - R) / C); i <= (x + R) / C; i++) { const dx = (i + .5) * C - x, dz = (j + .5) * C - z, d = Math.hypot(dx, dz), q = this.id(i, j); if (d > R || !this.inside(i, j) || this.kind[q]) continue; const k = .25 + Math.min(1, d / r) ** 2; soma += k; l.push([q, k, dx / (d || 1), dz / (d || 1), d / r]); }
+    if (!l.length) return; for (const [q, k, nx, nz, d] of l) { const w = vol * k / soma / (C * C), f = Math.min(1, d) * v * C * w; this.d[q] += w; this.fl[q] += Math.max(0, -nx) * f; this.fr[q] += Math.max(0, nx) * f; this.ft[q] += Math.max(0, -nz) * f; this.fb[q] += Math.max(0, nz) * f; }
+    const B = this.box, a = [Math.floor((x - R) / C), Math.floor((z - R) / C), Math.floor((x + R) / C), Math.floor((z + R) / C)]; this.box = B ? [Math.min(B[0], a[0]), Math.min(B[1], a[1]), Math.max(B[2], a[2]), Math.max(B[3], a[3])] : a; this.forca = 1;
   }
   at(x, z) { const i = Math.floor(x / this.C), j = Math.floor(z / this.C); if (!this.box || !this.inside(i, j)) return null; const q = this.id(i, j), d = this.d[q]; return d > .02 ? { d, s: this.b[q] + d, vx: this.vx[q], vz: this.vz[q] } : null; }
   step(dt, lawn) {
-    this.mesh.visible = !!this.box; if (!this.box) return; const { N, C, b, d, fl, fr, ft, fb, vx, vz, kind, data, G } = this, sub = dt > .02 ? 3 : 2, h = Math.min(dt, .04) / sub, soak = Math.exp(-.07 * dt), dry = .006 * dt;
-    let [x0, z0, x1, z1] = this.box; const lo = (a, m) => Math.max(a, m + 1), hi = (a, m) => Math.min(a, m + N - 2);
+    this.mesh.visible = !!this.box; if (!this.box) return; const { N, C, b, d, fl, fr, ft, fb, vx, vz, kind, data } = this, G = this.G * (1 + this.forca * 1.4), sub = dt > .02 ? 3 : 2, h = Math.min(dt, .04) / sub, soak = Math.exp(-.07 * dt), dry = .006 * dt; this.forca *= Math.exp(-1.3 * dt); // logo depois do desabamento a onda corre mais
+    let [x0, z0, x1, z1] = this.box; this.garante(x0 - sub - 2, z0 - sub - 2, x1 + sub + 2, z1 + sub + 2); const lo = (a, m) => Math.max(a, m + 1), hi = (a, m) => Math.min(a, m + N - 2);
     for (let s = 0; s < sub; s++) {
       x0 = lo(x0 - 1, this.ox); z0 = lo(z0 - 1, this.oz); x1 = hi(x1 + 1, this.ox); z1 = hi(z1 + 1, this.oz); const K = h * G * C, V = C * C / h, fk = Math.exp(-.55 * h);
       for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N, rb = mod(j + 1, N) * N; for (let i = x0; i <= x1; i++) {
-        const c = mod(i, N), q = r0 + c, w = d[q]; if (w < 1e-5) { fl[q] = fr[q] = ft[q] = fb[q] = 0; continue; } const H = b[q] + w, l = r0 + (c ? c - 1 : N - 1), r = r0 + (c === N - 1 ? 0 : c + 1), t = rt + c, u = rb + c, a = K * Math.min(1, w * 12 + .12), D = fk * Math.min(1, .86 + w * 3);
+        const c = mod(i, N), q = r0 + c, w = d[q]; if (w < 1e-5) { fl[q] = fr[q] = ft[q] = fb[q] = 0; continue; } const H = b[q] + w, l = r0 + (c ? c - 1 : N - 1), r = r0 + (c === N - 1 ? 0 : c + 1), t = rt + c, u = rb + c, a = K * Math.min(1, w * 12 + .12) * Math.max(1, w / C), D = fk * Math.min(1, .86 + w * 3);
         let A = Math.max(0, fl[q] * D + a * (H - b[l] - d[l])), B = Math.max(0, fr[q] * D + a * (H - b[r] - d[r])), T = Math.max(0, ft[q] * D + a * (H - b[t] - d[t])), U = Math.max(0, fb[q] * D + a * (H - b[u] - d[u])); const sum = A + B + T + U, m = sum > 0 ? Math.min(1, w * V / sum) : 0; fl[q] = A * m; fr[q] = B * m; ft[q] = T * m; fb[q] = U * m;
       } }
       for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N, rb = mod(j + 1, N) * N; for (let i = x0; i <= x1; i++) {
@@ -64,7 +85,7 @@ export class GroundFluid {
     let nx0 = 1e9, nz0 = 1e9, nx1 = -1e9, nz1 = -1e9;
     for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
       const q = this.id(i, j), o = q * 4; let w = d[q]; if (w > 0) { w = Math.max(0, w * soak - dry); if (kind[q] === 2 || i === this.ox + 1 || j === this.oz + 1 || i === this.ox + N - 2 || j === this.oz + N - 2) w = 0; d[q] = w; } if (w > .002) { if (i < nx0) nx0 = i; if (i > nx1) nx1 = i; if (j < nz0) nz0 = j; if (j > nz1) nz1 = j; }
-      if (kind[q] === 1 || w <= .002) { let sy = 0, sd = 0, n = 0; for (const p of [this.id(i - 1, j), this.id(i + 1, j), this.id(i, j - 1), this.id(i, j + 1)]) if (d[p] > .002 && kind[p] !== 1) { sy += b[p] + d[p]; sd += d[p]; n++; } data[o] = n ? (kind[q] === 1 ? sy / n : Math.min(b[q], sy / n)) : b[q] - .05; data[o + 1] = kind[q] === 1 && n ? sd / n : 0; data[o + 2] = data[o + 3] = 0; }
+      if (kind[q] === 1 || w <= .002) { let sy = 0, sd = 0, n = 0; for (const p of [this.id(i - 1, j), this.id(i + 1, j), this.id(i, j - 1), this.id(i, j + 1)]) if (d[p] > .002 && kind[p] !== 1) { sy += b[p] + d[p]; sd += d[p]; n++; } data[o] = n ? (kind[q] === 1 ? sy / n : Math.min(b[q], sy / n)) : b[q] - (kind[q] === 1 ? PAREDE : 0) - .05; data[o + 1] = kind[q] === 1 && n ? sd / n : 0; data[o + 2] = data[o + 3] = 0; }
       else { data[o] = b[q] + w; data[o + 1] = w; data[o + 2] = vx[q]; data[o + 3] = vz[q]; if (lawn && w > .03 && Math.random() < .03) lawn.stamp((i + .5) * C, (j + .5) * C, .4, Math.min(.6, w * 1.5), vx[q] * .5, vz[q] * .5); }
     }
     this.box = nx1 >= nx0 ? [nx0, nz0, nx1, nz1] : null; this.tex.needsUpdate = true;
@@ -85,22 +106,23 @@ export class Cup {
 }
 // Água do tanque: o raio refrata na parede, percorre o volume, perde vermelho com a distância e sai do outro lado.
 export const cupMaterial = (x, y0, z, r, cup) => new THREE.ShaderMaterial({
-  transparent: true, uniforms: { C: { value: new THREE.Vector3(x, y0, z) }, R: { value: r }, level: { value: y0 }, wh: { value: cup.tex }, liveEnv, uTime, nt, sun: { value: SUN } },
-  vertexShader: `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `varying vec3 vW; uniform vec3 C,sun; uniform float R,level,uTime; uniform sampler2D wh; uniform samplerCube liveEnv; ${NOISE}
+  transparent: true, uniforms: { cai: { value: 0 }, C: { value: new THREE.Vector3(x, y0, z) }, R: { value: r }, level: { value: y0 }, wh: { value: cup.tex }, liveEnv, uTime, nt, sun: { value: SUN } },
+  // cai: ao desabar, o pé da coluna alarga e ondula
+  vertexShader: `varying vec3 vW; uniform vec3 C; uniform float cai,level,uTime; void main(){ vec4 w=modelMatrix*vec4(position,1.); vec2 q=w.xz-C.xz; float y=w.y-C.y,a=atan(q.y,q.x); w.xz=C.xz+q*(1.+cai*(exp(-y/max(.12,(level-C.y)*.38))*.75+.05*sin(a*5.+uTime*8.+y*2.)+.035*sin(a*9.-uTime*11.-y*3.))); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader: `varying vec3 vW; uniform vec3 C,sun; uniform float R,level,uTime,cai; uniform sampler2D wh; uniform samplerCube liveEnv; ${NOISE}
   float micro(vec2 p){ return (noise(p*2.2+uTime*.5)+noise(p*3.7-uTime*.6)*.6-.8)*.012; }
   float sf(vec2 p){ return level+texture2D(wh,(p-C.xz)/(2.*R)+.5).r+micro(p); }
   vec3 sn(vec2 p){ float e=.08; return normalize(vec3(sf(p-vec2(e,0))-sf(p+vec2(e,0)),2.*e,sf(p-vec2(0,e))-sf(p+vec2(0,e)))); }
   vec3 env(vec3 d){ return textureLod(liveEnv,d,.3).rgb; }
   vec3 vol(vec3 p,vec3 d){ vec2 o=p.xz-C.xz; float a=dot(d.xz,d.xz),b=dot(o,d.xz),q=dot(o,o)-R*R; float ts=(-b+sqrt(max(b*b-a*q,0.)))/max(a,1e-4),tt=d.y>0.?max(level-p.y,0.)/d.y:1e3,tb=d.y<0.?(C.y-p.y)/d.y:1e3,t=min(ts,min(tt,tb)); vec3 e=p+d*t,bg;
-    if(tb<=t){ float k=0.; vec2 w=e.xz*2.3+sf(e.xz)*3.; for(int i=0;i<3;i++){ w+=vec2(sin(w.y*1.7+uTime*1.1),cos(w.x*1.5-uTime*.9))*.45; k+=pow(1.-abs(sin(w.x+w.y*.6)),6.); } bg=vec3(.62,.74,.78)*(.55+k*.32); }
+    if(tb<=t){ float k=0.; vec2 w=e.xz*2.3+sf(e.xz)*3.; for(int i=0;i<3;i++){ w+=vec2(sin(w.y*1.7+uTime*1.1),cos(w.x*1.5-uTime*.9))*.45; k+=pow(1.-abs(sin(w.x+w.y*.6)),6.); } bg=mix(vec3(.62,.74,.78)*(.55+k*.32),vec3(.08,.5,.64),cai*.6); }
     else if(tt<=t){ vec3 N=-sn(e.xz),u=refract(d,N,1.33); bg=dot(u,u)>0.?env(u):env(reflect(d,N))*vec3(.5,.85,.95); }
     else { vec3 N=vec3(C.x-e.x,0.,C.z-e.z)/R,u=refract(d,N,1.33); bg=env(dot(u,u)>0.?u:reflect(d,N)); }
     float lit=exp(-max(level-e.y,0.)*.16); return bg*exp(-t*vec3(.42,.085,.04))+vec3(.005,.22,.32)*(1.-exp(-t*.2))*(.45+.75*lit); }
   void main(){ vec3 d=normalize(vW-cameraPosition),n=normalize(vec3(vW.x-C.x,0.,vW.z-C.z)); float s=sf(vW.xz); vec3 c;
     if(vW.y>s){ if(d.y>=-.001)discard; vec3 q=vW+d*(level-vW.y)/d.y; q=vW+d*(sf(q.xz)-vW.y)/d.y; if(length(q.xz-C.xz)>R)discard; vec3 N=sn(q.xz); float F=.02+.98*pow(1.-max(dot(-d,N),0.),5.); vec3 r=reflect(d,N); c=mix(vol(q,refract(d,N,.75)),env(r),F)+pow(max(dot(r,sun),0.),260.)*6.; }
     else { c=vol(vW,refract(d,n,.75)); float m=smoothstep(.05,.0,s-vW.y); c=mix(c,vec3(.8,.97,1.),m*.45); c*=1.-.25*smoothstep(.05,.09,s-vW.y)*smoothstep(.16,.09,s-vW.y); }
-    gl_FragColor=vec4(c,1.); }` });
+    gl_FragColor=vec4(mix(c,vec3(.2,.68,.84),cai*.2),1.); }` });
 
 /* Jatos: um tubo contínuo em arco balístico por furo. */
 export class Jets {

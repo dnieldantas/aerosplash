@@ -65,7 +65,7 @@ class Drops {
     for (const d of this.d) {
       if (!d.on) continue;
       d.t -= dt; d.v.y -= 20 * d.g * dt; d.p.addScaledVector(d.v, dt);
-      if (d.g > 0 && d.p.y < d.floor) { d.on = false; if (d.floor <= .01) this.fx.sea?.hit(d.p.x, d.p.z, -.12 * Math.min(1, d.s * 12), .3); else if (!this.fx.fluid.add(d.p.x, d.p.z, d.s ** 3 * 14, .12) && R() < 0.06) this.fx.puddles.add(d.p.x, d.floor, d.p.z, 0.25 + d.s * 3, 4); continue; }
+      if (d.g > 0 && d.p.y < d.floor) { d.on = false; if (d.floor <= .01) this.fx.sea?.hit(d.p.x, d.p.z, -.12 * Math.min(1, d.s * 12), .3); else if (!this.fx.molha(d.p.x, d.p.z, d.s ** 3 * 14, .12, d.floor) && R() < 0.06) this.fx.puddles.add(d.p.x, d.floor, d.p.z, 0.25 + d.s * 3, 4); continue; }
       if (d.t <= 0) { d.on = false; continue; }
       const sp = d.v.length(), st = d.c[3] < .6 ? 1 : 1 + Math.min(sp * 0.09, 1.3), s = d.s * Math.min(1, d.t / d.l * 2.5);
       q.setFromUnitVectors(UP, sp > 0.01 ? v1.copy(d.v).divideScalar(sp) : UP);
@@ -143,7 +143,7 @@ class Tank {
     add(new THREE.TorusGeometry(r * 1.1, 0.07, 10, 48).rotateX(Math.PI / 2), gloss(0x35c0ff, { emissive: 0x0a7fd0, emissiveIntensity: .8 }), 0.32);
     this.body = new THREE.Group(); g.add(this.body);
     this.gm = crackMaterial(0xc9f4ff, 2.4); this.cup = new Cup(r * .96); this.lm = cupMaterial(x, this.y0, z, r * .96, this.cup);
-    const liq = this.liq = add(new THREE.CylinderGeometry(r * .96, r * .96, h, 48, 1, true), this.lm, .35 + h / 2, this.body), gls = this.gls = add(setRest(new THREE.CylinderGeometry(r, r, h, 48, 6, true), new THREE.Vector3(0, h / 2, 0)), this.gm, .35 + h / 2, this.body);
+    const liq = this.liq = add(new THREE.CylinderGeometry(r * .96, r * .96, h, 48, 14, true), this.lm, .35 + h / 2, this.body), gls = this.gls = add(setRest(new THREE.CylinderGeometry(r, r, h, 48, 6, true), new THREE.Vector3(0, h / 2, 0)), this.gm, .35 + h / 2, this.body);
     liq.renderOrder = 1; gls.renderOrder = 2;
     this.cap = add(new THREE.SphereGeometry(r * 1.08, 32, 12, 0, 6.283, 0, 1.571).scale(1, .35, 1), metal(0xd8e6ec, .2), .35 + h, this.body); this.cap.castShadow = true;
     this.col = { x, z, r: r * 1.03, y0: this.y - 1, y1: this.y0 + h + r * .3 }; colliders.push(this.col); this.reset();
@@ -157,14 +157,22 @@ class Tank {
   growing(dt) {
     const G = this.grow, { x, z, r, h, fx } = this, o = G.t; if (G.up && o <= 0 && Math.hypot(x - fx.fc.x, z - fx.fc.z) < r + 1.3) return; // espera o jogador sair de cima da base
     G.t += dt; const t = G.t; if (t < 0) return; const near = Math.hypot(x - fx.fc.x, z - fx.fc.z) < 45, T = G.up ? .85 : 0;
-    if (o <= 0) { this.leaks.length = 0; fx.rings.add(x, this.y0 + .1, z, 0, 1, 0, r * 1.9, .6, 1); if (G.up) { this.gm.uniforms.hits.value.forEach(q => q.set(0, 0, 0, 0)); this.body.visible = true; this.level = 0; } if (G.loud) fx.audio?.regrow(G.up); }
+    if (o <= 0) { if (this.cai) this.enxuga(); this.leaks.length = 0; fx.rings.add(x, this.y0 + .1, z, 0, 1, 0, r * 1.9, .6, 1); if (G.up) { this.gm.uniforms.hits.value.forEach(q => q.set(0, 0, 0, 0)); this.body.visible = true; this.level = 0; } if (G.loud) fx.audio?.regrow(G.up); }
     if (G.up && o < T) { const k = Math.min(1, t / T), s = 1.9, e = 1 + (s + 1) * (k - 1) ** 3 + s * (k - 1) ** 2; this.pose(e); this.gm.uniforms.flash.value = Math.max(this.gm.uniforms.flash.value, 1.1 * (1 - k)); if (near) for (let i = 0; i < 3; i++) { const a = R() * 6.28, c = Math.cos(a), n = Math.sin(a); fx.drops.add(v1.set(x + c * r * 1.15, this.y0 + R() * h * k, z + n * r * 1.15), v2.set(-n * 2.6 - c * .8, RR(1.5, 4), c * 2.6 - n * .8), RR(.03, .09), RR(.4, .8), -999, -.05, .8, .97, 1, .6); } if (k >= 1) { this.pose(1); this.alive = true; this.hp = this.maxHp; } }
     if (!G.up) { const k = Math.max(0, 1 - t / .7); this.gm.uniforms.hits.value.forEach((q, i) => { q.w = G.w[i] * k; }); }
     const f = Math.min(1, Math.max(0, (t - T * .75) / (.5 + 1.3 * (1 - G.l0)))), e = f * f * (3 - 2 * f); this.level = G.l0 + (.92 - G.l0) * e; this.lm.uniforms.level.value = this.y0 + this.level * h;
     if (near && f > 0 && f < 1) { const a = t * 9; this.cup.hit(Math.cos(a) * r * .55, Math.sin(a) * r * .55, -.22, .3); if (R() < dt * 40) { const b = R() * 6.28, d = Math.sqrt(R()) * r * .8; fx.drops.add(v1.set(x + Math.cos(b) * d, this.y0 + .1, z + Math.sin(b) * d), v2.set(0, RR(1.5, 3), 0), RR(.04, .1), Math.max(.15, this.level * h / 2.6), -999, -.03, .85, .97, 1, .5); } }
     if (f >= 1) { this.reset(); this.gm.uniforms.flash.value = .8; if (near) { fx.rings.add(x, this.y0 + h + .1, z, 0, 1, 0, r * 2.1, .55, 1); fx.bubbles(v1.set(x, this.y0 + h + r * .3, z), 10, 1.6, .1); } if (G.loud) fx.audio?.ping(); }
   }
-  reset() { this.grow = null; this.pose(1); this.hp = this.maxHp; this.level = .92; this.alive = true; this.body.visible = true; this.col.y1 = this.y0 + this.h + this.r * .3; this.leaks.length = 0; this.gm.uniforms.hits.value.forEach(h => h.set(0, 0, 0, 0)); }
+  reset() { if (this.cai) this.enxuga(); this.fx.seca(this); this.grow = null; this.pose(1); this.hp = this.maxHp; this.level = .92; this.alive = true; this.body.visible = true; this.col.y1 = this.y0 + this.h + this.r * .3; this.leaks.length = 0; this.gm.uniforms.hits.value.forEach(h => h.set(0, 0, 0, 0)); }
+  // a coluna sem vidro desaba: o topo cai cada vez mais depressa, a base alarga e a água sai por ela para o chão
+  desaba(dt) {
+    const Q = this.cai, { x, z, r, h, fx } = this, k0 = Q.t / Q.T; Q.t += dt; const k = Math.min(1, Q.t / Q.T), c = k => 1 - k ** 1.6, sai = Q.V * (c(k0) - c(k)), alt = Q.h0 * c(k), R0 = r * .96, g = 1 + .16 * k, v = 2.2 + Math.sqrt(Math.max(0, alt)) * 1.5;
+    if (Q.f) Q.f.jorra(x, z, sai, R0 * g, v); this.lm.uniforms.level.value = this.y0 + alt - .1 * k; this.lm.uniforms.cai.value = Math.min(1, k * 1.8); this.liq.visible = alt > .4; this.lm.uniforms.R.value = R0 * g; this.liq.scale.set(g, 1, g); const a = Q.a += dt * 11; this.cup.hit(Math.cos(a) * r * .6, Math.sin(a) * r * .6, -.9 * (1 - k), .5); this.cup.hit(-Math.cos(a * 1.7) * r * .7, Math.sin(a * 1.3) * r * .7, .7 * (1 - k), .45); this.cup.step(dt); { const H = this.cup.h, m = alt * .22; for (let q = 0; q < H.length; q++) H[q] = Math.max(-m, Math.min(m, H[q])); }
+    for (let i = 0, n = 420 * dt * this.r; i < n; i++) { const b = R() * 6.28, C = Math.cos(b), S = Math.sin(b), y = R() ** 2 * alt; fx.drops.add(v1.set(x + C * R0 * g, this.y0 + y + .05, z + S * R0 * g), v2.set(C * RR(1.5, 3 + v * .6), RR(0, 2.6), S * RR(1.5, 3 + v * .6)), RR(.02, .07), 1.6, this.y); }
+    if (k >= 1) this.enxuga();
+  }
+  enxuga() { this.cai = null; this.body.visible = false; this.gls.visible = this.cap.visible = true; this.liq.scale.set(1, 1, 1); this.liq.visible = true; this.lm.uniforms.cai.value = 0; this.lm.uniforms.R.value = this.r * .96; }
   contains(p) { return this.alive && p.y > this.y && p.y < this.y0 + this.h + .3 && Math.hypot(p.x - this.x, p.z - this.z) < this.r + .08; }
   hit(p, dmg) {
     this.hp -= dmg; const a = Math.atan2(p.z - this.z, p.x - this.x), y = THREE.MathUtils.clamp(p.y - this.y0, .15, this.h - .1);
@@ -173,29 +181,42 @@ class Tank {
     if (this.hp <= 0) this.smash();
   }
   smash() {
-    if (!this.alive) return; this.alive = false; this.grow = null; this.pose(1); this.body.visible = false; this.col.y1 = this.y + .35; const { x, z, r, h, fx } = this, vol = this.level;
+    if (!this.alive) return; this.alive = false; this.grow = null; this.pose(1); this.gls.visible = this.cap.visible = false; this.col.y1 = this.y + .35; const { x, z, r, h, fx } = this, vol = this.level;
     for (let i = 0; i < 90; i++) { const a = R() * 6.28, y = R() * h; fx.shards.add(v1.set(x + Math.cos(a) * r, this.y0 + y, z + Math.sin(a) * r), v2.set(Math.cos(a) * RR(1, 5), RR(0, 4), Math.sin(a) * RR(1, 5)), RR(.2, .6)); }
-    for (let i = 0; i < 300 * vol; i++) { const a = R() * 6.28, d = R() * r, y = R() * h * vol; fx.drops.add(v1.set(x + Math.cos(a) * d, this.y0 + y, z + Math.sin(a) * d), v2.set(Math.cos(a) * RR(2, 9), RR(-1, 5), Math.sin(a) * RR(2, 9)), RR(.025, .085), 2.5, this.y); }
-    // a coluna de água desaba e escorre de verdade; longe do jogador vira poça simples
-    fx.fluid.refresh(x, z, r * 1.4); if (!fx.fluid.add(x, z, Math.PI * r * r * h * vol * .5, r * .95)) fx.puddles.add(x, this.y, z, r * 3.6 * (.4 + vol), 14);
+    for (let i = 0; i < 170 * vol; i++) { const a = R() * 6.28, d = R() * r, y = R() * h * vol; fx.drops.add(v1.set(x + Math.cos(a) * d, this.y0 + y, z + Math.sin(a) * d), v2.set(Math.cos(a) * RR(2, 9), RR(-1, 5), Math.sin(a) * RR(2, 9)), RR(.025, .085), 2.5, this.y); }
+    // a coluna de água desaba e escorre de verdade (desaba); só vira poça simples se todas as janelas estiverem ocupadas
+    fx.refresh(x, z, r * 1.4); const f = fx.poca(this), h0 = h * vol; if (!f) fx.puddles.add(x, this.y, z, r * 3.6 * (.4 + vol), 14);
+    this.cai = { t: 0, T: .22 + .16 * Math.sqrt(h0), h0, V: Math.PI * r * r * h0 * .5, f, a: R() * 6.28 }; if (h0 < .15) { f?.jorra(x, z, this.cai.V, r, 1); this.enxuga(); }
     fx.audio?.smash(1); fx.onTank?.(this, vol);
   }
   update(dt) {
-    this.gm.uniforms.flash.value *= Math.exp(-dt * 14); if (this.grow) { this.growing(dt); if (this.grow && this.grow.t > 0) { if (Math.hypot(this.x - this.fx.fc.x, this.z - this.fx.fc.z) < 40) this.cup.step(dt); return; } } if (!this.alive) return;
+    this.gm.uniforms.flash.value *= Math.exp(-dt * 14); if (this.cai) this.desaba(dt); if (this.grow) { this.growing(dt); if (this.grow && this.grow.t > 0) { if (Math.hypot(this.x - this.fx.fc.x, this.z - this.fx.fc.z) < 40) this.cup.step(dt); return; } } if (!this.alive) return;
     const near = Math.hypot(this.x - this.fx.fc.x, this.z - this.fx.fc.z) < 40; let flow = 0; if (near) this.cup.step(dt);
     for (const l of this.leaks) { // só vaza o furo que está abaixo do nível
       const c = Math.cos(l.a), n = Math.sin(l.a), head = this.level * this.h + this.cup.h[((n * .45 + .5) * 22 | 0) * 22 + ((c * .45 + .5) * 22 | 0)] - l.y; if (head <= .02) continue; const s = Math.sqrt(28 * head) * .5; flow += .055 * Math.sqrt(head) * l.w;
       v1.set(this.x + c * this.r, this.y0 + l.y, this.z + n * this.r); v2.set(c * s, .05, n * s); const [ex, ez] = this.fx.jets.add(v1, v2, .085 * l.w * Math.min(1, head * 3 + .3), this.y);
-      if (near) { this.fx.fluid.add(ex, ez, .055 * Math.sqrt(head) * l.w * dt * this.r * this.r * 3.14 / this.h * 2.2, .2); if (R() < dt * 26) this.fx.drops.add(v1.set(ex, this.y + .06, ez), v2.set(c * 1.2 + RR(-1, 1), RR(1, 2.4), n * 1.2 + RR(-1, 1)), RR(.012, .03), .8, this.y); if (R() < dt * 5) this.cup.hit(c * this.r * .6, n * this.r * .6, RR(-.12, .05), .25); }
+      if (near) { (this.fx.poca(this) || this.fx.fluid).add(ex, ez, .055 * Math.sqrt(head) * l.w * dt * this.r * this.r * 3.14 / this.h * 2.2, .2); if (R() < dt * 26) this.fx.drops.add(v1.set(ex, this.y + .06, ez), v2.set(c * 1.2 + RR(-1, 1), RR(1, 2.4), n * 1.2 + RR(-1, 1)), RR(.012, .03), .8, this.y); if (R() < dt * 5) this.cup.hit(c * this.r * .6, n * this.r * .6, RR(-.12, .05), .25); }
     }
     this.level = Math.max(0, this.level - flow * dt / this.h); this.lm.uniforms.level.value = this.y0 + this.level * this.h;
   }
 }
 
 export class FX {
-  constructor(scene, sea, lawn) { this.fc = new THREE.Vector3(); this.lawn = lawn; this.fluid = new GroundFluid(scene); this.jets = new Jets(scene); this.rings = new Rings(scene); this.sea = new SeaRipples(sea); this.drops = new Drops(scene, this); this.puddles = new Puddles(scene); this.shards = new Shards(scene, this); this.tanks = TANKS.map(t => new Tank(scene, this, t)); }
+  constructor(scene, sea, lawn) { this.fc = new THREE.Vector3(); this.lawn = lawn; this.fluid = new GroundFluid(scene); this.pocas = Array.from({ length: 4 }, () => new GroundFluid(scene)); this.jets = new Jets(scene); this.rings = new Rings(scene); this.sea = new SeaRipples(sea); this.drops = new Drops(scene, this); this.puddles = new Puddles(scene); this.shards = new Shards(scene, this); this.tanks = TANKS.map(t => new Tank(scene, this, t)); }
+  // janela de água de um tanque: a que já é dele, uma livre ou, se faltar, a de um tanque vizinho no mesmo piso
+  poca(t) {
+    const L = this.pocas, d = p => p.fixa && Math.abs(p.fixa.y - t.y) < 1 ? Math.hypot(p.fixa.x - t.x, p.fixa.z - t.z) : 1e9; let p = L.find(p => d(p) < .1); if (p) return p;
+    p = L.find(p => !p.fixa) || L.find(p => !p.box && !p.dono?.cai); if (p) { p.dono = t; p.prende(t.x, t.z, t.y); return p; } p = L.reduce((a, b) => d(a) < d(b) ? a : b); return d(p) < 9 ? p : null;
+  }
+  // o tanque voltou: a água que sobrou no lugar dele sai, porque ali há vidro de novo
+  seca(t) { if (this.tanks) this.refresh(t.x, t.z, t.r * 1.4); }
+  refresh(x, z, r) { this.fluid.refresh(x, z, r); for (const p of this.pocas) if (p.fixa) p.refresh(x, z, r); }
+  // água que cai no chão de altura y: entra na janela de tanque que já tem água ali; senão, na do jogador
+  molha(x, z, vol, r, y) { for (const p of this.pocas) if (p.box && Math.hypot(x - p.fixa.x, z - p.fixa.z) < 11 && p.add(x, z, vol, r, y)) return true; return this.fluid.add(x, z, vol, r, y); }
+  // água em (x, z) para quem está na altura y; a de um piso acima não conta
+  at(x, z, y) { let b = null; for (const F of [this.fluid, ...this.pocas]) { const w = F.at(x, z); if (w && y > w.s - w.d - 1 && (!b || w.d > b.d)) b = w; } return b; }
   splash(p, n, sp, s = .07, dir = null) { for (let i = 0; i < n * 2; i++) { v2.set(RR(-1, 1), RR(-.2, 1), RR(-1, 1)).multiplyScalar(sp); if (dir) v2.addScaledVector(dir, sp); this.drops.add(p, v2, s * RR(.25, .85), 1.4); } }
   bubbles(p, n, sp, s = .12) { for (let i = 0; i < n; i++) this.drops.add(p, v2.set(RR(-1, 1), RR(-.3, 1), RR(-1, 1)).multiplyScalar(sp), s * RR(.4, 1.6), RR(.5, 1.3), -999, -.12, .8, .95, 1, .5); }
   update(dt, c) { this.fc.copy(c); this.fluid.follow(c.x, c.z); this.sea.step(dt, c.x, c.z);
-    this.drops.update(dt); this.puddles.update(dt); this.shards.update(dt); for (const t of this.tanks) t.update(dt); this.jets.flush(); this.rings.update(dt); this.fluid.step(dt, this.lawn); }
+    this.drops.update(dt); this.puddles.update(dt); this.shards.update(dt); for (const t of this.tanks) t.update(dt); this.jets.flush(); this.rings.update(dt); this.fluid.step(dt, this.lawn); for (const p of this.pocas) p.step(dt, this.lawn); }
 }
