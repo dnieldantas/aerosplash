@@ -95,6 +95,7 @@ b{font-weight:400;font-variant-numeric:tabular-nums}
 .tabs button.sel,.close.sel,#ask button.sel{border-color:var(--cy);box-shadow:0 0 0 .22rem #a8eaff}
 .close{width:3.2rem;height:3.2rem;display:grid;place-items:center}.close svg{width:1.4rem;height:1.4rem}
 .opt{display:grid;grid-template-columns:13rem 1fr 4.6rem;align-items:center;gap:1.2rem;font-size:1.02rem;padding:1.5rem .5rem;border-bottom:.12rem dotted #c3d0d8}.opt:last-child{border:0}.opt output{text-align:right;color:#20a9dc}
+#t-sound .opt{padding:.8rem .5rem}
 input[type=range]{appearance:none;width:100%;height:1.1rem;border-radius:1rem;outline:.12rem solid var(--line);border:.12rem solid #fff;background:linear-gradient(90deg,#4fcdf5 var(--v,50%),#dbe4e9 var(--v,50%));cursor:pointer}
 input[type=range]::-webkit-slider-thumb{appearance:none;width:2.1rem;height:2.1rem;border-radius:50%;background:radial-gradient(circle at 50% 30%,#fff,#dfe8ed);border:.18rem solid #a9b9c3;box-shadow:0 .15rem .4rem #0b3c5a50}
 input[type=range].sel::-webkit-slider-thumb{border-color:var(--cy);box-shadow:0 0 0 .22rem #a8eaff}

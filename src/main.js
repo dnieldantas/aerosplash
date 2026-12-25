@@ -109,7 +109,7 @@ const flash = new THREE.PointLight(0x7fe0ff, 0, 9); scene.add(flash);
 g.enemyShot = (o, d, sp, dmg, r, x) => { if (g.shots.length < NS) g.shots.push({ p: o.clone(), v: d.clone().multiplyScalar(sp), t: 5, dmg, r, foe: true, c: [1, .35, .25, 1.6], ...x }); };
 // explosão de inimigo: fere você, trinca tanques e também atinge os outros inimigos
 g.foeBoom = (p0, R, dmg, dmgE = 0) => {
-  const p = p0.clone(); g.audio.boom(); g.fx.splash(p, 46, 6, .09); g.fx.bubbles(p, 18, 5); g.fx.rings.add(p.x, p.y, p.z, 0, 1, 0, R, .45, 1); g.world.lawn.stamp(p.x, p.z, R * .8, .5, 0, 0, 9); const c = P.pos.clone().setY(P.pos.y + .9), d = c.distanceTo(p); P.cam.shake = Math.max(P.cam.shake, clamp(1.1 - d / 14, 0, .9));
+  const p = p0.clone(); g.audio.foe.boom(); g.fx.splash(p, 46, 6, .09); g.fx.bubbles(p, 18, 5); g.fx.rings.add(p.x, p.y, p.z, 0, 1, 0, R, .45, 1); g.world.lawn.stamp(p.x, p.z, R * .8, .5, 0, 0, 9); const c = P.pos.clone().setY(P.pos.y + .9), d = c.distanceTo(p); P.cam.shake = Math.max(P.cam.shake, clamp(1.1 - d / 14, 0, .9));
   if (d < R + .3) { const n = c.sub(p).normalize(); n.y = .45; g.hurt(dmg * (1 - d / (R + .3) * .55), n, 10); }
   if (dmgE) for (const e of [...g.enemies]) { const q = e.pos.clone().setY(e.pos.y + e.s), l = q.distanceTo(p); if (!e.dead && l < R + e.s * .4) e.hit(dmgE * (1 - l / (R + 1) * .6), q, q.clone().sub(p).normalize(), 'torso'); }
   for (const t of g.fx.tanks) if (t.alive && Math.hypot(t.x - p.x, t.z - p.z) < R * .7 + t.r && Math.abs(t.y + t.h / 2 - p.y) < R + t.h / 2) t.hit(V(t.x + (p.x - t.x) * .5, clamp(p.y, t.y + .4, t.y + t.h - .4), t.z + (p.z - t.z) * .5), 60);
@@ -297,7 +297,10 @@ function dying(dt) {
 }
 function pause() { if (g.state !== 'play') return; segura = null; g.audio.jet(false); g.state = 'pause'; aimT = mouse.l = mouse.r = false; $('hud').hidden = true; ui.show('pause', 'Paused', [['Wave', g.wave], ['Score', num(g.score)]]); document.exitPointerLock?.(); }
 function over() { g.state = 'over'; $('ups').hidden = false; ui.flash(); aimT = mouse.l = mouse.r = false; const old = +localStorage.best || 0, best = Math.max(g.score, old); localStorage.best = best; $('hud').hidden = true; ui.show('over', 'Game Over', [['Wave', g.wave], ['Score', num(g.score)], [g.score > old ? 'New best!' : 'Best', num(best)]]); document.exitPointerLock?.(); }
-$('sens').value = localStorage.sens || 1; $('vol').value = localStorage.vol || .6; $('cmove').value = localStorage.cmove ?? 1; $('mblur').value = localStorage.mblur ?? 1; const opts = () => { sens = +$('sens').value; g.audio.volume(+$('vol').value); localStorage.sens = sens; localStorage.vol = $('vol').value; P.cam.motion = +(localStorage.cmove = $('cmove').value); blurK = +(localStorage.mblur = $('mblur').value); }; for (const k of ['sens', 'vol', 'cmove', 'mblur']) { $(k).addEventListener('input', opts); $(k).sync(); } opts(); ui.show('menu');
+$('sens').value = localStorage.sens || 1; $('cmove').value = localStorage.cmove ?? 1; $('mblur').value = localStorage.mblur ?? 1; const opts = () => { sens = +$('sens').value; localStorage.sens = sens; P.cam.motion = +(localStorage.cmove = $('cmove').value); blurK = +(localStorage.mblur = $('mblur').value); }; for (const k of ['sens', 'cmove', 'mblur']) { $(k).addEventListener('input', opts); $(k).sync(); } opts();
+// volumes: um controle por canal do áudio, guardados no computador; mexer toca uma amostra
+for (const k in g.audio.vol) { const id = k === 'geral' ? 'vol' : 'vol-' + k, i = $(id); let t; i.value = localStorage[id] ?? g.audio.vol[k]; g.audio.volume(k, +i.value); i.sync(); i.addEventListener('input', () => { g.audio.volume(k, +i.value); localStorage[id] = i.value; clearTimeout(t); t = setTimeout(() => g.audio.amostra(k), 90); }); }
+ui.show('menu');
 
 const scope = new Scope(scene); let aimed = '';
 // retícula: a abertura mostra a dispersão real do tiro naquele zoom (menos na Hydro, cujo desenho é reduzido por `ret` para não cobrir o personagem)
