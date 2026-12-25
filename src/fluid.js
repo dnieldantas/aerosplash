@@ -16,6 +16,17 @@ function bedAlto(x, z, y) {
   return h < 0 ? [y - .5, 2] : [h, 0];
 }
 
+/* O que está atrás da água: uma cópia do quadro, tirada logo antes de desenhá-la, para o cenário aparecer através dela, desviado. */
+const fundo = { value: null }, tela = { value: new THREE.Vector2(1, 1) };
+function copiaFundo(r) {
+  const t = r.getRenderTarget(); if (!t || t.isWebGLCubeRenderTarget) return; let f = fundo.value;
+  if (!f || f.image.width !== t.width || f.image.height !== t.height) { f?.dispose(); f = fundo.value = new THREE.FramebufferTexture(t.width, t.height); f.type = t.texture.type; f.format = t.texture.format; f.minFilter = f.magFilter = THREE.LinearFilter; tela.value.set(t.width, t.height); }
+  r.copyFramebufferToTexture(f);
+}
+// cor da água, igual à do mar: a luz do fundo perde o vermelho no caminho e ganha o turquesa da própria água
+const AGUA = `uniform sampler2D fundo; uniform vec2 tela;
+  vec3 atraves(vec2 desvio,float esp){ vec2 u=gl_FragCoord.xy/tela,q=clamp(u+desvio,.002,.998); vec3 b=min(textureLod(fundo,q,0.).rgb,vec3(4.)); vec3 T=exp(-vec3(1.5,.24,.2)*esp); return b*T+mix(vec3(.16,.8,.76),vec3(.0,.46,.74),smoothstep(.2,3.,esp))*(1.-exp(-esp*.42)); }
+  vec3 brilho(vec3 r,vec3 sun){ float g=max(dot(r,sun),0.); return (pow(g,420.)*9.+pow(g,60.)*.4)*vec3(1.,.88,.66); }`;
 /* Águas rasas com inércia (Chentanez e Müller, 2010): a profundidade fica no centro de cada célula e a velocidade, nas
    divisas. A velocidade é levada pela própria corrente, ganha força do desnível e perde no atrito; a água anda com ela.
    Contra picos: velocidade limitada a meia célula por passo e correção da crista que passa do ponto na frente da onda.
@@ -26,20 +37,23 @@ export class GroundFluid {
     this.N = N; this.fixa = this.feita = null; this.C = .26; for (const k of ['b', 'd', 'ux', 'uz', 'nx', 'nz', 'fx', 'fz', 'cabe', 'vx', 'vz', 'chao']) this[k] = new Float32Array(N * N); this.kind = new Uint8Array(N * N); this.data = new Float32Array(N * N * 4); this.tex = floatTex(this.data, N, N, THREE.RGBAFormat, true); this.ox = this.oz = 1e6; this.box = null; this.G = 9.8;
     const g = new THREE.PlaneGeometry(1, 1, N - 3, N - 3), p = g.attributes.position; for (let j = 0, q = 0; j < N - 2; j++) for (let i = 0; i < N - 2; i++, q++) p.setXYZ(q, i + 1, 0, j + 1); const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
     this.o = { value: new THREE.Vector2() };
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { f: { value: this.tex }, o: this.o, uTime, nt, liveEnv, sun: { value: SUN } },
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { f: { value: this.tex }, o: this.o, uTime, nt, liveEnv, fundo, tela, sun: { value: SUN } },
       vertexShader: `uniform sampler2D f; uniform vec2 o; varying vec2 vU; varying vec3 vW; void main(){ vec2 c=o+position.xz; vU=(c+.5)/${N}.; vec4 s=texture2D(f,vU); vW=vec3((c.x+.5)*${this.C},s.r+.012,(c.y+.5)*${this.C}); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-      fragmentShader: `varying vec2 vU; varying vec3 vW; uniform sampler2D f; uniform float uTime; uniform vec3 sun; uniform samplerCube liveEnv; ${NOISE}
-      float rip(vec2 p){return noise(p*3.1)*.6+noise(p*7.3+3.)*.3;}
-      void main(){ vec4 s=texture2D(f,vU); float e=1./${N}.; float d=s.g+(noise(vW.xz*4.)-.5)*.012*smoothstep(.05,.0,s.g); if(d<.006)discard;
-        float gx=texture2D(f,vU-vec2(e,0)).r-texture2D(f,vU+vec2(e,0)).r,gz=texture2D(f,vU-vec2(0,e)).r-texture2D(f,vU+vec2(0,e)).r; vec2 v=s.ba; float sp=length(v);
-        // ondinhas levadas pela correnteza, em duas fases que se revezam
-        float a=fract(uTime*.8),b=fract(uTime*.8+.5),w=abs(a*2.-1.); vec2 vl=v/max(1.,sp/1.6),pa=vW.xz-vl*a*.9,pb=vW.xz-vl*b*.9; float q=.07; float h=mix(rip(pa),rip(pb),w); vec2 rg=vec2(h-mix(rip(pa+vec2(q,0)),rip(pb+vec2(q,0)),w),h-mix(rip(pa+vec2(0,q)),rip(pb+vec2(0,q)),w))/q*(.03+min(sp,1.5)*.03);
-        vec3 n=normalize(vec3(clamp(gx/${(this.C * 2).toFixed(2)},-1.5,1.5)+rg.x,1.,clamp(gz/${(this.C * 2).toFixed(2)},-1.5,1.5)+rg.y)); vec3 V=normalize(cameraPosition-vW),r=reflect(-V,n); r.y=abs(r.y);
-        float F=.03+.97*pow(1.-max(dot(n,V),0.),4.); vec3 body=mix(vec3(.10,.42,.45),vec3(.02,.33,.5),smoothstep(0.,.7,d)); float A=1.-exp(-d*4.5);
-        vec3 c=mix(body,textureLod(liveEnv,r,.5).rgb,F); float g=max(dot(r,sun),0.); c+=(pow(g,300.)*8.+pow(g,40.)*.35)*vec3(1.,.9,.7);
-        float foam=smoothstep(1.,3.4,sp+h*1.2)*smoothstep(.3,.8,mix(noise(pa*8.),noise(pb*8.),w))+smoothstep(.035,.012,d)*smoothstep(.25,.9,sp)*.5; c=mix(c,vec3(.95,1.,1.),clamp(foam,0.,1.)*.8);
-        gl_FragColor=vec4(c,clamp((.12+A*.72+F*.7+foam*.5+pow(g,300.))*smoothstep(.006,.022,d),0.,.96)); }` }));
-    this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.layers.set(1); this.mesh.renderOrder = 1; scene.add(this.mesh);
+      fragmentShader: `varying vec2 vU; varying vec3 vW; uniform sampler2D f; uniform float uTime; uniform vec3 sun; uniform samplerCube liveEnv; ${NOISE} ${AGUA}
+      // as mesmas ondas do mar, em tamanho de poça: cada uma anda no seu rumo, então o desenho nunca estica
+      float ond(vec2 p){ float w=1.,f=2.7,sp=2.6,s=0.,t=0.,a=.7; for(int i=0;i<8;i++){ vec2 d=vec2(sin(a),cos(a)); float x=dot(d,p)*f+uTime*sp,v=exp(sin(x)-1.); p-=d*v*cos(x)*w*.06; s+=v*w; t+=w; w*=.8; f*=1.33; sp*=1.16; a+=1232.4; } return s/t; }
+      void main(){ vec4 s=texture2D(f,vU); float e=1./${N}.; float d=s.g+(noise(vW.xz*4.)-.5)*.012*smoothstep(.05,.0,s.g); if(d<.003)discard;
+        float gx=texture2D(f,vU-vec2(e,0)).r-texture2D(f,vU+vec2(e,0)).r,gz=texture2D(f,vU-vec2(0,e)).r-texture2D(f,vU+vec2(0,e)).r; float sp=length(s.ba),q=.035; vec2 p=vW.xz;
+        vec3 V=cameraPosition-vW; float D=length(V); V/=D; float h=ond(p); vec2 rg=vec2(h-ond(p+vec2(q,0)),h-ond(p+vec2(0,q)))/q*(.05+min(sp,2.5)*.05)*smoothstep(0.,.08,d)/(1.+D*.03);
+        vec3 n=normalize(vec3(clamp(gx/${(this.C * 2).toFixed(2)},-1.2,1.2)+rg.x,1.,clamp(gz/${(this.C * 2).toFixed(2)},-1.2,1.2)+rg.y)),r=reflect(-V,n); r.y=abs(r.y);
+        float raso=smoothstep(.003,.05,d),F=(.02+.98*pow(1.-max(dot(n,V),0.),5.))*raso; vec2 dv=(viewMatrix*vec4(n-vec3(0.,1.,0.),0.)).xy*vec2(tela.y/tela.x,1.)*min(d*1.6+.03,.5)/max(D*.55,1.);
+        vec3 c=atraves(dv,d*(1.+.6/max(V.y,.25)));
+        float ca=max(1.-abs(noise(p*2.3+uTime*.7)-noise(p*2.3-uTime*.6+9.))*5.,0.); c*=1.+ca*ca*.3*raso*smoothstep(.7,.1,d);
+        c=mix(c,textureLod(liveEnv,r,.5).rgb,min(F,.9))+brilho(r,sun)*raso;
+        // espuma só onde a água corre de verdade: bolhas miúdas, que nascem e somem no lugar
+        float b=noise(p*7.+vec2(uTime*.9,0.))*.5+noise(p*15.-vec2(0.,uTime*1.3))*.32+noise(p*31.+uTime)*.18; float foam=smoothstep(1.4,4.2,sp)*smoothstep(.46,.72,b+h*.15)*raso; c=mix(c,vec3(.93,1.,1.),foam*.6);
+        gl_FragColor=vec4(c,smoothstep(.003,.012,d)); }` }));
+    this.mesh.onBeforeRender = copiaFundo; this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.layers.set(1); this.mesh.renderOrder = 1; scene.add(this.mesh);
   }
   id(i, j) { return mod(j, this.N) * this.N + mod(i, this.N); }
   cell(i, j, keep) { const q = this.id(i, j), X = (i + .5) * this.C, Z = (j + .5) * this.C, [h, k, chao = h] = this.fixa?.alto ? bedAlto(X, Z, this.fixa.y) : bedAt(X, Z); this.b[q] = h; this.chao[q] = chao; if (k === 1) keep = false; this.kind[q] = k; if (!keep) { this.d[q] = this.ux[q] = this.uz[q] = this.nx[q] = this.nz[q] = this.fx[q] = this.fz[q] = this.vx[q] = this.vz[q] = 0; this.data[q * 4] = chao; this.data[q * 4 + 1] = 0; } }
@@ -141,21 +155,22 @@ export const cupMaterial = (x, y0, z, r, cup) => new THREE.ShaderMaterial({
 const quedaGeo = (() => { let g; return () => { if (g) return g; g = new THREE.PlaneGeometry(1, 1, 72, 34); const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, (p.getX(i) + .5) * Math.PI * 2, .5 - p.getY(i), 0); return g; }; })();
 export class Queda {
   constructor(scene) {
-    const u = this.u = { c: { value: new THREE.Vector3() }, R: { value: 1 }, H: { value: .001 }, p: { value: 9 }, k: { value: 0 }, inc: { value: new THREE.Vector2() }, uTime, nt, liveEnv, sun: { value: SUN } };
-    const m = this.mesh = new THREE.Mesh(quedaGeo(), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: u,
+    const u = this.u = { c: { value: new THREE.Vector3() }, R: { value: 1 }, H: { value: .001 }, p: { value: 9 }, k: { value: 0 }, inc: { value: new THREE.Vector2() }, uTime, nt, liveEnv, fundo, tela, sun: { value: SUN } };
+    const m = this.mesh = new THREE.Mesh(quedaGeo(), new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, forceSinglePass: false, uniforms: u,
       vertexShader: `uniform vec3 c; uniform float R,H,p,k,uTime; uniform vec2 inc; varying vec3 vW,vN; varying vec2 vS; ${NOISE}
         void main(){ float a=position.x,t=position.y*1.5708,e=2./p; vec2 d=vec2(cos(a),sin(a)); float s=pow(max(sin(t),0.),e),y=pow(max(cos(t),0.),e); float n=noise(d*2.1+vec2(3.,y*1.6-uTime*2.5))-.5,q=noise(d*4.7+vec2(y*2.5-uTime*4.,9.))-.5,g=smoothstep(0.,.35,k);
           float rr=R*s*(1.+g*(n*.3+q*.14)*s),yy=H*y*(1.+g*(noise(d*s*2.3+uTime*1.7)-.5)*.5); vec3 w=c+vec3(d.x*rr,yy,d.y*rr); w.y+=dot(inc,d*rr)*(1.-y); vW=w; vS=vec2(a,y); vN=normalize(vec3(d.x*pow(s,p-1.)/R,pow(y,p-1.)/max(H,.05),d.y*pow(s,p-1.)/R)+1e-5); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-      fragmentShader: `uniform float k,uTime; uniform vec3 sun,c; uniform samplerCube liveEnv; varying vec3 vW,vN; varying vec2 vS; ${NOISE}
-        // de lado, a água escorre em fios; por cima, vira marola comum (fios se juntariam no centro como um guarda-chuva)
-        float lado(vec3 w){ vec2 d=normalize(w.xz-c.xz+1e-4)*1.5; vec2 q=vec2(d.x*3.7+d.y*2.3,w.y*.9+uTime*3.2),z=vec2(d.y*4.1-d.x*2.6,w.y*1.3+uTime*4.4); return noise(q*1.6)*.38+noise(z*2.9+3.)*.34+noise(q*6.3+7.)*.28; }
-        float cima(vec3 w){ vec2 q=w.xz-normalize(w.xz-c.xz+1e-4)*k*1.6; return noise(q*2.3+uTime*.6)*.45+noise(q*5.1-uTime*.9)*.33+noise(q*11.)*.22; }
-        float lam(vec3 w,float m){ return mix(lado(w),cima(w),m); }
-        void main(){ vec3 V=normalize(cameraPosition-vW),n=normalize(vN); float m=smoothstep(.35,.8,n.y),h=lam(vW,m),e=.07; vec3 T=normalize(vec3(-sin(vS.x),0.,cos(vS.x))),B=normalize(cross(T,n)); n=normalize(n+(T*(h-lam(vW+T*e,m))+B*(h-lam(vW+B*e,m)))*1.5); if(dot(n,V)<0.)n=-n;
-          float nv=max(dot(n,V),0.),F=.03+.97*pow(1.-nv,4.); vec3 r=reflect(-V,n); r.y=abs(r.y); vec3 f=refract(-V,n,.75); vec3 corpo=mix(textureLod(liveEnv,f,2.).rgb*vec3(.45,.8,.86),vec3(.04,.42,.56),.55); vec3 cor=mix(corpo,textureLod(liveEnv,r,.5).rgb,F); float g=max(dot(r,sun),0.); cor+=(pow(g,300.)*8.+pow(g,40.)*.3)*vec3(1.,.9,.7);
-          float esp=smoothstep(.5,.95,h+smoothstep(0.,.6,k)*.1+(1.-vS.y)*.16*k)*smoothstep(.02,.3,k); cor=mix(cor,vec3(.93,1.,1.),esp*.6);
-          gl_FragColor=vec4(cor,(.86+esp*.1)*smoothstep(0.,mix(.01,.3,smoothstep(.05,.4,k)),vS.y)*smoothstep(1.,.72,k)); }` }));
-    m.frustumCulled = false; m.renderOrder = 2; m.onAfterRender = () => { if (!this.on) m.visible = false; }; scene.add(m); // desenhada uma vez, sem tamanho, só para compilar no carregamento
+      fragmentShader: `uniform float k,H,R,uTime; uniform vec3 sun,c; uniform samplerCube liveEnv; varying vec3 vW,vN; varying vec2 vS; ${NOISE} ${AGUA}
+        // relevo medido em metros no espaço, e não na forma da coluna: ela alarga e o desenho não estica junto
+        float n3(vec3 p){ float i=floor(p.y),f=p.y-i; f=f*f*(3.-2.*f); return mix(noise(p.xz+i*vec2(37.,17.)),noise(p.xz+(i+1.)*vec2(37.,17.)),f); }
+        float rel(vec3 w){ w.y+=k*k*2.2; return n3(w*vec3(1.3,.7,1.3)+vec3(0.,uTime*.8,0.))*.68+n3(w.zyx*vec3(2.9,1.7,2.9)+vec3(uTime*.7,uTime*1.4,0.))*.32; }
+        void main(){ vec3 V=cameraPosition-vW; float D=length(V); V/=D; vec3 n=normalize(vN),w=vW; float e=.12,h=rel(w); vec3 gr=vec3(rel(w+vec3(e,0.,0.)),rel(w+vec3(0.,e,0.)),rel(w+vec3(0.,0.,e)))-h; gr/=e; gr-=n*dot(gr,n); vec3 liso=n; n=normalize(n-gr*(.12+.34*smoothstep(0.,.4,k))); bool dentro=dot(n,V)<0.; if(dentro)n=-n;
+          float nv=max(dot(n,V),0.),F=.02+.98*pow(1.-nv,5.); vec3 r=reflect(-V,n); r.y=abs(r.y); vec2 dv=-(viewMatrix*vec4(mix(dentro?-liso:liso,n,.45),0.)).xy*vec2(tela.y/tela.x,1.)*.3*min(R,H+.2)/max(D,2.);
+          float esp=min(2.*R*nv,H*1.2+.15)*.34; vec3 cor=mix(atraves(dv,dentro?.1:esp),textureLod(liveEnv,r,.5).rgb,min(F,.85))+brilho(r,sun);
+          // água batida: um véu claro no pé e nas cristas do relevo, sem pontos soltos
+          float veu=smoothstep(.55,1.05,h+(n3(w*vec3(5.,2.2,5.)+vec3(0.,uTime*4.,0.))-.5)*.3+(1.-vS.y)*.3)*smoothstep(.1,.6,k); cor=mix(cor,vec3(.86,.98,1.),veu*.4);
+          gl_FragColor=vec4(cor,smoothstep(0.,mix(.01,.3,smoothstep(.05,.4,k)),vS.y)*smoothstep(1.,.72,k)); }` }));
+    m.onBeforeRender = copiaFundo; m.layers.set(1); m.frustumCulled = false; m.renderOrder = 2; m.onAfterRender = () => { if (!this.on) m.visible = false; }; scene.add(m); // desenhada uma vez, sem tamanho, só para compilar no carregamento
   }
   mostra(on) { this.on = on; if (on) this.mesh.visible = true; else this.mesh.visible = false; }
 }
