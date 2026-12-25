@@ -297,7 +297,10 @@ function dying(dt) {
 }
 function pause() { if (g.state !== 'play') return; segura = null; g.audio.jet(false); g.state = 'pause'; aimT = mouse.l = mouse.r = false; $('hud').hidden = true; ui.show('pause', 'Paused', [['Wave', g.wave], ['Score', num(g.score)]]); document.exitPointerLock?.(); }
 function over() { g.state = 'over'; $('ups').hidden = false; ui.flash(); aimT = mouse.l = mouse.r = false; const old = +localStorage.best || 0, best = Math.max(g.score, old); localStorage.best = best; $('hud').hidden = true; ui.show('over', 'Game Over', [['Wave', g.wave], ['Score', num(g.score)], [g.score > old ? 'New best!' : 'Best', num(best)]]); document.exitPointerLock?.(); }
-$('sens').value = localStorage.sens || 1; $('vol').value = localStorage.vol || .6; $('cmove').value = localStorage.cmove ?? 1; $('mblur').value = localStorage.mblur ?? 1; const opts = () => { sens = +$('sens').value; g.audio.volume(+$('vol').value); localStorage.sens = sens; localStorage.vol = $('vol').value; P.cam.motion = +(localStorage.cmove = $('cmove').value); blurK = +(localStorage.mblur = $('mblur').value); }; for (const k of ['sens', 'vol', 'cmove', 'mblur']) { $(k).addEventListener('input', opts); $(k).sync(); } opts(); ui.show('menu');
+$('sens').value = localStorage.sens || 1; $('cmove').value = localStorage.cmove ?? 1; $('mblur').value = localStorage.mblur ?? 1; const opts = () => { sens = +$('sens').value; localStorage.sens = sens; P.cam.motion = +(localStorage.cmove = $('cmove').value); blurK = +(localStorage.mblur = $('mblur').value); }; for (const k of ['sens', 'cmove', 'mblur']) { $(k).addEventListener('input', opts); $(k).sync(); } opts();
+// volumes: um controle por canal do áudio, guardados no computador; mexer toca uma amostra
+for (const k in g.audio.vol) { const id = k === 'geral' ? 'vol' : 'vol-' + k, i = $(id); let t; i.value = localStorage[id] ?? g.audio.vol[k]; g.audio.volume(k, +i.value); i.sync(); i.addEventListener('input', () => { g.audio.volume(k, +i.value); localStorage[id] = i.value; clearTimeout(t); t = setTimeout(() => g.audio.amostra(k), 90); }); }
+ui.show('menu');
 
 const scope = new Scope(scene); let aimed = '';
 // retícula: a abertura mostra a dispersão real do tiro naquele zoom (menos na Hydro, cujo desenho é reduzido por `ret` para não cobrir o personagem)
