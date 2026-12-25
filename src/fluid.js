@@ -108,14 +108,14 @@ export class GroundFluid {
       for (let j = z0 + 1; j < z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N, rb = mod(j + 1, N) * N; for (let i = x0 + 1; i < x1; i++) { const c = mod(i, N), q = r0 + c; if (d[q] < .02 || kind[q] === 1) continue; for (let e = 0; e < 2; e++) {
         const m = e ? rt + c : r0 + (c ? c - 1 : N - 1), p = e ? rb + c : r0 + (c === N - 1 ? 0 : c + 1); if (kind[m] === 1 || kind[p] === 1) continue; const H = b[q] + d[q], dm = H - b[m] - d[m], dp = H - b[p] - d[p]; if (dm <= 0 || dp <= 0 || Math.max(dm, dp) < .03) continue; const x = Math.min(d[q], (dm + dp) * .16), a = x * dm / (dm + dp); d[q] -= x; d[m] += a; d[p] += x - a; } } }
     }
-    for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N; for (let i = x0; i <= x1; i++) { const c = mod(i, N), q = r0 + c; vx[q] = (this.ux[q] + this.ux[r0 + (c ? c - 1 : N - 1)]) * .5; vz[q] = (this.uz[q] + this.uz[rt + c]) * .5; } }
+    for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N; for (let i = x0; i <= x1; i++) { const c = mod(i, N), q = r0 + c; vx[q] = Math.max(-7, Math.min(7, (this.ux[q] + this.ux[r0 + (c ? c - 1 : N - 1)]) * .5)); vz[q] = Math.max(-7, Math.min(7, (this.uz[q] + this.uz[rt + c]) * .5)); } } // é esta que empurra jogador e inimigos
     let nx0 = 1e9, nz0 = 1e9, nx1 = -1e9, nz1 = -1e9;
     for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
       const q = this.id(i, j), o = q * 4; let w = d[q]; if (w > 0) { w = Math.max(0, w * soak - dry); if (kind[q] === 2 || i === this.ox + 1 || j === this.oz + 1 || i === this.ox + N - 2 || j === this.oz + N - 2) w = 0; d[q] = w; } if (w > .002) { if (i < nx0) nx0 = i; if (i > nx1) nx1 = i; if (j < nz0) nz0 = j; if (j > nz1) nz1 = j; }
       if (kind[q] === 1 || w <= .002) { let sy = 0, sd = 0, n = 0; for (const p of [this.id(i - 1, j), this.id(i + 1, j), this.id(i, j - 1), this.id(i, j + 1)]) if (d[p] > .002 && kind[p] !== 1) { sy += b[p] + d[p]; sd += d[p]; n++; } data[o] = n ? (kind[q] === 1 ? sy / n : Math.min(b[q], sy / n)) : this.chao[q] - .05; data[o + 1] = kind[q] === 1 && n ? sd / n : 0; data[o + 2] = data[o + 3] = 0; }
       else { let H = b[q] + w, a = 0, n = 0; for (const p of [this.id(i - 1, j), this.id(i + 1, j), this.id(i, j - 1), this.id(i, j + 1)]) if (d[p] > .002 && kind[p] !== 1 && Math.abs(b[p] - b[q]) < .2) { a += b[p] + d[p]; n++; } if (n) H += (a / n - H) * .5; data[o] = Math.max(H, b[q] + .004); data[o + 1] = w; /* a malha mostra a superfície alisada entre as vizinhas */ data[o + 2] = vx[q]; data[o + 3] = vz[q]; if (lawn && w > .03 && Math.random() < .03) lawn.stamp((i + .5) * C, (j + .5) * C, .4, Math.min(.6, w * 1.5), vx[q] * .5, vz[q] * .5); }
     }
-    this.box = nx1 >= nx0 ? [nx0, nz0, nx1, nz1] : null; this.tex.needsUpdate = true;
+    this.box = nx1 >= nx0 ? [nx0, nz0, nx1, nz1] : null; this.tex.needsUpdate = true; if (!this.box) for (const k of ['ux', 'uz', 'nx', 'nz']) this[k].fill(0); // secou: a próxima água começa parada
   }
 }
 
@@ -160,7 +160,7 @@ export class Queda {
       vertexShader: `uniform vec3 c; uniform float R,H,p,k,uTime; uniform vec2 inc; varying vec3 vW,vN; varying vec2 vS; ${NOISE}
         void main(){ float a=position.x,t=position.y*1.5708,e=2./p; vec2 d=vec2(cos(a),sin(a)); float s=pow(max(sin(t),0.),e),y=pow(max(cos(t),0.),e); float n=noise(d*2.1+vec2(3.,y*1.6-uTime*2.5))-.5,q=noise(d*4.7+vec2(y*2.5-uTime*4.,9.))-.5,g=smoothstep(0.,.35,k);
           float rr=R*s*(1.+g*(n*.3+q*.14)*s),yy=H*y*(1.+g*(noise(d*s*2.3+uTime*1.7)-.5)*.5); vec3 w=c+vec3(d.x*rr,yy,d.y*rr); w.y+=dot(inc,d*rr)*(1.-y); vW=w; vS=vec2(a,y); vN=normalize(vec3(d.x*pow(s,p-1.)/R,pow(y,p-1.)/max(H,.05),d.y*pow(s,p-1.)/R)+1e-5); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-      fragmentShader: `uniform float k,H,R,uTime; uniform vec3 sun,c; uniform samplerCube liveEnv; varying vec3 vW,vN; varying vec2 vS; ${NOISE} ${AGUA}
+      fragmentShader: `uniform float k,H,R,uTime; uniform vec3 sun; uniform samplerCube liveEnv; varying vec3 vW,vN; varying vec2 vS; ${NOISE} ${AGUA}
         // relevo medido em metros no espaço, e não na forma da coluna: ela alarga e o desenho não estica junto
         float n3(vec3 p){ float i=floor(p.y),f=p.y-i; f=f*f*(3.-2.*f); return mix(noise(p.xz+i*vec2(37.,17.)),noise(p.xz+(i+1.)*vec2(37.,17.)),f); }
         float rel(vec3 w){ w.y+=k*k*2.2; return n3(w*vec3(1.3,.7,1.3)+vec3(0.,uTime*.8,0.))*.68+n3(w.zyx*vec3(2.9,1.7,2.9)+vec3(uTime*.7,uTime*1.4,0.))*.32; }
@@ -172,7 +172,7 @@ export class Queda {
           gl_FragColor=vec4(cor,smoothstep(0.,mix(.01,.3,smoothstep(.05,.4,k)),vS.y)*smoothstep(1.,.72,k)); }` }));
     m.onBeforeRender = copiaFundo; m.layers.set(1); m.frustumCulled = false; m.renderOrder = 2; m.onAfterRender = () => { if (!this.on) m.visible = false; }; scene.add(m); // desenhada uma vez, sem tamanho, só para compilar no carregamento
   }
-  mostra(on) { this.on = on; if (on) this.mesh.visible = true; else this.mesh.visible = false; }
+  mostra(on) { this.on = this.mesh.visible = on; }
 }
 /* Jatos: um tubo contínuo em arco balístico por furo. */
 export class Jets {
