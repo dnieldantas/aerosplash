@@ -20,7 +20,7 @@ export class UI {
     $('menu').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b && !b.contains(e.relatedTarget) && b.classList.contains('sel')) bounce(b); });
     this.logo = new Logo($('logo')); $('menu').addEventListener('pointermove', e => { const b = e.target.closest('button,input'); if (b && b !== document.activeElement && !e.buttons) mark(b); });
     $('menu').addEventListener('focusin', e => { mark(e.target); this.audio.tick(); }); for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => this.audio.start(), { once: true }); if (desktop) this.audio.start(); // no aplicativo a música do menu já começa sozinha
-    addEventListener('keydown', e => this.key(e)); for (const i of $('t-options').querySelectorAll('input')) { const f = () => { const v = (i.value - i.min) / (i.max - i.min) * 100; i.style.setProperty('--v', v + '%'); i.nextElementSibling.textContent = i.id === 'sens' ? (+i.value).toFixed(1) : Math.round(i.value * 100) + '%'; }; i.addEventListener('input', f); i.sync = f; }
+    addEventListener('keydown', e => this.key(e)); for (const i of $('settings').querySelectorAll('input')) { const f = () => { const v = (i.value - i.min) / (i.max - i.min) * 100; i.style.setProperty('--v', v + '%'); i.nextElementSibling.textContent = i.id === 'sens' ? (+i.value).toFixed(1) : Math.round(i.value * 100) + '%'; }; i.addEventListener('input', f); i.sync = f; }
     const clock = () => { const d = new Date(); $('clock').textContent = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }); $('date').textContent = d.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }); }; clock(); setInterval(clock, 5000);
   }
   show(kind, title = '', stats = null) {
@@ -43,8 +43,8 @@ export class UI {
   back() { if (!$('ask').hidden) this.answer(false); else if (!$('settings').hidden) this.settings(false); }
   move(dx, dy) {
     const s = !$('ask').hidden ? $('ask') : !$('settings').hidden ? $('settings') : $('bars'), a = document.activeElement, L = [...s.querySelectorAll('button,input')].filter(e => e.offsetParent), i = L.indexOf(a);
-    if (i < 0) return L[0] && mark(L[0]); if (s === $('settings') && dx && a.dataset.tab) return this.tab(a.dataset.tab === 'options' ? 'controls' : 'options');
-    if (dx && a.type === 'range') { a[dx > 0 ? 'stepUp' : 'stepDown'](); a.dispatchEvent(new Event('input', { bubbles: true })); return this.audio.tick(); }
+    if (i < 0) return L[0] && mark(L[0]); if (s === $('settings') && dx && a.dataset.tab) { const T = [...s.querySelectorAll('[data-tab]')]; return this.tab(T[(T.indexOf(a) + dx + T.length) % T.length].dataset.tab); }
+    if (dx && a.type === 'range') { a[dx > 0 ? 'stepUp' : 'stepDown'](); a.dispatchEvent(new Event('input', { bubbles: true })); return a.id.startsWith('vol') || this.audio.tick(); } // os volumes tocam a própria amostra
     if (s === $('settings')) { if (!dy) return; const R = [L.find(e => e.classList.contains('on')), ...L.filter(e => e.type === 'range'), $('setclose')], j = R.indexOf(a); return mark(R[(j + dy + R.length) % R.length]); }
     const d = s === $('ask') ? dx || dy : dy; if (d) mark(L[(i + d + L.length) % L.length]);
   }

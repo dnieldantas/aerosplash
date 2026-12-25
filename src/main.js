@@ -109,7 +109,7 @@ const flash = new THREE.PointLight(0x7fe0ff, 0, 9); scene.add(flash);
 g.enemyShot = (o, d, sp, dmg, r, x) => { if (g.shots.length < NS) g.shots.push({ p: o.clone(), v: d.clone().multiplyScalar(sp), t: 5, dmg, r, foe: true, c: [1, .35, .25, 1.6], ...x }); };
 // explosão de inimigo: fere você, trinca tanques e também atinge os outros inimigos
 g.foeBoom = (p0, R, dmg, dmgE = 0) => {
-  const p = p0.clone(); g.audio.boom(); g.fx.splash(p, 46, 6, .09); g.fx.bubbles(p, 18, 5); g.fx.rings.add(p.x, p.y, p.z, 0, 1, 0, R, .45, 1); g.world.lawn.stamp(p.x, p.z, R * .8, .5, 0, 0, 9); const c = P.pos.clone().setY(P.pos.y + .9), d = c.distanceTo(p); P.cam.shake = Math.max(P.cam.shake, clamp(1.1 - d / 14, 0, .9));
+  const p = p0.clone(); g.audio.foe.boom(); g.fx.splash(p, 46, 6, .09); g.fx.bubbles(p, 18, 5); g.fx.rings.add(p.x, p.y, p.z, 0, 1, 0, R, .45, 1); g.world.lawn.stamp(p.x, p.z, R * .8, .5, 0, 0, 9); const c = P.pos.clone().setY(P.pos.y + .9), d = c.distanceTo(p); P.cam.shake = Math.max(P.cam.shake, clamp(1.1 - d / 14, 0, .9));
   if (d < R + .3) { const n = c.sub(p).normalize(); n.y = .45; g.hurt(dmg * (1 - d / (R + .3) * .55), n, 10); }
   if (dmgE) for (const e of [...g.enemies]) { const q = e.pos.clone().setY(e.pos.y + e.s), l = q.distanceTo(p); if (!e.dead && l < R + e.s * .4) e.hit(dmgE * (1 - l / (R + 1) * .6), q, q.clone().sub(p).normalize(), 'torso'); }
   for (const t of g.fx.tanks) if (t.alive && Math.hypot(t.x - p.x, t.z - p.z) < R * .7 + t.r && Math.abs(t.y + t.h / 2 - p.y) < R + t.h / 2) t.hit(V(t.x + (p.x - t.x) * .5, clamp(p.y, t.y + .4, t.y + t.h - .4), t.z + (p.z - t.z) * .5), 60);
@@ -295,9 +295,12 @@ function dying(dt) {
   for (const o of [...g.enemies]) if (!o.dead) o.update(h); g.enemies = g.enemies.filter(o => !o.dead); updateFalling(g, h); updateShots(h); g.marks.update(h); g.fx.update(h, P.pos); flash.intensity *= Math.exp(-dt * 7); g.world.update(h, P.pos, camera.position);
   if (t > 3.9 || (t > 1.3 && (press.Space || press.Enter || press.click))) over();
 }
-function pause() { if (g.state !== 'play') return; segura = null; g.audio.jet(false); g.state = 'pause'; aimT = mouse.l = mouse.r = false; $('hud').hidden = true; ui.show('pause', 'Paused', [['Wave', g.wave], ['Score', num(g.score)]]); document.exitPointerLock?.(); }
+function pause() { if (g.state !== 'play') return; segura = null; g.audio.jet(false); g.audio.surf(0); g.state = 'pause'; aimT = mouse.l = mouse.r = false; $('hud').hidden = true; ui.show('pause', 'Paused', [['Wave', g.wave], ['Score', num(g.score)]]); document.exitPointerLock?.(); }
 function over() { g.state = 'over'; $('ups').hidden = false; ui.flash(); aimT = mouse.l = mouse.r = false; const old = +localStorage.best || 0, best = Math.max(g.score, old); localStorage.best = best; $('hud').hidden = true; ui.show('over', 'Game Over', [['Wave', g.wave], ['Score', num(g.score)], [g.score > old ? 'New best!' : 'Best', num(best)]]); document.exitPointerLock?.(); }
-$('sens').value = localStorage.sens || 1; $('vol').value = localStorage.vol || .6; $('cmove').value = localStorage.cmove ?? 1; $('mblur').value = localStorage.mblur ?? 1; const opts = () => { sens = +$('sens').value; g.audio.volume(+$('vol').value); localStorage.sens = sens; localStorage.vol = $('vol').value; P.cam.motion = +(localStorage.cmove = $('cmove').value); blurK = +(localStorage.mblur = $('mblur').value); }; for (const k of ['sens', 'vol', 'cmove', 'mblur']) { $(k).addEventListener('input', opts); $(k).sync(); } opts(); ui.show('menu');
+$('sens').value = localStorage.sens || 1; $('cmove').value = localStorage.cmove ?? 1; $('mblur').value = localStorage.mblur ?? 1; const opts = () => { sens = +$('sens').value; localStorage.sens = sens; P.cam.motion = +(localStorage.cmove = $('cmove').value); blurK = +(localStorage.mblur = $('mblur').value); }; for (const k of ['sens', 'cmove', 'mblur']) { $(k).addEventListener('input', opts); $(k).sync(); } opts();
+// volumes: um controle por canal do áudio, guardados no computador; mexer toca uma amostra
+for (const k in g.audio.vol) { const id = k === 'geral' ? 'vol' : 'vol-' + k, i = $(id); let t; i.value = localStorage[id] ?? g.audio.vol[k]; g.audio.volume(k, +i.value); i.sync(); i.addEventListener('input', () => { g.audio.volume(k, +i.value); localStorage[id] = i.value; clearTimeout(t); t = setTimeout(() => g.audio.amostra(k), 90); }); }
+ui.show('menu');
 
 const scope = new Scope(scene); let aimed = '';
 // retícula: a abertura mostra a dispersão real do tiro naquele zoom (menos na Hydro, cujo desenho é reduzido por `ret` para não cobrir o personagem)
@@ -330,7 +333,7 @@ function lobbyView(dt) {
 }
 const jetDir = V(), jetDir2 = V(); let jetD = 0, jet = false; // gatilho da Squirt apertado neste quadro
 function step(dt, over = null) {
-  ui.gamepad(); g.audio.jet(jet && g.state === 'play'); jet = false;
+  ui.gamepad(); g.audio.jet(jet && g.state === 'play'); if (g.state !== 'play') g.audio.surf(0); jet = false;
   if (g.state === 'play') { const I = { ...input(dt), ...over }; if (I.ads) { const w = WEAPONS[P.arm], z = w.luneta ? Math.max(.16, camera.fov / 50) : Math.min(1, w.zoom / 48); I.mx *= z; I.my *= z; } P.update(dt, I); P.camera(dt, camera, I); g.world.zf = Math.min(4, 72 / camera.fov); scope.update(dt, camera, P.cam.sc, I.mx * 50 / camera.fov, I.my * 50 / camera.fov, P.rig.kick, P.cam.motion ?? 1, P.cam.bt * .5, rays.uniforms); aim(I, dt); shoot(dt, I); for (const e of [...g.enemies]) if (!e.dead) e.update(dt * lerdo()); g.enemies = g.enemies.filter(e => !e.dead); updateFalling(g, dt); updateShots(dt); g.marks.update(dt * lerdo()); refill(dt); bolha.update(dt); apanha(dt); escolha.update(dt); treadLawn(dt); wade(dt); waves(dt); g.fx.update(dt, P.pos); flash.intensity *= Math.exp(-dt * 22); g.world.update(dt, P.pos, camera.position); g.audio.music('jogo'); hud(dt); }
   else if (g.state === 'dying') dying(dt);
   else if (g.state !== 'pause') { menuT += dt; if (g.state === 'menu') { lobbyView(dt); ui.logo.update(dt); g.audio.music('menu'); } else { const a = menuT * .06 + .9; camera.position.set(Math.sin(a) * 40, 15 + Math.sin(menuT * .1) * 3, Math.cos(a) * 40); camera.lookAt(0, 10, 0); if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } } g.fx.update(dt, P.pos); updateFalling(g, dt); g.world.update(dt, P.pos, camera.position); }
