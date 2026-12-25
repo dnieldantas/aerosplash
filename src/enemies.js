@@ -66,7 +66,7 @@ export class Enemy {
     this.vel.addScaledVector(dir, 1.6 / this.s ** 2); if (this.hp <= 0) this.die(dir);
   }
   die(dir) {
-    if (this.dead) return; this.dead = true; this.las?.removeFromParent(); this.popBalloon(dir); this.rig.gm.uniforms.flash.value = 0; const g = this.g, s = this.s, big = this.type === 'boss' ? 2.2 : 1; this.rig.root.updateMatrixWorld(true);
+    if (this.dead) return; this.dead = true; if (this.nasce) { this.nasce.f?.fecha(); if (this.type === 'boss') this.g.cupula.mostra(false); } this.las?.removeFromParent(); this.popBalloon(dir); this.rig.gm.uniforms.flash.value = 0; const g = this.g, s = this.s, big = this.type === 'boss' ? 2.2 : 1; this.rig.root.updateMatrixWorld(true);
     for (const k in this.rig.parts) {
       const m = this.rig.parts[k]; m.getWorldPosition(v1);
       if (k === 'torso') this.burst(v1.setY(v1.y + (.3 * s)), 34 * big, .28 * s, dir, s);
