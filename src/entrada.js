@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { NOISE, groundAt, nt, uTime } from './world.js';
 
-const AN = 10, SETOR = 40, UP = new THREE.Vector3(0, 1, 0);
+const AN = 10, SETOR = 40;
 const discoGeo = () => { // anéis em volta do centro; a altura de cada ponto é refeita para seguir o chão
   const g = new THREE.BufferGeometry(), n = (AN + 1) * (SETOR + 1), u = new Float32Array(n * 2), ix = []; for (let i = 0, q = 0; i <= AN; i++) for (let j = 0; j <= SETOR; j++, q++) { const a = j / SETOR * Math.PI * 2; u[q * 2] = Math.cos(a) * i / AN; u[q * 2 + 1] = Math.sin(a) * i / AN; if (i < AN && j < SETOR) { const b = q + SETOR + 1; ix.push(q, q + 1, b, b, q + 1, b + 1); } }
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setIndex(ix); return g;
