@@ -4,17 +4,17 @@ import { NOISE, SUN, colliders, heightAt, liveEnv, nt, uTime } from './world.js'
 
 const mod = (a, n) => ((a % n) + n) % n, floatTex = (d, w, h, f, wrap) => { const t = new THREE.DataTexture(d, w, h, f, THREE.FloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
 
-const PAREDE = 4; // quanto o leito sobe onde há obstáculo; só o cálculo vê essa altura, nunca a malha (ou a água viraria uma cortina)
+const LIM = .14; // maior degrau estável entre duas células vizinhas de água (m)
 // leito do chão: terreno, pisos baixos e obstáculos altos (parede)
 function bedAt(x, z) {
   const h0 = heightAt(x, z); let h = Math.max(0, h0);
-  for (const c of colliders) { if (c.off || c.w) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > c.r * c.r) continue; if (c.s) { if (Math.abs(c.y - h0) < 1) return [h0 + 4, 1]; } else if (c.y0 <= h0 + .6) { if (c.y1 > h0 + 1.6) return [h0 + 4, 1]; h = Math.max(h, c.y1); } }
-  return [h, h0 < -.05 && h <= 0 ? 2 : 0]; // 1 parede, 2 mar ou beira de plataforma
+  for (const c of colliders) { if (c.off || c.w) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > c.r * c.r) continue; if (c.s) { if (Math.abs(c.y - h0) < 1) return [h0 + 4, 1, h0]; } else if (c.y0 <= h0 + .6) { if (c.y1 > h0 + 1.6) return [h0 + 4, 1, h0]; h = Math.max(h, c.y1); } }
+  return [h, h0 < -.05 && h <= 0 ? 2 : 0]; // [altura, tipo, chão]; tipo 1 parede, 2 mar ou beira de plataforma
 }
 // leito em volta de um tanque na altura y: a base conta de onde ele está, então vale também em cima de uma plataforma
 function bedNo(x, z, y, alto, perto) {
-  const h0 = heightAt(x, z); let h = Math.max(0, h0);
-  for (const c of perto) { if (c.off) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > c.r * c.r) continue; if (c.s) { if (Math.abs(c.y - y) < c.r * .8) return [y + 4, 1]; } else if (c.y1 <= y + 1.6) h = Math.max(h, c.y1); else if (c.y0 <= y + .6) return [y + 4, 1]; }
+  const h0 = heightAt(x, z), chao = alto ? y : Math.max(0, h0), topo = Math.max(y, chao) + 4; let h = Math.max(0, h0);
+  for (const c of perto) { if (c.off) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > c.r * c.r) continue; if (c.s) { if (Math.abs(c.y - y) < c.r * .8) return [topo, 1, chao]; } else if (c.y1 <= y + 1.6) h = Math.max(h, c.y1); else if (c.y0 <= y + .6) return [topo, 1, chao]; }
   if (alto && h < y - 1.2) return [y - .5, 2]; return [h, h0 < -.05 && h <= 0 ? 2 : 0];
 }
 
@@ -22,8 +22,8 @@ function bedNo(x, z, y, alto, perto) {
    A água desce ladeira, contorna obstáculos, empoça e é absorvida. A janela de 25 m acompanha o jogador;
    as dos tanques (veja FX.poca) ficam paradas em volta de cada um, para a água escorrer a qualquer distância. */
 export class GroundFluid {
-  constructor(scene) {
-    this.fixa = null; this.forca = 0; const N = this.N = 96; this.C = .26; for (const k of ['b', 'd', 'fl', 'fr', 'ft', 'fb', 'vx', 'vz']) this[k] = new Float32Array(N * N); this.kind = new Uint8Array(N * N); this.data = new Float32Array(N * N * 4); this.tex = floatTex(this.data, N, N, THREE.RGBAFormat, true); this.ox = this.oz = 1e6; this.box = null; this.G = 11;
+  constructor(scene, N = 96) {
+    this.fixa = null; this.forca = 0; this.N = N; this.C = .26; for (const k of ['b', 'd', 'fl', 'fr', 'ft', 'fb', 'vx', 'vz', 'chao']) this[k] = new Float32Array(N * N); this.kind = new Uint8Array(N * N); this.data = new Float32Array(N * N * 4); this.tex = floatTex(this.data, N, N, THREE.RGBAFormat, true); this.ox = this.oz = 1e6; this.box = null; this.G = 11;
     const g = new THREE.PlaneGeometry(1, 1, N - 3, N - 3), p = g.attributes.position; for (let j = 0, q = 0; j < N - 2; j++) for (let i = 0; i < N - 2; i++, q++) p.setXYZ(q, i + 1, 0, j + 1); const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
     this.o = { value: new THREE.Vector2() };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { f: { value: this.tex }, o: this.o, uTime, nt, liveEnv, sun: { value: SUN } },
@@ -42,7 +42,8 @@ export class GroundFluid {
     this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.layers.set(1); this.mesh.renderOrder = 1; scene.add(this.mesh);
   }
   id(i, j) { return mod(j, this.N) * this.N + mod(i, this.N); }
-  cell(i, j, keep) { const q = this.id(i, j), X = (i + .5) * this.C, Z = (j + .5) * this.C, f = this.fixa, [h, k] = f ? bedNo(X, Z, f.y, f.alto, f.perto) : bedAt(X, Z); this.b[q] = h; if (k === 1) keep = false; this.kind[q] = k; if (!keep) { this.d[q] = this.fl[q] = this.fr[q] = this.ft[q] = this.fb[q] = this.vx[q] = this.vz[q] = 0; this.data[q * 4] = k === 1 ? h - PAREDE : h; this.data[q * 4 + 1] = 0; } }
+  cell(i, j, keep) { const q = this.id(i, j), X = (i + .5) * this.C, Z = (j + .5) * this.C, f = this.fixa, [h, k, ch = h] = f ? bedNo(X, Z, f.y, f.alto, f.perto) : bedAt(X, Z); this.b[q] = h; this.chao[q] = ch; // chao: a altura desenhada. A da parede só serve ao cálculo
+    if (k === 1) keep = false; this.kind[q] = k; if (!keep) { this.d[q] = this.fl[q] = this.fr[q] = this.ft[q] = this.fb[q] = this.vx[q] = this.vz[q] = 0; this.data[q * 4] = ch; this.data[q * 4 + 1] = 0; } }
   // prende a janela em volta de um tanque
   prende(x, z, y) { const m = this.N * this.C / 2; this.fixa = { x, z, y, alto: y - Math.max(0, heightAt(x, z)) > 1.5, perto: colliders.filter(c => !c.w && Math.abs(c.x - x) < m + c.r && Math.abs(c.z - z) < m + c.r) }; this.box = this.feita = null; this.forca = 0; this.ox = Math.floor(x / this.C) - this.N / 2; this.oz = Math.floor(z / this.C) - this.N / 2; this.o.value.set(this.ox, this.oz); this.d.fill(0); for (let q = 0; q < this.d.length; q++) { this.data[q * 4] = y; this.data[q * 4 + 1] = 0; } this.tex.needsUpdate = true; }
   // o leito de uma janela presa é calculado aos poucos, à medida que a água avança: quebrar um tanque não trava o quadro
@@ -55,7 +56,7 @@ export class GroundFluid {
     for (let j = nz; j < nz + N; j++) { const oldJ = !all && j >= pz && j < pz + N; if (!oldJ) { for (let i = nx; i < nx + N; i++) this.cell(i, j); continue; } for (let i = nx; i < Math.min(px, nx + N); i++) this.cell(i, j); for (let i = Math.max(px + N, nx); i < nx + N; i++) this.cell(i, j); }
     this.o.value.set(nx, nz); if (this.box) { const B = this.box; B[0] = Math.max(B[0], nx); B[1] = Math.max(B[1], nz); B[2] = Math.min(B[2], nx + N - 1); B[3] = Math.min(B[3], nz + N - 1); if (B[0] > B[2] || B[1] > B[3]) this.box = null; this.tex.needsUpdate = true; }
   }
-  refresh(x, z, r) { const C = this.C; this.garante(Math.floor((x - r) / C), Math.floor((z - r) / C), Math.ceil((x + r) / C), Math.ceil((z + r) / C)); for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++) if (this.inside(i, j)) this.cell(i, j, true); }
+  refresh(x, z, r) { const C = this.C, F = this.feita; if (this.fixa && !F) return; for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++) if (this.inside(i, j) && (!this.fixa || (i >= F[0] && j >= F[1] && i <= F[2] && j <= F[3]))) this.cell(i, j, true); }
   inside(i, j) { return i >= this.ox + 1 && j >= this.oz + 1 && i < this.ox + this.N - 1 && j < this.oz + this.N - 1; }
   // despeja volume (m³) num disco; y, se vier, é a altura do piso onde ela cai
   add(x, z, vol, r = .2, y = null) {
@@ -81,11 +82,13 @@ export class GroundFluid {
       for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N, rb = mod(j + 1, N) * N; for (let i = x0; i <= x1; i++) {
         const c = mod(i, N), q = r0 + c, l = r0 + (c ? c - 1 : N - 1), r = r0 + (c === N - 1 ? 0 : c + 1), t = rt + c, u = rb + c, L = fr[l] - fl[q], Rr = fr[q] - fl[r], Tt = fb[t] - ft[q], Uu = fb[q] - ft[u]; const w0 = d[q], w = Math.max(0, w0 + (L - Rr + Tt - Uu) / V); d[q] = w; const m = (w0 + w) * .5 * C; if (m > .001) { vx[q] = Math.max(-7, Math.min(7, (L + Rr) * .5 / m)); vz[q] = Math.max(-7, Math.min(7, (Tt + Uu) * .5 / m)); } else vx[q] = vz[q] = 0;
       } }
+      // água não para em pilha: onde o degrau entre vizinhas passa do limite, o excesso escorre para a mais baixa
+      for (let j = z0; j < z1; j++) { const r0 = mod(j, N) * N, rb = mod(j + 1, N) * N; for (let i = x0; i < x1; i++) { const c = mod(i, N), q = r0 + c; if (kind[q] === 1) continue; for (let e = 0; e < 2; e++) { const p = e ? rb + c : r0 + (c === N - 1 ? 0 : c + 1); if (kind[p] === 1 || (d[q] < .05 && d[p] < .05)) continue; const D = b[q] + d[q] - b[p] - d[p]; if (D > LIM) { const m = Math.min(d[q], (D - LIM) * .3); d[q] -= m; d[p] += m; } else if (D < -LIM) { const m = Math.min(d[p], (-D - LIM) * .3); d[p] -= m; d[q] += m; } } } }
     }
     let nx0 = 1e9, nz0 = 1e9, nx1 = -1e9, nz1 = -1e9;
     for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
       const q = this.id(i, j), o = q * 4; let w = d[q]; if (w > 0) { w = Math.max(0, w * soak - dry); if (kind[q] === 2 || i === this.ox + 1 || j === this.oz + 1 || i === this.ox + N - 2 || j === this.oz + N - 2) w = 0; d[q] = w; } if (w > .002) { if (i < nx0) nx0 = i; if (i > nx1) nx1 = i; if (j < nz0) nz0 = j; if (j > nz1) nz1 = j; }
-      if (kind[q] === 1 || w <= .002) { let sy = 0, sd = 0, n = 0; for (const p of [this.id(i - 1, j), this.id(i + 1, j), this.id(i, j - 1), this.id(i, j + 1)]) if (d[p] > .002 && kind[p] !== 1) { sy += b[p] + d[p]; sd += d[p]; n++; } data[o] = n ? (kind[q] === 1 ? sy / n : Math.min(b[q], sy / n)) : b[q] - (kind[q] === 1 ? PAREDE : 0) - .05; data[o + 1] = kind[q] === 1 && n ? sd / n : 0; data[o + 2] = data[o + 3] = 0; }
+      if (kind[q] === 1 || w <= .002) { let sy = 0, sd = 0, n = 0; for (const p of [this.id(i - 1, j), this.id(i + 1, j), this.id(i, j - 1), this.id(i, j + 1)]) if (d[p] > .002 && kind[p] !== 1) { sy += b[p] + d[p]; sd += d[p]; n++; } data[o] = n ? (kind[q] === 1 ? sy / n : Math.min(b[q], sy / n)) : this.chao[q] - .05; data[o + 1] = kind[q] === 1 && n ? sd / n : 0; data[o + 2] = data[o + 3] = 0; }
       else { data[o] = b[q] + w; data[o + 1] = w; data[o + 2] = vx[q]; data[o + 3] = vz[q]; if (lawn && w > .03 && Math.random() < .03) lawn.stamp((i + .5) * C, (j + .5) * C, .4, Math.min(.6, w * 1.5), vx[q] * .5, vz[q] * .5); }
     }
     this.box = nx1 >= nx0 ? [nx0, nz0, nx1, nz1] : null; this.tex.needsUpdate = true;

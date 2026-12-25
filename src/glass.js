@@ -168,7 +168,7 @@ class Tank {
   // a coluna sem vidro desaba: o topo cai cada vez mais depressa, a base alarga e a água sai por ela para o chão
   desaba(dt) {
     const Q = this.cai, { x, z, r, h, fx } = this, k0 = Q.t / Q.T; Q.t += dt; const k = Math.min(1, Q.t / Q.T), c = k => 1 - k ** 1.6, sai = Q.V * (c(k0) - c(k)), alt = Q.h0 * c(k), R0 = r * .96, g = 1 + .16 * k, v = 2.2 + Math.sqrt(Math.max(0, alt)) * 1.5;
-    if (Q.f) Q.f.jorra(x, z, sai, R0 * g, v); this.lm.uniforms.level.value = this.y0 + alt - .1 * k; this.lm.uniforms.cai.value = Math.min(1, k * 1.8); this.liq.visible = alt > .4; this.lm.uniforms.R.value = R0 * g; this.liq.scale.set(g, 1, g); const a = Q.a += dt * 11; this.cup.hit(Math.cos(a) * r * .6, Math.sin(a) * r * .6, -.9 * (1 - k), .5); this.cup.hit(-Math.cos(a * 1.7) * r * .7, Math.sin(a * 1.3) * r * .7, .7 * (1 - k), .45); this.cup.step(dt); { const H = this.cup.h, m = alt * .22; for (let q = 0; q < H.length; q++) H[q] = Math.max(-m, Math.min(m, H[q])); }
+    Q.f.jorra(x, z, sai, R0 * g, v); this.lm.uniforms.level.value = this.y0 + alt - .1 * k; this.lm.uniforms.cai.value = Math.min(1, k * 1.8); this.liq.visible = alt > .4; this.lm.uniforms.R.value = R0 * g; this.liq.scale.set(g, 1, g); const a = Q.a += dt * 11; this.cup.hit(Math.cos(a) * r * .6, Math.sin(a) * r * .6, -.9 * (1 - k), .5); this.cup.hit(-Math.cos(a * 1.7) * r * .7, Math.sin(a * 1.3) * r * .7, .7 * (1 - k), .45); this.cup.step(dt); { const H = this.cup.h, m = alt * .22; for (let q = 0; q < H.length; q++) H[q] = Math.max(-m, Math.min(m, H[q])); }
     for (let i = 0, n = 420 * dt * this.r; i < n; i++) { const b = R() * 6.28, C = Math.cos(b), S = Math.sin(b), y = R() ** 2 * alt; fx.drops.add(v1.set(x + C * R0 * g, this.y0 + y + .05, z + S * R0 * g), v2.set(C * RR(1.5, 3 + v * .6), RR(0, 2.6), S * RR(1.5, 3 + v * .6)), RR(.02, .07), 1.6, this.y); }
     if (k >= 1) this.enxuga();
   }
@@ -184,9 +184,9 @@ class Tank {
     if (!this.alive) return; this.alive = false; this.grow = null; this.pose(1); this.gls.visible = this.cap.visible = false; this.col.y1 = this.y + .35; const { x, z, r, h, fx } = this, vol = this.level;
     for (let i = 0; i < 90; i++) { const a = R() * 6.28, y = R() * h; fx.shards.add(v1.set(x + Math.cos(a) * r, this.y0 + y, z + Math.sin(a) * r), v2.set(Math.cos(a) * RR(1, 5), RR(0, 4), Math.sin(a) * RR(1, 5)), RR(.2, .6)); }
     for (let i = 0; i < 170 * vol; i++) { const a = R() * 6.28, d = R() * r, y = R() * h * vol; fx.drops.add(v1.set(x + Math.cos(a) * d, this.y0 + y, z + Math.sin(a) * d), v2.set(Math.cos(a) * RR(2, 9), RR(-1, 5), Math.sin(a) * RR(2, 9)), RR(.025, .085), 2.5, this.y); }
-    // a coluna de água desaba e escorre de verdade (desaba); só vira poça simples se todas as janelas estiverem ocupadas
-    fx.refresh(x, z, r * 1.4); const f = fx.poca(this), h0 = h * vol; if (!f) fx.puddles.add(x, this.y, z, r * 3.6 * (.4 + vol), 14);
-    this.cai = { t: 0, T: .22 + .16 * Math.sqrt(h0), h0, V: Math.PI * r * r * h0 * .5, f, a: R() * 6.28 }; if (h0 < .15) { f?.jorra(x, z, this.cai.V, r, 1); this.enxuga(); }
+    // a coluna de água desaba e escorre de verdade (veja desaba)
+    fx.refresh(x, z, r * 1.4); const f = fx.poca(this), h0 = h * vol;
+    this.cai = { t: 0, T: .22 + .16 * Math.sqrt(h0), h0, V: Math.PI * r * r * h0 * .38, f, a: R() * 6.28 }; if (h0 < .15) { f.jorra(x, z, this.cai.V, r, 1); this.enxuga(); }
     fx.audio?.smash(1); fx.onTank?.(this, vol);
   }
   update(dt) {
@@ -195,24 +195,26 @@ class Tank {
     for (const l of this.leaks) { // só vaza o furo que está abaixo do nível
       const c = Math.cos(l.a), n = Math.sin(l.a), head = this.level * this.h + this.cup.h[((n * .45 + .5) * 22 | 0) * 22 + ((c * .45 + .5) * 22 | 0)] - l.y; if (head <= .02) continue; const s = Math.sqrt(28 * head) * .5; flow += .055 * Math.sqrt(head) * l.w;
       v1.set(this.x + c * this.r, this.y0 + l.y, this.z + n * this.r); v2.set(c * s, .05, n * s); const [ex, ez] = this.fx.jets.add(v1, v2, .085 * l.w * Math.min(1, head * 3 + .3), this.y);
-      if (near) { (this.fx.poca(this) || this.fx.fluid).add(ex, ez, .055 * Math.sqrt(head) * l.w * dt * this.r * this.r * 3.14 / this.h * 2.2, .2); if (R() < dt * 26) this.fx.drops.add(v1.set(ex, this.y + .06, ez), v2.set(c * 1.2 + RR(-1, 1), RR(1, 2.4), n * 1.2 + RR(-1, 1)), RR(.012, .03), .8, this.y); if (R() < dt * 5) this.cup.hit(c * this.r * .6, n * this.r * .6, RR(-.12, .05), .25); }
+      if (near) { this.fx.poca(this).add(ex, ez, .055 * Math.sqrt(head) * l.w * dt * this.r * this.r * 3.14 / this.h * 2.2, .2); if (R() < dt * 26) this.fx.drops.add(v1.set(ex, this.y + .06, ez), v2.set(c * 1.2 + RR(-1, 1), RR(1, 2.4), n * 1.2 + RR(-1, 1)), RR(.012, .03), .8, this.y); if (R() < dt * 5) this.cup.hit(c * this.r * .6, n * this.r * .6, RR(-.12, .05), .25); }
     }
     this.level = Math.max(0, this.level - flow * dt / this.h); this.lm.uniforms.level.value = this.y0 + this.level * this.h;
   }
 }
 
 export class FX {
-  constructor(scene, sea, lawn) { this.fc = new THREE.Vector3(); this.lawn = lawn; this.fluid = new GroundFluid(scene); this.pocas = Array.from({ length: 4 }, () => new GroundFluid(scene)); this.jets = new Jets(scene); this.rings = new Rings(scene); this.sea = new SeaRipples(sea); this.drops = new Drops(scene, this); this.puddles = new Puddles(scene); this.shards = new Shards(scene, this); this.tanks = TANKS.map(t => new Tank(scene, this, t)); }
-  // janela de água de um tanque: a que já é dele, uma livre ou, se faltar, a de um tanque vizinho no mesmo piso
-  poca(t) {
-    const L = this.pocas, d = p => p.fixa && Math.abs(p.fixa.y - t.y) < 1 ? Math.hypot(p.fixa.x - t.x, p.fixa.z - t.z) : 1e9; let p = L.find(p => d(p) < .1); if (p) return p;
-    p = L.find(p => !p.fixa) || L.find(p => !p.box && !p.dono?.cai); if (p) { p.dono = t; p.prende(t.x, t.z, t.y); return p; } p = L.reduce((a, b) => d(a) < d(b) ? a : b); return d(p) < 9 ? p : null;
+  constructor(scene, sea, lawn) { this.fc = new THREE.Vector3(); this.lawn = lawn; this.fluid = new GroundFluid(scene); this.pocas = []; this.jets = new Jets(scene); this.rings = new Rings(scene); this.sea = new SeaRipples(sea); this.drops = new Drops(scene, this); this.puddles = new Puddles(scene); this.shards = new Shards(scene, this); this.tanks = TANKS.map(t => new Tank(scene, this, t)); this.juntaTanques(scene); }
+  // janela de água de cada tanque, sempre a mesma: se elas fossem disputadas, faltaria uma justo na hora de quebrar.
+  // Tanques próximos e no mesmo piso dividem uma janela maior, para as águas se encontrarem em vez de se sobrepor
+  juntaTanques(scene) {
+    const grupos = []; for (const t of this.tanks) { const g = grupos.find(g => g.every(o => Math.abs(o.y - t.y) < .6 && Math.hypot(o.x - t.x, o.z - t.z) < 25)); if (g) g.push(t); else grupos.push([t]); }
+    this.pocas = grupos.map(g => { const m = k => [Math.min(...g.map(t => t[k])), Math.max(...g.map(t => t[k]))], X = m('x'), Z = m('z'), p = new GroundFluid(scene, 96 + 2 * Math.ceil(Math.max(X[1] - X[0], Z[1] - Z[0]) / .52)); p.lugar = [(X[0] + X[1]) / 2, (Z[0] + Z[1]) / 2, g[0].y]; for (const t of g) t.agua = p; return p; });
   }
+  poca(t) { const p = t.agua; if (!p.fixa) p.prende(...p.lugar); return p; }
   // o tanque voltou: a água que sobrou no lugar dele sai, porque ali há vidro de novo
   seca(t) { if (this.tanks) this.refresh(t.x, t.z, t.r * 1.4); }
   refresh(x, z, r) { this.fluid.refresh(x, z, r); for (const p of this.pocas) if (p.fixa) p.refresh(x, z, r); }
   // água que cai no chão de altura y: entra na janela de tanque que já tem água ali; senão, na do jogador
-  molha(x, z, vol, r, y) { for (const p of this.pocas) if (p.box && Math.hypot(x - p.fixa.x, z - p.fixa.z) < 11 && p.add(x, z, vol, r, y)) return true; return this.fluid.add(x, z, vol, r, y); }
+  molha(x, z, vol, r, y) { for (const p of this.pocas) if (p.box && Math.max(Math.abs(x - p.fixa.x), Math.abs(z - p.fixa.z)) < p.N * p.C / 2 - 1.5 && p.add(x, z, vol, r, y)) return true; return this.fluid.add(x, z, vol, r, y); }
   // água em (x, z) para quem está na altura y; a de um piso acima não conta
   at(x, z, y) { let b = null; for (const F of [this.fluid, ...this.pocas]) { const w = F.at(x, z); if (w && y > w.s - w.d - 1 && (!b || w.d > b.d)) b = w; } return b; }
   splash(p, n, sp, s = .07, dir = null) { for (let i = 0; i < n * 2; i++) { v2.set(RR(-1, 1), RR(-.2, 1), RR(-1, 1)).multiplyScalar(sp); if (dir) v2.addScaledVector(dir, sp); this.drops.add(p, v2, s * RR(.25, .85), 1.4); } }
