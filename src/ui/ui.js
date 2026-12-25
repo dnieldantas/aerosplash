@@ -33,7 +33,7 @@ export class UI {
   // cartões de escolha: um clique, Enter ou 1 a 3 decide; não dá para fechar sem escolher
   choose(title, list, yes) {
     this.show('power', title); this.lock = performance.now() + 650;
-    $('cards').innerHTML = list.map((c, i) => `<button class="${c.cor}" data-id="${c.id}" style="--n:${i}"><i><svg><use href="#u-${c.id}"/></svg></i><strong>${c.nome}</strong><p>${c.txt}</p><span class="niv" aria-label="Level ${c.n} of ${c.max}">${Array.from({ length: c.max }, (_, k) => `<em class="${k < c.n - c.q ? 'tem' : k < c.n ? 'vem' : ''}"></em>`).join('')}</span><kbd>${i + 1}</kbd></button>`).join('');
+    $('cards').innerHTML = list.map((c, i) => `<button class="${c.cor}" data-id="${c.id}" style="--n:${i}"><i><svg><use href="#u-${c.id}"/></svg></i><strong>${c.nome}</strong><p>${c.txt}</p><span class="niv" aria-label="Level ${c.n} of ${c.max}">${Array.from({ length: c.max }, (_, k) => `<em class="${k < c.n - 1 ? 'tem' : k < c.n ? 'vem' : ''}"></em>`).join('')}</span><kbd>${i + 1}</kbd></button>`).join('');
     $('cards').onclick = e => { const b = e.target.closest('button'); if (!b || performance.now() < this.lock) return; this.lock = Infinity; this.audio.select(); yes(b.dataset.id); }; mark($('cards').children[list.length >> 1]);
   }
   hide() { this.open = this.logo.on = false; $('menu').hidden = true; document.activeElement?.blur(); }

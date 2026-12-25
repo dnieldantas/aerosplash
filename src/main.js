@@ -7,7 +7,8 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { LightAA } from './aa.js';
 import { Scope } from './scope.js';
 import { BOLHAS, DURA, Drops } from './drops.js';
-import { POWERS, niveisDa, sortear } from './powers.js';
+import { Gear } from './gear.js';
+import { POWERS, efeitos, escolhaDa, sortear } from './powers.js';
 import { CURA, Pickups } from './pickups.js';
 import { RETICLES } from './reticles.js';
 import { UI } from './ui/ui.js'; import { Shots } from './shots.js';
@@ -100,7 +101,7 @@ function liveReflect(n = 1) {
   while (n--) { renderer.setRenderTarget(fotos[0], face); renderer.render(scene, cube.children[face]); face = (face + 1) % 6; if (face === 0) { fotos.push(fotos.shift()); mixK = 0; mixM.uniforms.k.value = -1; } }
   P.rig.root.visible = vis; renderer.shadowMap.autoUpdate = au; renderer.toneMapping = tm; renderer.setRenderTarget(rt);
 }
-const NS = 260, tiros = new Shots(scene, g.fx); let serie = 0;
+const NS = 260, tiros = new Shots(scene, g.fx), tiros2 = new Shots(scene, g.fx, 1); /* jato da segunda Squirt */ let serie = 0;
 const flash = new THREE.PointLight(0x7fe0ff, 0, 9); scene.add(flash);
 g.enemyShot = (o, d, sp, dmg, r, x) => { if (g.shots.length < NS) g.shots.push({ p: o.clone(), v: d.clone().multiplyScalar(sp), t: 5, dmg, r, foe: true, c: [1, .35, .25, 1.6], ...x }); };
 // explosão de inimigo: fere você, trinca tanques e também atinge os outros inimigos
@@ -125,11 +126,13 @@ const golpes = (() => {
 g.hurt = (n, dir, kb) => { if (P.inv > 0 || P.dead) return; if (P.k.escudo && P.guard <= 0) return bolha.pop(); P.hp -= n; P.inv = .35; P.vel.x += dir.x * kb; P.vel.z += dir.z * kb; P.vel.y = Math.max(P.vel.y, dir.y * kb); P.cam.shake = .8; P.flow *= .6; hurtA = 1; g.audio.hurt(); golpes.add(dir, n); if (P.hp <= 0) die(dir); };
 g.onKill = e => { g.score += Math.round(e.T.pts * mult()); P.hp = Math.min(P.k.vida, P.hp + (e.type === 'boss' ? 50 : P.k.gole)); P.flow = Math.min(1, P.flow + .12); drops.kill(e, g.wave, g.enemies.filter(q => !q.dead).length + g.queue.length); if (P.k.onda) respingo(e); };
 // bolhas temporárias que caem dos inimigos
-const drops = new Drops(scene), forca = () => drops.on('dobro') ? 2 : 1, lerdo = () => drops.on('lento') ? .45 : 1;
+const gear = new Gear(scene, g.fx), drops = new Drops(scene), forca = () => drops.on('dobro') ? 2 : 1, lerdo = () => drops.on('lento') ? .45 : 1;
 function apanha(dt) {
-  const agua = drops.on('agua'), o = drops.update(dt, P.pos, g.enemies.length + g.queue.length > 0); if (o) { const p = V(o.x, o.y + 1.1, o.z); g.audio.pop(); g.audio.chime([784, 988, 1175, 1568]); g.fx.bubbles(p, 30, 5); g.fx.rings.add(p.x, p.y, p.z, 0, 1, 0, 3, .5, 1); P.cam.shake = Math.max(P.cam.shake, .25); tempHud(o.id); }
+  const agua = drops.on('agua'), o = drops.update(dt, P.pos, g.enemies.length + g.queue.length > 0); if (o) { const p = V(o.x, o.y + 1.1, o.z); g.audio.pop(); g.audio.chime([784, 988, 1175, 1568]); g.fx.bubbles(p, 30, 5); g.fx.rings.add(p.x, p.y, p.z, 0, 1, 0, 3, .5, 1); P.cam.shake = Math.max(P.cam.shake, .25); tempHud(o.id); if (o.id === 'jetpack') P.fuel = BOLHAS.jetpack.dura; }
+  drops.left.jetpack = P.fuel; P.dual(drops.on('akimbo')); gear.update(P, dt, g.audio);
+  if (P.k.arrasto && P.dashT > 0) for (const e of [...g.enemies]) if (!e.dead && !P.hitBy.has(e) && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) < 1 + e.s * .7 && Math.abs(e.pos.y - P.pos.y) < 1 + e.s) { P.hitBy.add(e); const n = V(P.vel.x, 0, P.vel.z).normalize(), at = e.pos.clone().setY(e.pos.y + e.s); e.vel.addScaledVector(n, 9 / e.s); e.vel.y = 4 / e.s; if (e.s < 1.5) e.stun = .5; e.grounded = false; g.fx.splash(at, 26, 6, .07, n); e.hit(P.k.arrasto, at, n, 'torso'); }
   if (drops.on('agua')) { P.water = 100; drunk = 100; } else if (agua) P.regen = 0;
-  for (const e of $('temp').children) { const t = drops.left[e.dataset.id] || 0; e.firstElementChild.style.setProperty('--p', (t / DURA * 100).toFixed(1) + '%'); e.classList.toggle('fim', t < 3); if (!t) { e.remove(); g.audio.swap(); } }
+  for (const e of $('temp').children) { const t = drops.left[e.dataset.id] || 0; e.firstElementChild.style.setProperty('--p', (t / (BOLHAS[e.dataset.id].dura || DURA) * 100).toFixed(1) + '%'); e.classList.toggle('fim', t < 3); if (!t) { e.remove(); g.audio.swap(); } }
 }
 function tempHud(id) { if (!id) return $('temp').textContent = ''; const b = BOLHAS[id]; $('temp').querySelector(`[data-id=${id}]`)?.remove(); $('temp').insertAdjacentHTML('beforeend', `<div data-id="${id}" style="--a:${b.cor[0]};--b:${b.cor[1]};--c:${b.cor[2]};--d:${b.cor[3]}"><i><svg><use href="#t-${id}"/></svg></i><span>${b.nome}</span></div>`); }
 // Chain Splash: o inimigo quebrado estoura em água e fere os vizinhos, nunca você
@@ -167,22 +170,24 @@ function boom(p) {
   g.audio.boom(); g.fx.splash(p, 90, 9, .13); g.fx.bubbles(p, 40, 7, .25); P.cam.shake = Math.max(P.cam.shake, clamp(1.1 - p.distanceTo(P.pos) / 26, 0, 1)); const R = 6.5 * K;
   for (const e of [...g.enemies]) { const c = e.pos.clone().setY(e.pos.y + e.s), d = Math.max(0, c.distanceTo(p) - e.s * .5); if (d < R && !e.dead) { const n = c.sub(p).normalize(); e.vel.addScaledVector(n, 12 / e.s); e.vel.y = 7 / e.s; e.stun = .7; e.grounded = false; const at = e.pos.clone().setY(e.pos.y + e.s).addScaledVector(n, -.3); for (let i = 0; i < 3 && !e.dead; i++) e.hit(32 * K * forca() * (1 - d / R * .6), at.clone().add(V(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(.5)), n, i ? 'torso' : 'legL'); } }
   for (const t of g.fx.tanks) if (t.alive && Math.hypot(t.x - p.x, t.z - p.z) < R - 1 + t.r && Math.abs(t.y + t.h / 2 - p.y) < R + t.h / 2) t.smash();
-  const c = P.pos.clone().setY(P.pos.y + .9), d = c.distanceTo(p); if (d < R) { const n = c.sub(p).normalize(), k = 1 - d / R * .5; P.vel.x += n.x * 17 * k; P.vel.z += n.z * 17 * k; P.vel.y = Math.max(P.vel.y, 0) + (7 + n.y * 13) * k; P.grounded = false; P.coyote = 0; P.jumps = 1; }
+  const c = P.pos.clone().setY(P.pos.y + .9), d = c.distanceTo(p); if (d < R) { const n = c.sub(p).normalize(), k = 1 - d / R * .5; P.vel.x += n.x * 17 * k; P.vel.z += n.z * 17 * k; P.vel.y = Math.max(P.vel.y, 0) + (7 + n.y * 13) * k; P.grounded = false; P.coyote = 0; P.jumps = P.k.pulos; }
 }
 function shoot(dt, I) {
   P.fireCd -= dt; P.bombCd -= dt; if (!I.fire) P.fluindo = false; if (!I.fire && !I.bomb && !P.burst) return; const f = V(0, 0, -1).applyQuaternion(camera.quaternion), skip = P.cam.real + .6, o = camera.position.clone().addScaledVector(f, skip); let d = castWorld(o, f, 130, 0, .35);
   for (const e of g.enemies) { const c = e.pos.clone().setY(e.pos.y + e.s).sub(o), t = c.dot(f); if (t > 0 && t < d && c.addScaledVector(f, -t).length() < e.s) d = t; }
   if (WEAPONS[P.arm].jato) { const k = Math.log(d); jetD += (k - jetD) * (P.fluindo ? 1 - Math.exp(-dt / .09) : 1); d = Math.exp(jetD); } P.fluindo = !!WEAPONS[P.arm].jato && I.fire; // jato: a convergência da mira desliza, em vez de saltar, quando algo cruza a retícula
-  const dir = o.addScaledVector(f, d).sub(P.rig.muzzle).normalize(); if (dir.dot(f) < .3) dir.copy(f);
+  const alvo = o.addScaledVector(f, d), dois = P.rig.gun2 && P.rig.muzzle2, dir2 = dois && alvo.clone().sub(dois).normalize(); if (dois && dir2.dot(f) < .3) dir2.copy(f);
+  const dir = alvo.sub(P.rig.muzzle).normalize(); if (dir.dot(f) < .3) dir.copy(f);
   if (I.bomb && P.bombCd <= 0) { const gasto = drops.on('agua') ? 0 : P.k.bombaAgua; if (P.water >= gasto) { P.water -= gasto; P.bombCd = .6; P.regen = 1.4; P.wet = .75; P.rig.kick = 1.8; P.punchCam(.35, .035, 5); g.shots.push({ p: P.rig.muzzle.clone(), v: dir.multiplyScalar(30).addScaledVector(P.vel, .3), t: 3, r: .42, bomb: true, c: [.5, .95, 1, 1] }); g.audio.jump(2); } else g.audio.empty(); return; }
-  const w = WEAPONS[P.arm], rt = P.k.ritmo * (drops.on('furia') ? 1.6 : 1), forte = w.jato ? rt : 1, custo = drops.on('agua') ? 0 : w.custo * P.k.custo * forte, cd = w.jato || rt === 1 ? w.cd : (w.cd + dt / 2) / rt; // Rapid Flow: o jato já é contínuo, então ganha força em vez de cadência
-  jet = P.arm === 1 && I.fire && P.water >= custo; if (jet) { jetDir.copy(dir); P.rig.kick = Math.max(P.rig.kick, .4); flash.position.copy(P.rig.muzzle); flash.intensity = Math.max(flash.intensity, 9); } if (P.fireCd > 0 || (!I.fire && !P.burst)) return;
+  const w = WEAPONS[P.arm], rt = P.k.ritmo, forte = w.jato ? rt : 1, custo = drops.on('agua') ? 0 : w.custo * P.k.custo * forte, cd = w.jato || rt === 1 ? w.cd : (w.cd + dt / 2) / rt; // Rapid Flow: o jato já é contínuo, então ganha força em vez de cadência
+  jet = P.arm === 1 && I.fire && P.water >= custo; if (jet) { jetDir.copy(dir); if (dois) jetDir2.copy(dir2); P.rig.kick = Math.max(P.rig.kick, .4); flash.position.copy(P.rig.muzzle); flash.intensity = Math.max(flash.intensity, 9); } if (P.fireCd > 0 || (!I.fire && !P.burst)) return;
   if (P.water < custo) { P.fireCd = .2; P.burst = 0; g.audio.empty(); return; }
   if (w.rj) { P.burst = (P.burst || w.rj) - 1; P.fireCd = P.burst ? .055 : cd - .11; } else P.fireCd = cd + (rt > 1 && !w.jato ? Math.max(P.fireCd, -dt) : 0); // com Rapid Flow a sobra do quadro conta, senão o ganho some no arredondamento
-  const rec = w.rec, sp = w.esp[I.ads ? 0 : 1], m = P.rig.muzzle; ret.v += w.mira * (I.ads ? .7 : 1); P.water -= custo; P.regen = w.cd + .45; P.wet = w.cd + .15; if (!w.jato) P.rig.kick = Math.min(1.8, .75 + rec * .25); if (!w.jato) P.punchCam(.05 * rec, .0065 * rec, rec > 3 ? 5 : 0, (Math.random() - .5) * .007 * Math.min(rec, 3)); P.pitch += .0025 * Math.min(rec, 2); P.cam.shake = Math.max(P.cam.shake, w.jato ? .02 : .12 * Math.min(rec, 3.5));
-  for (let i = 0; i < (w.n || 1); i++) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * sp, v = V(Math.cos(a) * q, Math.sin(a) * q, 0).applyQuaternion(camera.quaternion).add(dir).normalize(); const b = { k: P.arm, o: m.clone(), j: serie++, grav: w.grav, p: m.clone(), v: v.multiplyScalar(w.vel * (w.n ? .85 + Math.random() * .3 : 1)), t: w.vida, r: w.r, dmg: w.dmg * P.k.dano * forca() * forte, c: w.c, kb: w.kb, cai: w.cai, d: 0 }; g.shots.push(b); tiros.fired(b); } if (w.bomba) { P.rig.gun.pump = 1; P.vel.x -= dir.x * 3; P.vel.z -= dir.z * 3; }
+  const d1 = dir, rec = w.rec, sp = w.esp[I.ads ? 0 : 1], m = P.rig.muzzle; ret.v += w.mira * (I.ads ? .7 : 1); P.water -= custo; P.regen = w.cd + .45; P.wet = w.cd + .15; if (!w.jato) P.rig.kick = Math.min(1.8, .75 + rec * .25); if (!w.jato) P.punchCam(.05 * rec, .0065 * rec, rec > 3 ? 5 : 0, (Math.random() - .5) * .007 * Math.min(rec, 3)); P.pitch += .0025 * Math.min(rec, 2); P.cam.shake = Math.max(P.cam.shake, w.jato ? .02 : .12 * Math.min(rec, 3.5));
+  // akimbo: a segunda arma sai de graça, com 60% do dano
+  for (const [m, dir, parte] of dois ? [[P.rig.muzzle, d1, 1], [dois, dir2, .6]] : [[P.rig.muzzle, d1, 1]]) for (let i = 0; i < (w.n || 1); i++) { const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * sp, v = V(Math.cos(a) * q, Math.sin(a) * q, 0).applyQuaternion(camera.quaternion).add(dir).normalize(); const b = { k: P.arm, o: m.clone(), j: serie++, grav: w.grav, p: m.clone(), v: v.multiplyScalar(w.vel * (w.n ? .85 + Math.random() * .3 : 1)), t: w.vida, r: w.r, dmg: w.dmg * P.k.dano * forca() * forte * parte, c: w.c, kb: w.kb, cai: w.cai, d: 0 }; g.shots.push(b); tiros.fired(b); } if (w.bomba) { P.rig.gun.pump = 1; if (dois) P.rig.gun2.pump = 1; P.vel.x -= dir.x * 3; P.vel.z -= dir.z * 3; }
   if (w.jato) return; // jato: luz, recuo e som são contínuos
-  flash.position.copy(m); flash.intensity = 10 + Math.min(rec, 5) * 5; g.fx.splash(m, rec > 3 ? 12 : 2, rec > 3 ? 3 : 1.4, .03, dir); if (rec > 3) g.fx.rings.add(m.x, m.y, m.z, dir.x, dir.y, dir.z, .5, .25, 1); g.audio.fire(P.arm, w.rj ? w.rj - 1 - P.burst : 0);
+  flash.position.copy(m); flash.intensity = 10 + Math.min(rec, 5) * 5; g.fx.splash(m, rec > 3 ? 12 : 2, rec > 3 ? 3 : 1.4, .03, dir); if (dois) g.fx.splash(dois, rec > 3 ? 12 : 2, rec > 3 ? 3 : 1.4, .03, dir2); if (rec > 3) g.fx.rings.add(m.x, m.y, m.z, dir.x, dir.y, dir.z, .5, .25, 1); g.audio.fire(P.arm, w.rj ? w.rj - 1 - P.burst : 0);
 }
 function updateShots(dt) {
   const dir = V(), lento = dt * lerdo();
@@ -191,13 +196,13 @@ function updateShots(dt) {
     for (let i = 0; i < n; i++) {
       b.p.addScaledVector(b.v, h / n); if (b.cai) b.d += sp * h / n;
       if (b.foe) { const y = clamp(b.p.y, P.pos.y + .2, P.pos.y + (P.sliding ? 1.1 : 1.75)); if (Math.hypot(b.p.x - P.pos.x, b.p.y - y, b.p.z - P.pos.z) < b.r + .36) { if (b.splash) { g.foeBoom(b.p, b.splash, b.dmg); return false; } if (P.inv > 0) continue; g.hurt(b.dmg, dir, 4); return false; } }
-      else for (const e of g.enemies) { if (e.dead) continue; const k = e.hitTest(b.p, b.r); if (k) { if (b.bomb) boom(b.p); else { e.hit(b.cai ? b.dmg * (1 - clamp((b.d - b.cai[0]) / (b.cai[1] - b.cai[0]), 0, 1) * (1 - b.cai[2])) : b.dmg, b.p, dir, k); if (b.kb && !e.dead) { const q = b.kb / e.s ** 2 * (1 - clamp(b.d / 22, 0, 1)); e.vel.addScaledVector(dir, q); e.vel.y += q * .35; if (e.s < 1.5) e.stun = Math.max(e.stun, .22); } } return false; } }
+      else for (const e of g.enemies) { if (e.dead || e === b.furou) continue; const k = e.hitTest(b.p, b.r); if (k) { if (b.bomb) boom(b.p); else { e.hit(b.cai ? b.dmg * (1 - clamp((b.d - b.cai[0]) / (b.cai[1] - b.cai[0]), 0, 1) * (1 - b.cai[2])) : b.dmg, b.p, dir, k); if (b.kb && !e.dead) { const q = b.kb / e.s ** 2 * (1 - clamp(b.d / 22, 0, 1)); e.vel.addScaledVector(dir, q); e.vel.y += q * .35; if (e.s < 1.5) e.stun = Math.max(e.stun, .22); } } if (P.k.fura && !b.bomb && !b.furou && k !== 'shield') { b.furou = e; b.dmg *= .6; break; } return false; } }
       for (const t of g.fx.tanks) if (t.contains(b.p)) { if (b.bomb) boom(b.p); else if (b.splash) g.foeBoom(b.p, b.splash, b.dmg); else t.hit(b.p, b.foe ? 8 : b.dmg); g.fx.splash(b.p, b.k === 1 ? 1 : 4, 2, b.k === 1 ? .026 : .04); tiros.land(b, dir); return false; }
       if (solidAt(b.p.x, b.p.y, b.p.z)) { if (b.bomb) boom(b.p); else if (b.splash) g.foeBoom(b.p, b.splash, b.dmg); else { if (b.k === 1) g.fx.splash(b.p.addScaledVector(dir, -.05), 2, 2.6, .026); else g.fx.splash(b.p.addScaledVector(dir, -.15), 5, 2.2, .04); tiros.land(b, dir); if (b.p.y - heightAt(b.p.x, b.p.z) < .5) g.world.lawn.stamp(b.p.x, b.p.z, .5, .3, dir.x * 3, dir.z * 3, 4); } return false; }
     }
     if (b.t <= 0) { if (b.bomb) boom(b.p); return false; } return true;
   });
-  tiros.draw(g.shots, dt, P.rig.muzzle, jet && !P.dead ? jetDir : null, p => solidAt(p.x, p.y, p.z) || g.fx.tanks.some(t => t.contains(p)) || g.enemies.some(e => !e.dead && Math.abs(e.pos.x - p.x) < 4 && Math.abs(e.pos.z - p.z) < 4 && e.hitTest(p, .1)));
+  const bate = p => solidAt(p.x, p.y, p.z) || g.fx.tanks.some(t => t.contains(p)) || g.enemies.some(e => !e.dead && Math.abs(e.pos.x - p.x) < 4 && Math.abs(e.pos.z - p.z) < 4 && e.hitTest(p, .1)); tiros.draw(g.shots, dt, P.rig.muzzle, jet && !P.dead ? jetDir : null, bate); if (P.rig.muzzle2) tiros2.draw([], dt, P.rig.muzzle2, jet && !P.dead && P.rig.gun2 ? jetDir2 : null, bate);
 }
 const dir = new Diretor();
 // fim da wave: um pulso sai do jogador e refaz os tanques por onde passa, do mais perto ao mais longe
@@ -215,14 +220,13 @@ function waves(dt) {
       const [x, z] = far ? spawnPoint(P.pos, 28, 40) : spawnPoint(P.pos); g.enemies.push(new Enemy(g, k, x, z, g.wave)); g.lull = --g.squad <= 0; if (g.lull) { g.squad = 3 + Math.floor(g.wave / 3); g.spawnT = Math.max(2.2, 6 - g.wave * .22) * (P.hp < 35 ? 1.6 : 1); } else g.spawnT = Math.max(.2, .6 - g.wave * .03);
     }
   }
-  else if (!g.enemies.length) { if (!g.pause) { g.pause = 3.5; if (g.wave) { g.offer = niveisDa(g.wave) > 0; say('Wave clear'); mend(true); g.score += 200 * g.wave; g.audio.chime([784, 1047, 1318, 1568]); } } g.pause -= dt; if (g.offer && g.pause < 1.9) { g.offer = false; offer(); } else if (g.pause <= 0) { g.pause = 0; nextWave(); } }
+  else if (!g.enemies.length) { if (!g.pause) { g.pause = 3.5; if (g.wave) { g.offer = !!escolhaDa(g.wave); say('Wave clear'); mend(true); g.score += 200 * g.wave; g.audio.chime([784, 1047, 1318, 1568]); } } g.pause -= dt; if (g.offer && g.pause < 1.9) { g.offer = false; offer(); } else if (g.pause <= 0) { g.pause = 0; nextWave(); } }
 }
 // escolha de power-up, nas waves que dão uma: o jogo congela e a próxima wave só começa depois dela
 function offer() {
   if (P.dead) return;
-  const l = sortear(P.up), ganho = niveisDa(g.wave) || 1; if (!l.length) return; g.state = 'pick'; g.audio.jet(false); aimT = mouse.l = mouse.r = false; $('hud').hidden = true;
-  const sobe = id => Math.min(ganho, POWERS[id].max - (P.up[id] || 0));
-  ui.choose(ganho > 1 ? 'Boss reward: 2 levels' : 'Choose a power-up', l.map(id => { const u = POWERS[id], q = sobe(id), n = (P.up[id] || 0) + q; return { id, nome: u.nome, cor: u.cor, txt: u.txt(n, q), n, q, max: u.max }; }), id => { for (let q = sobe(id); q > 0; q--) P.power(id); upsHud(id); play(); g.audio.chime([659, 988, 1319]); }); document.exitPointerLock?.();
+  const boss = escolhaDa(g.wave) === 'boss', l = sortear(P.up, boss); if (!l.length) return; g.state = 'pick'; g.audio.jet(false); aimT = mouse.l = mouse.r = false; $('hud').hidden = true;
+  ui.choose(boss ? 'Boss reward' : 'Choose a power-up', l.map(id => { const u = POWERS[id], n = (P.up[id] || 0) + 1; return { id, nome: u.nome, cor: u.cor, txt: u.txt(n), n, max: u.max }; }), id => { P.power(id); upsHud(id); play(); g.audio.chime([659, 988, 1319]); }); document.exitPointerLock?.();
 }
 function upsHud(novo) { $('ups').hidden = false; $('ups').innerHTML = Object.entries(P.up).map(([id, n]) => `<i class="${POWERS[id].cor}${id === novo ? ' novo' : ''}" id="up-${id}"><svg><use href="#u-${id}"/></svg>${POWERS[id].max > 1 ? `<b>${n}</b>` : ''}</i>`).join(''); }
 let sayT = 0, hurtA = 0, hitA = 0; // aviso de wave: cada letra bate na tela, passa do ponto e assenta; na saída elas sobem em fila
@@ -241,7 +245,7 @@ function armHud() { // painel de armas com miniaturas dos próprios modelos
   const el = $('arms'), ic = gunIcons(renderer, scene.environment); el.innerHTML = WEAPONS.map((w, i) => `<div><img src="${ic[i]}" alt=""></div>`).join('') + '<p></p>';
   g.onPick = i => { [...el.children].forEach((d, k) => d.classList.toggle('on', k === i)); const p = el.lastChild; p.innerHTML = `${WEAPONS[i].nome}<small>${WEAPONS[i].tipo}</small>`; p.className = ''; void p.offsetWidth; p.className = 'v'; }; g.onPick(P.arm);
 }
-function reset() { undie(); for (const e of g.enemies) { e.las?.removeFromParent(); e.rig.dispose(); } for (const f of g.falling) f.m.removeFromParent(); Object.assign(g, { enemies: [], falling: [], shots: [], score: 0, wave: 0, queue: [], pause: 0, offer: false }); for (const t of g.fx.tanks) t.reset(); P.reset(); upsHud(); bolha.clear(); drops.reset(); tempHud(); P.cam.real = undefined; dir.reset(); g.marks.clear(); cures.reset(); drunk = 100; $('msg').className = ''; $('msg').textContent = ''; sayT = 0; tiros.clear(); golpes.clear(); flash.intensity = 0; P.cam.sc = 0; scope.g.visible = false; rays.uniforms.sa.value = 0; P.rig.root.visible = true; menuT = 0; }
+function reset() { undie(); for (const e of g.enemies) { e.las?.removeFromParent(); e.rig.dispose(); } for (const f of g.falling) f.m.removeFromParent(); Object.assign(g, { enemies: [], falling: [], shots: [], score: 0, wave: 0, queue: [], pause: 0, offer: false }); for (const t of g.fx.tanks) t.reset(); P.reset(); upsHud(); bolha.clear(); drops.reset(); tempHud(); gear.clear(); tiros2.clear(); P.cam.real = undefined; dir.reset(); g.marks.clear(); cures.reset(); drunk = 100; $('msg').className = ''; $('msg').textContent = ''; sayT = 0; tiros.clear(); golpes.clear(); flash.intensity = 0; P.cam.sc = 0; scope.g.visible = false; rays.uniforms.sa.value = 0; P.rig.root.visible = true; menuT = 0; }
 async function play() {
   const fresh = g.state !== 'pause' && g.state !== 'pick'; if (fresh) { reset(); aimT = false; ui.flash(); } for (const k in keys) keys[k] = false; for (const k in press) delete press[k]; // Enter que escolheu "Play" não vira tiro
   g.audio.start(); g.audio.quiet(); g.state = 'play'; ui.hide(); $('hud').hidden = false; free = false; try { await $('c').requestPointerLock({ unadjustedMovement: true }); } catch { try { await $('c').requestPointerLock(); } catch { free = true; } }
@@ -250,8 +254,14 @@ const num = n => n.toLocaleString('en-US'), ui = new UI(g.audio, a => ({ play, h
 function lobby() { reset(); g.audio.quiet(); aimT = false; g.state = 'menu'; $('hud').hidden = true; ui.flash(); ui.show('menu'); }
 // morte em câmera lenta: o corpo vira vidro, racha, estoura e a água dele se espalha no chão
 const DIE = { t: 0, gm: null, lm: null, gun: null, crack: 0, broke: false }, dC = V(), dD = V(), dO = V();
+// Second Wind: em vez de morrer, uma onda sai do corpo e afasta quem está em volta
+function renasce() {
+  delete P.up.folego; P.k = efeitos(P.up); P.hp = P.k.vida / 2; P.inv = 2.5; P.soak = 0; upsHud(); const p = V(P.pos.x, P.pos.y + 1, P.pos.z); g.audio.flood(); g.audio.heal(); gain('hp', 'Second wind!'); g.fx.splash(p, 90, 9, .1); for (let i = 0; i < 3; i++) g.fx.rings.add(p.x, p.y - .6 + i * .3, p.z, 0, 1, 0, 4 + i * 3, .5 + i * .2, 1); P.cam.shake = 1;
+  for (const e of g.enemies) { const n = e.pos.clone().sub(P.pos).setY(0), d = n.length(); if (!e.dead && d < 10) { e.vel.addScaledVector(n.normalize(), 15 / e.s); e.vel.y = 6 / e.s; e.stun = 1.1; e.grounded = false; } }
+}
 function die(dir) {
-  P.dead = true; g.state = 'dying'; aimT = mouse.l = mouse.r = false; for (const k in press) delete press[k]; $('hud').hidden = $('ups').hidden = true; bolha.clear(); g.audio.quiet(); g.audio.dying(); scope.g.visible = false; P.cam.sc = 0; rays.uniforms.sa.value = 0; P.rig.root.visible = true;
+  if (P.up.folego) return renasce();
+  P.dead = true; g.state = 'dying'; aimT = mouse.l = mouse.r = false; for (const k in press) delete press[k]; $('hud').hidden = $('ups').hidden = true; bolha.clear(); gear.clear(); P.dual(false); g.audio.quiet(); g.audio.dying(); scope.g.visible = false; P.cam.sc = 0; rays.uniforms.sa.value = 0; P.rig.root.visible = true;
   Object.assign(DIE, { t: 0, crack: 0, broke: false, dir: V(dir?.x, 0, dir?.z).normalize(), at: P.pos.clone(), a: Math.atan2(camera.position.x - P.pos.x, camera.position.z - P.pos.z), d: clamp(Math.hypot(camera.position.x - P.pos.x, camera.position.z - P.pos.z), 2.6, 5), y: camera.position.y - P.pos.y, look: V(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(4).add(camera.position) });
   DIE.gm ||= crackMaterial('#39c4ff', 7); DIE.lm ||= liquidMaterial('#1fb2ff'); DIE.lm.uniforms.level.value = 999; for (const h of DIE.gm.uniforms.hits.value) h.set(0, 0, 0, 0); DIE.gm.uniforms.flash.value = 2.2;
   for (const m of Object.values(P.rig.parts)) { m.material = DIE.gm; m.renderOrder = 2; const l = new THREE.Mesh(m.geometry, DIE.lm); l.scale.set(.9, .95, .9); l.renderOrder = 1; l.frustumCulled = false; m.add(l); }
@@ -314,7 +324,7 @@ function lobbyView(dt) {
   LOB.yaw += Math.atan2(Math.sin(yw - LOB.yaw), Math.cos(yw - LOB.yaw)) * q; LOB.pitch += (clamp(Math.atan2(lobT.y, L), -.7, .8) - LOB.pitch) * q; P.yaw = LOB.yaw; P.pitch = LOB.pitch; P.rig.update(dt, { pos: P.pos, vel: P.vel, yaw: LOB.yaw, pitch: LOB.pitch, grounded: true, ready: true }); updateGun(P.rig.gun, dt, 82, P.rig.lean, 0); cures.update(dt, P.pos, 100);
   const a = .1 + Math.sin(menuT * .22) * .05 + LOB.px * .1, d = 5.3, c = Math.cos(a), s = Math.sin(a), o = LOB.side * Math.min(1, camera.aspect / 1.6); camera.position.set(P.pos.x + s * d + c * o, P.pos.y + 1.12 + Math.sin(menuT * .31) * .05 - LOB.py * .25, P.pos.z + c * d - s * o); camera.lookAt(P.pos.x + c * o, P.pos.y + .98, P.pos.z - s * o); if (camera.fov !== 38) { camera.fov = 38; camera.updateProjectionMatrix(); }
 }
-const jetDir = V(); let jetD = 0, jet = false; // gatilho da Squirt apertado neste quadro
+const jetDir = V(), jetDir2 = V(); let jetD = 0, jet = false; // gatilho da Squirt apertado neste quadro
 const parado = () => g.state === 'pause' || g.state === 'pick';
 function step(dt, over = null) {
   ui.gamepad(); g.audio.jet(jet && g.state === 'play'); jet = false;
@@ -325,7 +335,7 @@ function step(dt, over = null) {
 let resize = false; // trocar o tamanho apaga o canvas: só pode acontecer antes de desenhar, senão pisca um quadro vazio
 const ft = []; let last = performance.now(), warm = 0, good = 0, cap = 9; const maxS = scale;
 function frame(now) {
-  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (resize) { resize = false; size(); } step(clamp(raw, .001, .05)); if (!parado() || g.drawn !== g.state || import.meta.env.DEV) { if (!g.warm) { tiros.warm(); liveReflect(12); } else if (tick & 1) liveReflect(); mixReflect(); if (!g.warm) { armHud(); requestAnimationFrame(() => ui.flash()); } g.warm = true; mirrors(); sunOnScreen(); motionBlur(raw); renderer.shadowMap.needsUpdate = !!(tick & 1) || !g.drawn; composer.render(); } g.drawn = g.state;
+  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (resize) { resize = false; size(); } step(clamp(raw, .001, .05)); if (!parado() || g.drawn !== g.state || import.meta.env.DEV) { if (!g.warm) { tiros.warm(); tiros2.warm(); liveReflect(12); } else if (tick & 1) liveReflect(); mixReflect(); if (!g.warm) { armHud(); requestAnimationFrame(() => ui.flash()); } g.warm = true; mirrors(); sunOnScreen(); motionBlur(raw); renderer.shadowMap.needsUpdate = !!(tick & 1) || !g.drawn; composer.render(); } g.drawn = g.state;
   // resolução adaptativa para manter a fluidez
 // ignora os segundos de carregamento e engasgos soltos (média sem os 5% piores); abaixo de 72% o ganho não compensa a perda de nitidez
 if (raw < .25 && (g.state === 'play' || g.state === 'menu')) { ft.push(raw); if (ft.length >= 90) { const f = 85 / ft.sort((a, b) => a - b).slice(0, 85).reduce((q, x) => q + x, 0); ft.length = 0; cap += .004; if (warm++ < 2) return; if (f < 55 && scale > .72) { cap = scale * .97; scale = Math.max(.72, scale * .92); good = 0; resize = true; } else { if (f > 57 && ++good >= 5 && scale * 1.06 <= Math.min(maxS, cap)) { scale *= 1.06; good = 0; resize = true; } } } }

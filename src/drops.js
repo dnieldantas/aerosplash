@@ -6,8 +6,9 @@ import { WORLD_R, groundAt } from './world.js';
 export const BOLHAS = {
   dobro: { nome: 'Double Damage', cor: ['#ffd0a0', '#ff8a3c', '#f0401c', '#c42410'], luz: [1, .45, .15] },
   agua: { nome: 'Endless Water', cor: ['#c8fbff', '#4fd4fa', '#1191dd', '#0a63b4'], luz: [.2, .8, 1] },
-  furia: { nome: 'Overflow', cor: ['#fff6b0', '#ffd83e', '#f5a412', '#dd7f0a'], luz: [1, .8, .15] },
+  akimbo: { nome: 'Akimbo', cor: ['#fff6b0', '#ffd83e', '#f5a412', '#dd7f0a'], luz: [1, .8, .15] },
   lento: { nome: 'Slow Tide', cor: ['#f0d8ff', '#c08cff', '#8648e0', '#5c28b4'], luz: [.7, .4, 1] },
+  jetpack: { nome: 'Jetpack (hold Space)', cor: ['#dcffc0', '#a6ea3e', '#4fb31a', '#33850c'], luz: [.5, 1, .25], dura: 7 }, // combustível, gasto só ao voar (player.js)
 };
 export const DURA = 15, FICA = 16; // segundos de efeito; segundos que a bolha espera no chão
 const IDS = Object.keys(BOLHAS), badge = id => { // selo redondo e brilhante com o ícone, desenhado uma vez
@@ -30,7 +31,7 @@ export class Drops {
   // cada inimigo quebrado sem bolha aumenta a chance da próxima; no máximo uma por wave (duas a partir da 10)
   kill(e, wave, resta) {
     if (this.wave !== wave) { this.wave = wave; this.n = 0; } if (e.type === 'boss' || this.at || this.n >= (wave < 10 ? 1 : 2)) return; this.kills++;
-    if (resta < 4 || IDS.some(id => this.on(id)) || Math.random() > this.kills * .008) return; // no fim da wave seria desperdício
+    if (resta < 4 || IDS.some(id => id !== 'jetpack' && this.on(id)) || Math.random() > this.kills * .005) return; // no fim da wave seria desperdício
     const l = IDS.filter(id => id !== this.last); this.spawn(l[Math.random() * l.length | 0], e.pos);
   }
   spawn(id, p) {
@@ -39,10 +40,10 @@ export class Drops {
   }
   // corre: falso no intervalo entre as waves, para o efeito não se gastar à toa. Devolve a bolha apanhada neste quadro
   update(dt, pos, corre) {
-    this.time += dt; if (corre) for (const id in this.left) if ((this.left[id] -= dt) <= 0) delete this.left[id];
+    this.time += dt; if (corre) for (const id in this.left) if (id !== 'jetpack' && (this.left[id] -= dt) <= 0) delete this.left[id];
     const o = this.at; if (!o) { this.root.visible = false; return null; } if (corre) o.t -= dt; o.fall = Math.max(0, o.fall - dt * 6); o.s += (1 - o.s) * Math.min(1, dt * 7);
     const pisca = o.t < 4 && Math.sin(o.t * 11) < -.2 ? .35 : 1, y = o.y + 1.15 + Math.sin(this.time * 2.2) * .12; this.root.position.set(o.x, y + o.fall, o.z); this.root.scale.setScalar(Math.max(.0001, o.s * (1 + Math.sin(this.time * 4) * .03))); this.icon.material.opacity = pisca; this.beam.position.y = -1; this.beam.material.uniforms.k.value = .55 * pisca;
-    if (Math.hypot(pos.x - o.x, pos.z - o.z) < 1.5 && Math.abs(pos.y + .9 - y - o.fall) < 2) { this.at = null; this.root.visible = false; this.left[o.id] = DURA; return o; }
+    if (Math.hypot(pos.x - o.x, pos.z - o.z) < 1.5 && Math.abs(pos.y + .9 - y - o.fall) < 2) { this.at = null; this.root.visible = false; this.left[o.id] = BOLHAS[o.id].dura || DURA; return o; }
     if (o.t <= 0) { this.at = null; this.root.visible = false; } return null;
   }
 }
