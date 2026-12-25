@@ -67,15 +67,15 @@ export class Rig {
       if (o.glass) { m.renderOrder = 2; { const l = new THREE.Mesh(G[k][0], this.lm); l.scale.set(.87, .94, .87); if (/torso|leg/.test(k)) l.position.y = .02; l.renderOrder = 1; l.frustumCulled = false; m.add(l); } }
     }
     this.gun = o.gun; if (o.gun) this.root.add(o.gun); this.swap = 0; this.hold = 0;
-    this.phase = Math.random() * 6; this.hip = this.tor = o.yaw || 0; this.lean = V(); this.pv = V(); this.air = 0; this.slide = 0; this.surf = 0; this.crouch = 0; this.peek = 0; this.kick = 0; this.squash = 0; this.sv = 0; this.fL = V(-.12, 0, 0); this.fR = V(.12, 0, 0); this.step = 0; this.aim = V(0, 0, -1); this.muzzle = V(); this.walk = 0; this.wall = 0; this.wn = V(); this.punch = 0; this.sway = V();
+    this.phase = Math.random() * 6; this.hip = this.tor = o.yaw || 0; this.lean = V(); this.pv = V(); this.air = 0; this.slide = 0; this.surf = 0; this.crouch = 0; this.hs = 1; this.kick = 0; this.squash = 0; this.sv = 0; this.fL = V(-.12, 0, 0); this.fR = V(.12, 0, 0); this.step = 0; this.aim = V(0, 0, -1); this.muzzle = V(); this.walk = 0; this.wall = 0; this.wn = V(); this.punch = 0; this.sway = V();
     this.sp = { torso: new Spring(210, 15, .018), head: new Spring(120, 9, .03), armL: new Spring(85, 7, .042), armR: new Spring(150, 12, .02), legL: new Spring(260, 20, .012), legR: new Spring(260, 20, .012) };
     this.nrm = V(0, 1, 0); this.feet = [-1, 1].map(side => ({ side, x: 0, z: 0, fx: 0, fz: 0, t: 1, dur: .2, h: 0, init: false })); this.pvy = 0; this.pyaw = o.yaw || 0; this.turn = 0;
   }
   setGun(g) { this.gun?.removeFromParent(); this.gun = g; this.root.add(g); this.swap = 1; }
   land(k) { this.sv -= k; this.fv = (this.fv || 0) + (k > 0 ? k * 2.6 : k * .9); }
-  update(dt, s) { // s: pos, vel, yaw, pitch, grounded, slide, surf, peek, groundY(x,z)
+  update(dt, s) { // s: pos, vel, yaw, pitch, grounded, slide, surf, hand (1 direita, -1 esquerda), groundY(x,z)
     const P = this.parts, sc = this.scale, vx = s.vel.x / sc, vz = s.vel.z / sc, sp = Math.hypot(vx, vz);
-    this.root.position.copy(s.pos); this.air = damp(this.air, s.grounded ? 0 : 1, 12, dt); this.slide = damp(this.slide, s.slide ? 1 : 0, 11, dt); this.surf = damp(this.surf, s.surf ? 1 : 0, 8, dt); this.peek = damp(this.peek, s.peek || 0, 11, dt); this.walk = damp(this.walk, Math.min(sp / 3, 1), 12, dt);
+    this.root.position.copy(s.pos); this.air = damp(this.air, s.grounded ? 0 : 1, 12, dt); this.slide = damp(this.slide, s.slide ? 1 : 0, 11, dt); this.surf = damp(this.surf, s.surf ? 1 : 0, 8, dt); this.hs = damp(this.hs, s.hand || 1, 11, dt); this.walk = damp(this.walk, Math.min(sp / 3, 1), 12, dt);
     this.wall = damp(this.wall, s.wall ? 1 : 0, 12, dt); if (s.wall) this.wn.set(s.wall.nx, 0, s.wall.nz);
     // inércia: toda mudança de velocidade (arrancar, frear, virar, pousar) sacode as peças
     const vy = s.vel.y / sc, K = V(vx - this.pv.x, THREE.MathUtils.clamp(vy - this.pvy, -14, 14), vz - this.pv.z).clampLength(0, 16); this.pvy = vy; for (const k in this.sp) { this.sp[k].kick(K.x, K.y, K.z); this.sp[k].step(dt); }
@@ -105,14 +105,14 @@ export class Rig {
     this.shift = damp(this.shift || 0, shift, 14, dt); const gait = this.walk * (1 - free0), climb = -(nr.x * dx + nr.z * dz);
     const bob = up2 * .32 * (1 - free0);
     const hipY = .64 + bob + this.squash - this.slide * .34 - this.surf * .08 - Math.min(sp, 14) * .007 * ground - Math.abs(climb) * .12 + Math.sin(t * 2.1) * .012;
-    const T = c.set(this.lean.x, 0, this.lean.z).multiplyScalar(1 - .5 * this.slide); if (sp > .1) { T.x -= vx / sp * .55 * this.slide; T.z -= vz / sp * .55 * this.slide; } T.x += this.wn.x * this.wall * .85 + dx * this.dsh * .7 + fx * this.fold; T.z += this.wn.z * this.wall * .85 + dz * this.dsh * .7 + fz * this.fold; T.x += rx * this.peek * .42; T.z += rz * this.peek * .42;
+    const T = c.set(this.lean.x, 0, this.lean.z).multiplyScalar(1 - .5 * this.slide); if (sp > .1) { T.x -= vx / sp * .55 * this.slide; T.z -= vz / sp * .55 * this.slide; } T.x += this.wn.x * this.wall * .85 + dx * this.dsh * .7 + fx * this.fold; T.z += this.wn.z * this.wall * .85 + dz * this.dsh * .7 + fz * this.fold;
     T.x += nr.x * .55 + dx * climb * .5 + rx * this.shift * .035 * ground; T.z += nr.z * .55 + dz * climb * .5 + rz * this.shift * .035 * ground; T.x += rx * this.turn * sp * -.004; T.z += rz * this.turn * sp * -.004;
     const tl = Math.min(T.length(), 1.2); if (tl > 1e-4) q.setFromAxisAngle(a.set(T.z, 0, -T.x).normalize(), tl); else q.identity();
-    const pel = this.pel ||= V(), ch = this.ch ||= V(); pel.set(-T.x * .22 + rx * this.peek * .1 + hc * this.shift * .03 * ground, hipY, -T.z * .22 + rz * this.peek * .1 - hs * this.shift * .03 * ground).addScaledVector(this.wn, this.wall * .14).add(this.sp.torso.o);
+    const pel = this.pel ||= V(), ch = this.ch ||= V(); pel.set(-T.x * .22 + hc * this.shift * .03 * ground, hipY, -T.z * .22 - hs * this.shift * .03 * ground).addScaledVector(this.wn, this.wall * .14).add(this.sp.torso.o);
     P.torso.position.copy(pel); P.torso.quaternion.copy(q).multiply(qy.setFromAxisAngle(UP, this.tor + (this.feet[1].x - this.feet[0].x) * 0 + this.shift * .09 * gait)); this.sp.torso.squash(P.torso, 1 + this.squash * .4 + THREE.MathUtils.clamp(vy * .006, -.08, .08));
     ch.set(0, .48, 0).applyQuaternion(q).add(pel);
     // cabeça estabilizada olhando para a mira
-    P.head.position.set(-this.lean.x * .12, .985 - this.squash * .3 + Math.sin(t * 2.1 - .8) * .012, -this.lean.z * .12).applyQuaternion(q).add(pel).add(this.sp.head.o); this.sp.head.squash(P.head); P.head.quaternion.identity().slerp(q, .35).multiply(qy.setFromAxisAngle(UP, s.yaw)).multiply(qy.setFromAxisAngle(a.set(1, 0, 0), s.pitch * .6)); P.head.quaternion.multiply(qy.setFromAxisAngle(a.set(0, 0, 1), -this.peek * .12));
+    P.head.position.set(-this.lean.x * .12, .985 - this.squash * .3 + Math.sin(t * 2.1 - .8) * .012, -this.lean.z * .12).applyQuaternion(q).add(pel).add(this.sp.head.o); this.sp.head.squash(P.head); P.head.quaternion.identity().slerp(q, .35).multiply(qy.setFromAxisAngle(UP, s.yaw)).multiply(qy.setFromAxisAngle(a.set(1, 0, 0), s.pitch * .6));
     // pernas: peças rígidas que flutuam entre o pé (na passada) e o quadril
     for (const side of [-1, 1]) {
       const F = this.feet[side < 0 ? 0 : 1], tgt = side < 0 ? this.fL : this.fR, name = side < 0 ? 'legL' : 'legR', leg = P[name], sw = 1 - free0, w = .19 + .12 * this.surf;
@@ -139,12 +139,13 @@ export class Rig {
       const H = V(S.x + tc * out * side + dx * sg + fx * pu * .6 - vx * .03, S.y - .5 + Math.abs(sg) * .25 + this.air * .3 + pu * .5 + Math.min(sp, 14) * .012, S.z - ts * out * side + dz * sg + fz * pu * .6 - vz * .03); this.sA = (this.sA || {}); const f1 = this.sA[side] ||= H.clone().sub(S); f1.lerp(e.subVectors(H, S), 1 - Math.exp(-15 * dt)); H.copy(S).add(f1).addScaledVector(O, 2.4); S.addScaledVector(O, .7); this.arm(side, S, H, pu * .35); this.sp[side < 0 ? 'armL' : 'armR'].squash(this.parts[side < 0 ? 'armL' : 'armR']); };
     if (this.gun) {
       this.sway.x = damp(this.sway.x, vx * -.006, 8, dt); this.sway.y = damp(this.sway.y, -s.vel.y * .004, 8, dt); this.sway.z = damp(this.sway.z, vz * -.006, 8, dt);
-      const g = this.gun; g.position.copy(ch).addScaledVector(this.aim, .64 - this.kick * .14); g.position.x += rx * .4 + this.sway.x; g.position.y += .02 + this.sway.y + up2 * .1 * gait; g.position.z += rz * .4 + this.sway.z; g.position.add(this.sp.armR.o); this.swap = damp(this.swap, 0, 9, dt); g.position.y -= this.swap * .42;
-      g.quaternion.setFromEuler(new THREE.Euler(s.pitch + this.kick * .12 - this.swap * 1.1, s.yaw, -this.peek * .55 - (vx * rx + vz * rz) * .012, 'YXZ')); if (!g.muzzle) g.scale.setScalar(1.2);
+      const g = this.gun; g.position.copy(ch).addScaledVector(this.aim, .64 - this.kick * .14); const H = this.hs, mid = 1 - H * H; g.position.x += rx * .4 * H + this.sway.x; g.position.y += .02 + this.sway.y + up2 * .1 * gait; g.position.z += rz * .4 * H + this.sway.z; g.position.addScaledVector(this.aim, mid * .1).addScaledVector(this.sp.armR.o, (1 + H) / 2).addScaledVector(this.sp.armL.o, (1 - H) / 2); this.swap = damp(this.swap, 0, 9, dt); g.position.y -= this.swap * .42;
+      g.quaternion.setFromEuler(new THREE.Euler(s.pitch + this.kick * .12 - this.swap * 1.1, s.yaw, mid * -.35 * Math.sign(s.hand || 1) - (vx * rx + vz * rz) * .012, 'YXZ')); if (!g.muzzle) g.scale.setScalar(1.2);
       const hr = V(0, -.05, .1).applyQuaternion(g.quaternion).add(g.position); (g.muzzle ? this.muzzle.copy(g.muzzle).multiply(g.scale) : this.muzzle.set(0, .05, -.72)).applyQuaternion(g.quaternion).add(g.position).multiplyScalar(sc).add(s.pos);
-      this.arm(1, sh(1), hr, 1); this.sp.armR.squash(P.armR); free(-1);
-      // mão esquerda vai à frente da arma ao mirar, atirar ou andar devagar; correndo, ela se solta
-      if (g.fore) { this.hold = damp(this.hold, (s.ready || sp < 3) && this.slide < .5 && !s.dash && !s.wall ? 1 : 0, 10, dt); if (this.hold > .01) { const L = P.armL, p0 = f.copy(L.position).clone(), q0 = L.quaternion.clone(), hl = V(0, 0, 0).copy(g.fore).multiply(g.scale).add(a.set(0, -.05, 0)).applyQuaternion(g.quaternion).add(g.position); this.arm(-1, sh(-1), hl, 1); L.position.lerpVectors(p0, L.position.clone(), this.hold); L.quaternion.copy(q0.slerp(L.quaternion.clone(), this.hold)); } } else this.hold = 0;
+      // a mão da arma segura o punho; na troca, as duas ficam nele por um instante. A outra vai à frente da arma ao mirar, atirar ou andar devagar; correndo, ela se solta
+      this.hold = g.fore ? damp(this.hold, (s.ready || sp < 3) && this.slide < .5 && !s.dash && !s.wall ? 1 : 0, 10, dt) : 0; const fore = this.hold > .01 && V(0, 0, 0).copy(g.fore).multiply(g.scale).add(a.set(0, -.05, 0)).applyQuaternion(g.quaternion).add(g.position);
+      const grab = (side, to, k) => { const m = side < 0 ? P.armL : P.armR, p0 = m.position.clone(), q0 = m.quaternion.clone(); this.arm(side, sh(side), to, 1); if (k < 1) { m.position.lerpVectors(p0, m.position.clone(), k); m.quaternion.copy(q0.slerp(m.quaternion.clone(), k)); } };
+      for (const side of [1, -1]) { const w = THREE.MathUtils.smoothstep(H * side, -.7, .1); free(side); if (fore && w < 1) grab(side, fore, this.hold); if (w > 0) grab(side, hr, w); }
     } else { free(1); free(-1); this.muzzle.copy(ch).multiplyScalar(sc).add(s.pos); }
     if (this.glass) { this.gm.uniforms.flash.value *= Math.exp(-dt * 13); this.lm.uniforms.c0.value.set(s.pos.x, s.pos.z); this.lm.uniforms.slosh.value.set(-this.lean.x * 1.1, -this.lean.z * 1.1); }
   }

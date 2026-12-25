@@ -8,11 +8,11 @@ const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), t3 = new THREE.Vector3
 
 export class Player {
   constructor(scene, game) {
-    this.g = game; this.rig = new Rig(scene, { mat: () => this.gel ||= gelMaterial(), gun: makeGun(2) }); this.guns = []; this.guns[2] = this.rig.gun; this.arm = 2;
+    this.hand = 1; /* mão da arma: 1 direita, -1 esquerda; vale também para as próximas partidas */ this.g = game; this.rig = new Rig(scene, { mat: () => this.gel ||= gelMaterial(), gun: makeGun(2) }); this.guns = []; this.guns[2] = this.rig.gun; this.arm = 2;
     // reservatório da arma mostra a água restante
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.inp = new THREE.Vector2(); this.cam = { side: .65, dist: 4.3, y: 0, fov: 72, roll: 0, shake: 0, pos: new THREE.Vector3() }; this.reset();
   }
-  reset() { this.pos.set(0, 5.3, 12); this.vel.set(0, 0, 0); Object.assign(this, { yaw: 0, pitch: -.05, hp: 100, water: 100, grounded: true, onWater: false, coyote: 0, buf: 0, jumps: 1, dashes: 2, dashT: 0, dashCd: 0, sliding: false, slopeV: 0, inv: 0, fireCd: 0, bombCd: 0, regen: 0, wet: 0, soak: 0, sunk: 0, depth: 0, gasp: 0, adrift: false, wjT: 0, gliding: false, peek: 0, flow: 0, dead: false, wall: null, wallCd: 0, wallLast: null, touch: null, touchT: 0 }); this.cam.y = this.pos.y; }
+  reset() { this.pos.set(0, 5.3, 12); this.vel.set(0, 0, 0); Object.assign(this, { yaw: 0, pitch: -.05, hp: 100, water: 100, grounded: true, onWater: false, coyote: 0, buf: 0, jumps: 1, dashes: 2, dashT: 0, dashCd: 0, sliding: false, slopeV: 0, inv: 0, fireCd: 0, bombCd: 0, regen: 0, wet: 0, soak: 0, sunk: 0, depth: 0, gasp: 0, adrift: false, wjT: 0, gliding: false, flow: 0, dead: false, wall: null, wallCd: 0, wallLast: null, touch: null, touchT: 0 }); this.cam.y = this.pos.y; }
   move(dt, I) {
     const v = this.vel, p = this.pos, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     // entrada analógica: teclas também aceleram/curvam suavemente
@@ -21,7 +21,7 @@ export class Player {
     if (I.jump) this.buf = .13; if (this.grounded) { this.coyote = .11; this.jumps = 1; }
     let sp = Math.hypot(v.x, v.z); const was = this.sliding; this.sliding = I.slide && this.grounded && !this.onWater && (was ? sp > 2 : sp > 4.5);
     if (this.sliding && !was && sp < 15) { const k = Math.min(15, sp + 4) / sp; v.x *= k; v.z *= k; this.g.audio.dash(); }
-    const max = (this.onWater ? SURF * (1 - .6 * this.sunk) : RUN) * (I.ads && this.grounded ? .6 : 1) * (Math.abs(this.peek) > .4 && this.grounded ? .75 : 1);
+    const max = (this.onWater ? SURF * (1 - .6 * this.sunk) : RUN) * (I.ads && this.grounded ? .6 : 1);
     this.wallRun(dt, I, wx / wl, wz / wl, mag, sp); sp = Math.hypot(v.x, v.z);
     if (this.wall) { /* wallRun já definiu a velocidade */ }
     else if (this.dashT > 0) { /* impulso mantém a velocidade */ }
@@ -75,7 +75,7 @@ export class Player {
   slope() { const p = this.pos, e = .4, y = p.y + .3; return { x: (groundAt(p.x - e, p.z, y).h - groundAt(p.x + e, p.z, y).h) / (2 * e), z: (groundAt(p.x, p.z - e, y).h - groundAt(p.x, p.z + e, y).h) / (2 * e) }; }
   update(dt, I) {
     this.yaw -= I.mx; this.pitch = clamp(this.pitch - I.my, -1.35, 1.3); const n = Math.max(1, Math.ceil(dt / .009)); for (let i = 0; i < n; i++) this.move(dt / n, i ? { ...I, jump: false, dash: false } : I);
-    this.peek = damp(this.peek, I.lean, 12, dt); const sp = Math.hypot(this.vel.x, this.vel.z), g = this.g;
+    if (I.hand) { this.hand = -this.hand; this.g.audio.swap(); } const sp = Math.hypot(this.vel.x, this.vel.z), g = this.g;
     this.flow = clamp(this.flow + ((sp > 9 ? .16 + (sp - 9) * .02 : -.14) + (this.grounded ? 0 : .03)) * dt, 0, 1);
     // terra: recarga constante. mar: enche muito mais rápido, mas o corpo vai afundando; submerso, ele se afoga
     this.regen -= dt; this.wet -= dt; const sea = this.onWater && this.grounded; if (sea) this.adrift = true; else if (this.grounded || this.wall) this.adrift = false; if (sea ? this.wet < 0 : this.regen < 0) this.water = Math.min(100, this.water + (sea ? 70 : 34) * dt);
@@ -86,7 +86,7 @@ export class Player {
     if (this.sliding && Math.random() < .6) g.fx.bubbles(this.pos, 1, 1.5, .09); if (this.gliding && Math.random() < .3) g.fx.bubbles(t1.copy(this.pos).setY(this.pos.y + 1), 1, .8);
     // normal da superfície sob os pés: terreno, plataforma ou cúpula
     const N = this.N ||= new THREE.Vector3(0, 1, 0); if (this.sphN && this.grounded) N.copy(contactN); else if (this.grounded && !this.onWater) { const q = this.slope(); N.set(clamp(q.x, -1, 1), 1, clamp(q.z, -1, 1)).normalize(); } else N.set(0, 1, 0);
-    this.rig.update(dt, { normal: N, pos: (this.rp ||= new THREE.Vector3()).copy(this.pos).setY(this.pos.y - this.depth), vel: this.vel, yaw: this.yaw, pitch: this.pitch, grounded: this.grounded || !!this.wall, wall: this.wall, slide: this.sliding, surf: this.onWater && sp > 1, peek: this.peek, groundY: this.wall ? null : this.sphN ? (x, z) => this.pos.y - ((x - this.pos.x) * N.x + (z - this.pos.z) * N.z) / N.y : (x, z) => groundAt(x, z, this.pos.y).h - this.depth, dash: this.dashT > 0, ready: I.ads || I.fire || this.fireCd > -.5, onStep: () => { g.audio.step(); if (this.wall && this.touch) this.wallRing(this.touch, 1.25, .5); } });
+    this.rig.update(dt, { normal: N, pos: (this.rp ||= new THREE.Vector3()).copy(this.pos).setY(this.pos.y - this.depth), vel: this.vel, yaw: this.yaw, pitch: this.pitch, grounded: this.grounded || !!this.wall, wall: this.wall, slide: this.sliding, surf: this.onWater && sp > 1, hand: this.hand, groundY: this.wall ? null : this.sphN ? (x, z) => this.pos.y - ((x - this.pos.x) * N.x + (z - this.pos.z) * N.z) / N.y : (x, z) => groundAt(x, z, this.pos.y).h - this.depth, dash: this.dashT > 0, ready: I.ads || I.fire || this.fireCd > -.5, onStep: () => { g.audio.step(); if (this.wall && this.touch) this.wallRing(this.touch, 1.25, .5); } });
     updateGun(this.rig.gun, dt, this.water, this.rig.lean, this.rig.kick);
   }
   // empurrões da câmera: recuo do tiro, tranco do impulso, mergulho no pouso
@@ -98,9 +98,9 @@ export class Player {
       const n = Math.ceil(dt / .008), h = dt / n; for (let i = 0; i < n; i++) { c.ov.addScaledVector(c.o, -75 * h).multiplyScalar(1 - 11 * h); c.o.addScaledVector(c.ov, h); for (const [a, k, d] of [['rb', 190, 19], ['rp', 240, 21], ['rr', 170, 16]]) { const q = a + 'v'; c[q] = (c[q] || 0) + (-(c[a] || 0) * k - (c[q] || 0) * d) * h; c[a] = (c[a] || 0) + c[q] * h; } } c.o.clampLength(0, .75);
       c.fk = (c.fk || 0) * Math.exp(-5.5 * dt); c.tr = damp(c.tr || 0, clamp(I.mx / Math.max(dt, .004), -6, 6), 7, dt); c.bt = (c.bt || 0) + dt * Math.hypot(v.x, v.z) * .95; c.bw = damp(c.bw || 0, this.grounded && !this.sliding && !this.onWater ? Math.min(1, Math.hypot(v.x, v.z) / 9) : 0, 8, dt);
     }
-    const c = this.cam, sp = Math.hypot(this.vel.x, this.vel.z), ads = I.ads, W = WEAPONS[this.arm]; this.scoped = !!(ads && W.luneta); c.sc = clamp((c.sc || 0) + (this.scoped ? dt / .2 : -dt / .13), 0, 1); const sc = c.sc * c.sc * (3 - 2 * c.sc); c.side = damp(c.side, this.wall ? (this.wall.side > 0 ? -1 : 1) : this.peek < -.3 ? -.95 : this.peek > .3 ? 1.25 : ads ? .55 : .68, 9, dt); c.dist = damp(c.dist, ads ? 2.1 : 4 + sp * .035, 9, dt);
+    const c = this.cam, sp = Math.hypot(this.vel.x, this.vel.z), ads = I.ads, W = WEAPONS[this.arm]; this.scoped = !!(ads && W.luneta); c.sc = clamp((c.sc || 0) + (this.scoped ? dt / .2 : -dt / .13), 0, 1); const sc = c.sc * c.sc * (3 - 2 * c.sc); c.side = damp(c.side, this.wall ? (this.wall.side > 0 ? -1 : 1) : (ads ? .55 : .68) * this.hand, 9, dt); c.dist = damp(c.dist, ads ? 2.1 : 4 + sp * .035, 9, dt);
     c.y = Math.abs(this.pos.y - c.y) > 4 ? this.pos.y - Math.sign(this.pos.y - c.y) * 4 : damp(c.y, this.pos.y - this.depth * .5, this.grounded ? 14 : 24, dt); c.fov = damp(c.fov, this.scoped ? W.luneta[this.zoomLv || 0].fov : ads ? W.zoom + 2 : 72 + Math.min(sp, 26) * .55, 8, dt); const mo = (c.motion ?? 1) * (ads ? .4 : 1); c.shake = Math.max(0, c.shake - dt * 2.2);
-    const right = -(this.vel.x * Math.cos(this.yaw) - this.vel.z * Math.sin(this.yaw)) * .0016; c.roll = damp(c.roll, -this.peek * .14 + right + (this.wall ? this.wall.side * .2 : 0) + clamp(c.tr, -5, 5) * .012 * mo, 9, dt);
+    const right = -(this.vel.x * Math.cos(this.yaw) - this.vel.z * Math.sin(this.yaw)) * .0016; c.roll = damp(c.roll, right + (this.wall ? this.wall.side * .2 : 0) + clamp(c.tr, -5, 5) * .012 * mo, 9, dt);
     cam.rotation.set(this.pitch + c.rp * mo, this.yaw, c.roll + c.rr * mo + Math.sin(c.bt) * .0035 * c.bw * mo, 'YXZ'); const piv = t1.set(this.pos.x, c.y + 1.62 + Math.abs(Math.sin(c.bt)) * .035 * c.bw * mo - (this.sliding ? .35 : 0), this.pos.z), rt = t2.set(Math.cos(this.yaw) * Math.sign(c.side), 0, -Math.sin(this.yaw) * Math.sign(c.side));
     const see = this.wall && !this.wall.c.tp ? this.wall.c : null; if (see) see.off = true; // câmera atravessa o vidro em que se corre
     piv.addScaledVector(rt, castWorld(piv, rt, Math.abs(c.side), .2, .1) * (1 - sc)); const back = t3.set(0, 0, 1).applyEuler(cam.rotation); const d = castWorld(piv, back, Math.max(1.4, c.dist + c.rb * mo + c.fk * .03 * mo), .22, .12); if (see) see.off = false; c.real = d < (c.real ?? d) ? d : damp(c.real ?? d, d, 8, dt); piv.addScaledVector(back, c.real * (1 - sc));
