@@ -1,0 +1,44 @@
+{
+  "name": "frutiger-aero-game",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "vite build && electron .",
+    "app": "vite build && electron-builder --linux AppImage"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "vite": "^8.4.6",
+    "three": "^0.188.0"
+  },
+  "main": "electron/main.cjs",
+  "description": "Shooter em terceira pessoa Frutiger Aero",
+  "author": "AeroSplash",
+  "build": {
+    "appId": "br.aerosplash.jogo",
+    "productName": "AeroSplash",
+    "files": [
+      "dist/**",
+      "electron/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "linux": {
+      "category": "Game",
+      "target": "AppImage",
+      "icon": "build/icon.png",
+      "syncDesktopName": true
+    },
+    "electronLanguages": [
+      "pt-BR",
+      "en-US"
+    ]
+  },
+  "desktopName": "aerosplash.desktop"
+}

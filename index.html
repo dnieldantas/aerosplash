@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AeroSplash</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <div id="cross"></div>
+  <div id="hit"></div>
+  <div class="glass" id="vitals">
+    <label>Energia <b id="hpn">100</b></label><div class="bar green"><span id="hp"></span></div>
+    <label>Água <b id="wtn">100</b></label><div class="bar blue"><span id="wt"></span></div>
+    <div id="ganho"></div>
+    <div id="dashes"><i></i><i></i><em>impulso</em></div>
+  </div>
+  <div class="glass" id="info"><div>Onda <b id="wave">1</b></div><div>Restam <b id="left">0</b></div><div>Pontos <b id="score">0</b></div></div>
+  <div id="flow"><b id="mult">x1</b><div class="bar blue"><span id="fl"></span></div><small>fluxo</small></div>
+  <div class="glass" id="boss" hidden><label id="bossn">GIGANTE DE VIDRO</label><div class="bar red"><span id="bosshp"></span></div></div>
+  <div class="glass" id="arms"></div>
+  <div id="msg"></div>
+  <div id="hurt"></div>
+</div>
+<div id="menu">
+  <div class="window">
+    <div class="title"><span id="mtitle">Bem-vindo</span></div>
+    <div class="body">
+      <h1>AeroSplash</h1>
+      <p id="mtext">Bonecos de vidro invadiram a ilha. Quebre todos e deixe a água fazer as flores voltarem.</p>
+      <button id="play">Jogar</button>
+      <button id="quit" hidden>Sair</button>
+      <dl>
+        <dt>WASD</dt><dd>correr (na água, você surfa)</dd>
+        <dt>Espaço</dt><dd>pular, pulo duplo, segure para planar</dd>
+        <dt>Parede</dt><dd>pule de lado numa torre, tanque ou cúpula para correr nela; Espaço salta para longe</dd>
+        <dt>Shift</dt><dd>impulso</dd>
+        <dt>C</dt><dd>deslizar (ganha velocidade na descida)</dd>
+        <dt>Clique</dt><dd>atirar (ou Enter); botão direito ou X mira</dd>
+        <dt>Setas</dt><dd>girar a câmera pelo teclado, bom para touchpad</dd>
+        <dt>1 a 6</dt><dd>trocar de arma (ou roda do mouse; na luneta, a roda muda o zoom)</dd>
+        <dt>Cruz verde</dt><dd>recupera energia; volta depois de um tempo</dd>
+        <dt>Q / E</dt><dd>inclinar para a esquerda ou direita</dd>
+        <dt>F</dt><dd>bolhão explosivo (também te arremessa)</dd>
+        <dt>Esc</dt><dd>pausar</dd>
+      </dl>
+      <label class="opt">Sensibilidade <input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
+      <label class="opt">Câmera viva <input id="cmove" type="range" min="0" max="1.5" step="0.1" value="1"></label>
+      <label class="opt">Desfoque <input id="mblur" type="range" min="0" max="1.5" step="0.1" value="1"></label>
+      <label class="opt">Volume <input id="vol" type="range" min="0" max="1" step="0.05" value="0.6"></label>
+    </div>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

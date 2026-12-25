@@ -1,0 +1,27 @@
+# AeroSplash
+
+Shooter em terceira pessoa com estética Frutiger Aero. Three.js + Electron, tudo gerado por código.
+
+- `npm run dev`: desenvolvimento no navegador, com recarga automática
+- `npm start`: compila e abre como aplicativo
+- `npm run app`: gera `release/AeroSplash-<versão>.AppImage`
+
+`F11` alterna tela cheia. O argumento `--janela` abre em janela.
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `src/world.js` | terreno, mar, céu, cenário, colisão |
+| `src/glass.js` | vidro que racha, líquido, gotas, poças, cacos, tanques |
+| `src/rig.js` | corpo flutuante animado por código |
+| `src/weapons.js` | seis armas de água: modelos, atributos e miniaturas |
+| `src/fluid.js` | água que escorre, tanques, jatos, ondulações do mar |
+| `src/rings.js` | anéis de energia |
+| `src/aa.js` | suavização de serrilhado |
+| `src/pickups.js` | itens de cura |
+| `src/scope.js` | luneta física da Íris |
+| `src/reticles.js` | retícula de cada arma |
+| `src/player.js` | movimento e câmera |
+| `src/enemies.js` | comportamento dos inimigos de vidro |
+| `src/foes.js` | tipos de inimigo, armas deles e montagem das ondas |
+| `src/main.js` | entrada, tiro, ondas, HUD |
+| `electron/main.cjs` | janela do aplicativo |

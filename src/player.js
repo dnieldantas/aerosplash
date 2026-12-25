@@ -1,0 +1,107 @@
+import * as THREE from 'three';
+import { Rig, gelMaterial } from './rig.js';
+import { WEAPONS, makeGun, updateGun } from './weapons.js';
+import { WORLD_R, castWorld, contactN, groundAt, pads, resolve, wallAt } from './world.js';
+
+const RUN = 10.5, SURF = 16, damp = (x, y, k, dt) => x + (y - x) * (1 - Math.exp(-k * dt)), clamp = THREE.MathUtils.clamp;
+const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), t3 = new THREE.Vector3(), RAD = .4, H = 1.9;
+
+export class Player {
+  constructor(scene, game) {
+    this.g = game; this.rig = new Rig(scene, { mat: () => this.gel ||= gelMaterial(), gun: makeGun(2) }); this.guns = []; this.guns[2] = this.rig.gun; this.arm = 2;
+    // reservatório da arma mostra a água restante
+    this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.inp = new THREE.Vector2(); this.cam = { side: .65, dist: 4.3, y: 0, fov: 72, roll: 0, shake: 0, pos: new THREE.Vector3() }; this.reset();
+  }
+  reset() { this.pos.set(0, 5.3, 12); this.vel.set(0, 0, 0); Object.assign(this, { yaw: 0, pitch: -.05, hp: 100, water: 100, grounded: true, onWater: false, coyote: 0, buf: 0, jumps: 1, dashes: 2, dashT: 0, dashCd: 0, sliding: false, slopeV: 0, inv: 0, fireCd: 0, bombCd: 0, regen: 0, wet: 0, wjT: 0, gliding: false, peek: 0, flow: 0, dead: false, wall: null, wallCd: 0, wallLast: null, touch: null, touchT: 0 }); this.cam.y = this.pos.y; }
+  move(dt, I) {
+    const v = this.vel, p = this.pos, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+    // entrada analógica: teclas também aceleram/curvam suavemente
+    this.inp.x = damp(this.inp.x, I.x, 13, dt); this.inp.y = damp(this.inp.y, I.y, 13, dt); const mag = Math.min(1, this.inp.length()), wx = mag > .02 ? (cy * this.inp.x + sy * this.inp.y) : 0, wz = mag > .02 ? (-sy * this.inp.x + cy * this.inp.y) : 0, wl = Math.hypot(wx, wz) || 1;
+    this.coyote -= dt; this.buf -= dt; this.dashT -= dt; this.inv -= dt; if (this.dashes < 2 && (this.dashCd -= dt) <= 0) { this.dashes++; this.dashCd = 1.1; }
+    if (I.jump) this.buf = .13; if (this.grounded) { this.coyote = .11; this.jumps = 1; }
+    let sp = Math.hypot(v.x, v.z); const was = this.sliding; this.sliding = I.slide && this.grounded && !this.onWater && (was ? sp > 2 : sp > 4.5);
+    if (this.sliding && !was && sp < 15) { const k = Math.min(15, sp + 4) / sp; v.x *= k; v.z *= k; this.g.audio.dash(); }
+    const max = (this.onWater ? SURF : RUN) * (I.ads && this.grounded ? .6 : 1) * (Math.abs(this.peek) > .4 && this.grounded ? .75 : 1);
+    this.wallRun(dt, I, wx / wl, wz / wl, mag, sp); sp = Math.hypot(v.x, v.z);
+    if (this.wall) { /* wallRun já definiu a velocidade */ }
+    else if (this.dashT > 0) { /* impulso mantém a velocidade */ }
+    else if (this.sliding) { const n = this.slope(); v.x += n.x * 26 * dt; v.z += n.z * 26 * dt; v.x += wx / wl * mag * 7 * dt; v.z += wz / wl * mag * 7 * dt; const k = Math.exp(-.45 * dt); v.x *= k; v.z *= k; }
+    else {
+      const ts = Math.max(max * mag, mag > .3 && !I.ads ? sp - (this.grounded ? 7 : 1.5) * dt : 0), k = this.grounded ? (this.onWater ? 2.6 : mag > .1 ? 8.5 : 10) : mag > .1 ? (this.wjT > 0 ? .5 : 2.6) : .25; this.wjT -= dt;
+      v.x = damp(v.x, wx / wl * ts, k, dt); v.z = damp(v.z, wz / wl * ts, k, dt);
+    }
+    if (I.dash && this.dashes > 0 && this.dashT <= 0) { this.endWall(.3); if (this.dashes === 2) this.dashCd = 1.1; this.dashes--; this.dashT = .16; this.inv = Math.max(this.inv, .22); const dx = mag > .1 ? wx / wl : -sy, dz = mag > .1 ? wz / wl : -cy, s = Math.max(24, sp + 6); v.x = dx * s; v.z = dz * s; v.y = Math.max(v.y, this.grounded ? 0 : 2); this.g.audio.dash(); this.g.fx.bubbles(t1.copy(p).setY(p.y + 1), 14, 3); this.endDash = true; this.g.fx.rings.add(p.x, p.y + .95, p.z, dx, 0, dz, 1.7, .45, 1); this.punchCam(0, 0, 13); this.cam.dash = 1; }
+    if (this.endDash && this.dashT <= 0) { this.endDash = false; const s = Math.hypot(v.x, v.z), c = 16; if (s > c) { v.x *= c / s; v.z *= c / s; } }
+    if (this.buf > 0 && !this.grounded && this.coyote <= 0 && this.touchT > 0) this.wallJump(wx / wl * mag, wz / wl * mag);
+    if (this.buf > 0 && (this.coyote > 0 || this.jumps > 0)) { const air = this.coyote <= 0; if (air) this.jumps--; v.y = 10.8 + Math.max(0, this.slopeV) * .7; this.buf = this.coyote = 0; this.grounded = false; this.dashT = 0; this.rig.land(-1.2); this.g.audio.jump(+air); if (air) { this.g.fx.bubbles(p, 12, 2.5); this.g.fx.rings.add(p.x, p.y + .05, p.z, 0, 1, 0, 1.3, .4, 1); } }
+    this.gliding = !this.grounded && !this.wall && I.jumpHeld && v.y < -2.5 && this.jumps === 0; if (!this.grounded && !this.wall) { v.y -= (I.jumpHeld && v.y > 0 ? 21 : 29) * dt; if (this.gliding) v.y = Math.max(v.y, damp(v.y, -3, 9, dt)); if (this.dashT > 0) v.y = Math.max(v.y, -1); }
+    const r = Math.hypot(p.x, p.z); if (r > WORLD_R) { v.x -= p.x / r * 60 * dt; v.z -= p.z / r * 60 * dt; }
+    const oy = p.y, fall = v.y; let onSph = false; for (let i = 0, n = Math.max(1, Math.ceil(v.length() * dt / .5)); i < n; i++) { p.addScaledVector(v, dt / n); onSph = resolve(p, v, RAD, H); } const gr = groundAt(p.x, p.z, Math.max(p.y, oy)), wasG = this.grounded;
+    if (this.wall) { const k = wallAt(p, 1.2, this.wall.c); if (k) { const pull = (k.gap - RAD - .01) * Math.min(1, dt * 25); p.x -= k.nx * pull; p.z -= k.nz * pull; } }
+    if (v.y <= .01 && (p.y <= gr.h || (wasG && p.y - gr.h < .4 && this.coyote > .05))) {
+      this.slopeV = wasG ? damp(this.slopeV, (gr.h - oy) / dt, 20, dt) : 0; p.y = gr.h; v.y = 0; this.grounded = true; this.sphN = false; this.onWater = gr.water;
+      if (!wasG) { this.rig.land(clamp(-fall * .16, .5, 4)); if (fall < -5) this.punchCam(0, -Math.min(.05, -fall * .0022)); this.g.audio.land(); if (fall < -11 && !gr.water) { const q = this.slope(); this.g.fx.rings.add(p.x + q.x * .12, p.y + .13, p.z + q.z * .12, q.x, 1, q.z, 1 + Math.min(1.6, -fall * .06), .55); } if (gr.water) { this.g.fx.splash(p, 40, 4, .1); } }
+    } else { this.grounded = onSph && v.y <= 0; this.sphN = this.grounded; this.onWater = false; if (p.y < gr.h) p.y = gr.h; }
+    for (const k of pads) if (Math.hypot(p.x - k.x, p.z - k.z) < k.r && p.y - k.y < .7 && p.y >= k.y - .3 && v.y <= 1) { v.y = 25; this.grounded = false; this.coyote = 0; this.jumps = 1; k.k = 1; k.sv = -11; this.g.fx.rings.add(k.x, k.y + .5, k.z, 0, 1, 0, 2.6, .5, 1); this.rig.land(-3); this.g.audio.pad(); this.g.fx.bubbles(p, 24, 5); }
+  }
+  endWall(cd = .25) { if (!this.wall) return; this.wallLast = this.wall.c; this.wallCd = cd; this.wall = null; }
+  wallRun(dt, I, wx, wz, mag, sp) {
+    const v = this.vel, p = this.pos; this.wallCd -= dt; this.touchT -= dt;
+    if (this.grounded || this.dashT > 0 || I.slide) return this.endWall();
+    const w = this.wall, k = wallAt(p, w ? 1.3 : RAD + .32, w?.c);
+    if (k) { this.touch = k; this.touchT = .15; }
+    if (!w) {
+      if (!k || (k.c === this.wallLast && this.wallCd > 0) || mag < .3 || p.y - groundAt(p.x, p.z, p.y).h < .5) return;
+      const along = v.x * -k.nz + v.z * k.nx, into = -(wx * k.nx + wz * k.nz); // precisa ir de lado e contra a parede
+      if (Math.abs(along) < 3 || into < -.35 || v.y < -14) return;
+      this.wall = { c: k.c, s: Math.sign(along), t: 0, sp: Math.max(Math.abs(along), sp * .9), ix: this.inp.x, iy: this.inp.y }; v.y = clamp(v.y, 2.5, 8); this.jumps = 1; this.gliding = false; this.g.audio.dash(); this.g.fx.splash(t1.copy(p).setY(p.y + .3), 8, 2, .05);
+      return this.wallRun(0, I, wx, wz, mag, sp);
+    }
+    w.t += dt;
+    if (!k) { v.y = Math.max(v.y, 5); return this.endWall(.4); } // passou do topo: impulso para subir
+    // sai ao soltar as teclas ou inverter a direção, sem depender da câmera
+    if (mag < .25 || this.inp.x * w.ix + this.inp.y * w.iy < -.1 || w.t > 2.4) return this.endWall(.5);
+    const top = Math.min(13, 6 + Math.abs(k.r) * 2.2); w.sp = damp(w.sp, top, w.sp > top ? 1.2 : 3, dt);
+    v.x = -k.nz * w.s * w.sp; v.z = k.nx * w.s * w.sp; v.y = w.t < .9 ? damp(v.y, 3.2, 3, dt) : Math.max(-5, v.y - 6.5 * dt);
+    const room = (k.c.s ? k.c.y + k.c.r * .5 : k.c.y1 - .45) - (p.y + 1); v.y = Math.min(v.y, Math.max(-4, room * 6)); // perto da borda, nivela em vez de passar do topo
+    w.nx = k.nx; w.nz = k.nz; w.side = -(k.nx * Math.cos(this.yaw) - k.nz * Math.sin(this.yaw));
+    if (!I.fire && !I.ads) this.yaw -= w.s * clamp(w.sp / k.r, -2.2, k.c.tp ? 2.8 : 2.2) * dt; // a câmera acompanha a curva, com limite
+  }
+  wallRing(k, r, d) { const p = this.pos, g = k.gap ?? .4; this.g.fx.rings.add(p.x - k.nx * (g - .1), p.y + .35, p.z - k.nz * (g - .1), k.nx, 0, k.nz, r, d); }
+  wallJump(wx, wz) {
+    this.wallRing(this.touch, 2, .6); const k = this.touch, v = this.vel, w = this.wall, tx = w ? v.x : v.x * .4, tz = w ? v.z : v.z * .4; v.x = tx * .9 + k.nx * 8.5 + wx * 2; v.z = tz * .9 + k.nz * 8.5 + wz * 2; v.y = 11;
+    this.wjT = .55; this.endWall(.35); this.wallLast = k.c; this.wallCd = .35; this.touchT = 0; this.buf = 0; this.jumps = 1; this.dashes = Math.min(2, this.dashes + 1); this.flow = Math.min(1, this.flow + .06); this.rig.land(-2); this.g.audio.jump(1.5); this.punchCam(.12, .012, 7); this.g.fx.splash(t1.copy(this.pos).setY(this.pos.y + .4), 14, 3.5, .06); this.g.fx.bubbles(this.pos, 8, 2.5);
+  }
+  slope() { const p = this.pos, e = .4, y = p.y + .3; return { x: (groundAt(p.x - e, p.z, y).h - groundAt(p.x + e, p.z, y).h) / (2 * e), z: (groundAt(p.x, p.z - e, y).h - groundAt(p.x, p.z + e, y).h) / (2 * e) }; }
+  update(dt, I) {
+    this.yaw -= I.mx; this.pitch = clamp(this.pitch - I.my, -1.35, 1.3); const n = Math.max(1, Math.ceil(dt / .009)); for (let i = 0; i < n; i++) this.move(dt / n, i ? { ...I, jump: false, dash: false } : I);
+    this.peek = damp(this.peek, I.lean, 12, dt); const sp = Math.hypot(this.vel.x, this.vel.z), g = this.g;
+    this.flow = clamp(this.flow + ((sp > 9 ? .16 + (sp - 9) * .02 : -.14) + (this.grounded ? 0 : .03)) * dt, 0, 1);
+    this.regen -= dt; this.wet -= dt; if (this.onWater && this.wet < 0) this.water += 70 * dt; else if (this.regen < 0) this.water += 15 * dt; this.water = Math.min(100, this.water); if (this.onWater) this.hp = Math.min(100, this.hp + 3 * dt);
+    if (this.onWater && sp > 4) for (let i = 0; i < 6; i++) g.fx.drops.add(t1.copy(this.pos).add(t3.set((Math.random() - .5) * .5, .05, (Math.random() - .5) * .5)), t2.set(-this.vel.x * .15 + (Math.random() - .5) * 4, 1.5 + Math.random() * sp * .2, -this.vel.z * .15 + (Math.random() - .5) * 4), .02 + Math.random() * .05, 1);
+    if (this.wall && Math.random() < .7) g.fx.drops.add(t1.set(this.pos.x - this.wall.nx * .35, this.pos.y + .15, this.pos.z - this.wall.nz * .35), t2.set(this.wall.nx * 1.5 - this.vel.x * .1, 1 + Math.random() * 1.5, this.wall.nz * 1.5 - this.vel.z * .1), .025 + Math.random() * .035, 1);
+    if (this.sliding && Math.random() < .6) g.fx.bubbles(this.pos, 1, 1.5, .09); if (this.gliding && Math.random() < .3) g.fx.bubbles(t1.copy(this.pos).setY(this.pos.y + 1), 1, .8);
+    // normal da superfície sob os pés: terreno, plataforma ou cúpula
+    const N = this.N ||= new THREE.Vector3(0, 1, 0); if (this.sphN && this.grounded) N.copy(contactN); else if (this.grounded && !this.onWater) { const q = this.slope(); N.set(clamp(q.x, -1, 1), 1, clamp(q.z, -1, 1)).normalize(); } else N.set(0, 1, 0);
+    this.rig.update(dt, { normal: N, pos: this.pos, vel: this.vel, yaw: this.yaw, pitch: this.pitch, grounded: this.grounded || !!this.wall, wall: this.wall, slide: this.sliding, surf: this.onWater && sp > 1, peek: this.peek, groundY: this.wall ? null : this.sphN ? (x, z) => this.pos.y - ((x - this.pos.x) * N.x + (z - this.pos.z) * N.z) / N.y : (x, z) => groundAt(x, z, this.pos.y).h, dash: this.dashT > 0, ready: I.ads || I.fire || this.fireCd > -.5, onStep: () => { g.audio.step(); if (this.wall && this.touch) this.wallRing(this.touch, 1.25, .5); } });
+    updateGun(this.rig.gun, dt, this.water, this.rig.lean, this.rig.kick);
+  }
+  // empurrões da câmera: recuo do tiro, tranco do impulso, mergulho no pouso
+  punchCam(back, up, fov = 0, roll = 0) { const c = this.cam; c.rb = (c.rb || 0) + back; c.rp = (c.rp || 0) + up; c.fk = Math.max(c.fk || 0, fov); c.rr = (c.rr || 0) + roll; }
+  pick(i) { i = (i + WEAPONS.length) % WEAPONS.length; if (i === this.arm) return; this.arm = i; this.rig.setGun(this.guns[i] ||= makeGun(i)); this.fireCd = Math.max(this.fireCd, .22); this.burst = 0; this.g.audio.swap(); this.g.onPick?.(i); }
+  camera(dt, cam, I) {
+    { // inércia: a câmera é uma massa presa por mola ao personagem; fica para trás na arrancada e passa do ponto na freada
+      const c = this.cam, v = this.vel; c.o ||= new THREE.Vector3(); c.ov ||= new THREE.Vector3(); c.pv ||= v.clone(); const m = c.motion ?? 1; t1.subVectors(v, c.pv).clampLength(0, 14); c.pv.copy(v); c.ov.x -= t1.x * .2 * m; c.ov.z -= t1.z * .2 * m; c.ov.y -= t1.y * .1 * m;
+      const n = Math.ceil(dt / .008), h = dt / n; for (let i = 0; i < n; i++) { c.ov.addScaledVector(c.o, -75 * h).multiplyScalar(1 - 11 * h); c.o.addScaledVector(c.ov, h); for (const [a, k, d] of [['rb', 190, 19], ['rp', 240, 21], ['rr', 170, 16]]) { const q = a + 'v'; c[q] = (c[q] || 0) + (-(c[a] || 0) * k - (c[q] || 0) * d) * h; c[a] = (c[a] || 0) + c[q] * h; } } c.o.clampLength(0, .75);
+      c.fk = (c.fk || 0) * Math.exp(-5.5 * dt); c.tr = damp(c.tr || 0, clamp(I.mx / Math.max(dt, .004), -6, 6), 7, dt); c.bt = (c.bt || 0) + dt * Math.hypot(v.x, v.z) * .95; c.bw = damp(c.bw || 0, this.grounded && !this.sliding && !this.onWater ? Math.min(1, Math.hypot(v.x, v.z) / 9) : 0, 8, dt);
+    }
+    const c = this.cam, sp = Math.hypot(this.vel.x, this.vel.z), ads = I.ads, W = WEAPONS[this.arm]; this.scoped = !!(ads && W.luneta); c.sc = clamp((c.sc || 0) + (this.scoped ? dt / .2 : -dt / .13), 0, 1); const sc = c.sc * c.sc * (3 - 2 * c.sc); c.side = damp(c.side, this.wall ? (this.wall.side > 0 ? -1 : 1) : this.peek < -.3 ? -.95 : this.peek > .3 ? 1.25 : ads ? .55 : .68, 9, dt); c.dist = damp(c.dist, ads ? 2.1 : 4 + sp * .035, 9, dt);
+    c.y = Math.abs(this.pos.y - c.y) > 4 ? this.pos.y - Math.sign(this.pos.y - c.y) * 4 : damp(c.y, this.pos.y, this.grounded ? 14 : 24, dt); c.fov = damp(c.fov, this.scoped ? W.luneta[this.zoomLv || 0].fov : ads ? W.zoom + 2 : 72 + Math.min(sp, 26) * .55, 8, dt); const mo = (c.motion ?? 1) * (ads ? .4 : 1); c.shake = Math.max(0, c.shake - dt * 2.2);
+    const right = -(this.vel.x * Math.cos(this.yaw) - this.vel.z * Math.sin(this.yaw)) * .0016; c.roll = damp(c.roll, -this.peek * .14 + right + (this.wall ? this.wall.side * .2 : 0) + clamp(c.tr, -5, 5) * .012 * mo, 9, dt);
+    cam.rotation.set(this.pitch + c.rp * mo, this.yaw, c.roll + c.rr * mo + Math.sin(c.bt) * .0035 * c.bw * mo, 'YXZ'); const piv = t1.set(this.pos.x, c.y + 1.62 + Math.abs(Math.sin(c.bt)) * .035 * c.bw * mo - (this.sliding ? .35 : 0), this.pos.z), rt = t2.set(Math.cos(this.yaw) * Math.sign(c.side), 0, -Math.sin(this.yaw) * Math.sign(c.side));
+    const see = this.wall && !this.wall.c.tp ? this.wall.c : null; if (see) see.off = true; // câmera atravessa o vidro em que se corre
+    piv.addScaledVector(rt, castWorld(piv, rt, Math.abs(c.side), .2, .1) * (1 - sc)); const back = t3.set(0, 0, 1).applyEuler(cam.rotation); const d = castWorld(piv, back, Math.max(1.4, c.dist + c.rb * mo + c.fk * .03 * mo), .22, .12); if (see) see.off = false; c.real = d < (c.real ?? d) ? d : damp(c.real ?? d, d, 8, dt); piv.addScaledVector(back, c.real * (1 - sc));
+    { const L = c.o.length() * mo; if (L > .005) { const w = t2.copy(c.o).normalize(); piv.addScaledVector(w, castWorld(piv, w, L, .2, .1)); } }
+    const s = c.shake * c.shake * .25; cam.position.copy(piv).add(t2.set((Math.random() - .5) * s, (Math.random() - .5) * s, (Math.random() - .5) * s)); { const f = c.fov + c.fk * mo; if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); } } cam.updateMatrixWorld(); this.rig.root.visible = c.real * (1 - sc) > .75;
+  }
+}
