@@ -71,14 +71,20 @@ export class Rig {
     this.sp = { torso: new Spring(210, 15, .018), head: new Spring(120, 9, .03), armL: new Spring(85, 7, .042), armR: new Spring(150, 12, .02), legL: new Spring(260, 20, .012), legR: new Spring(260, 20, .012) };
     this.nrm = V(0, 1, 0); this.feet = [-1, 1].map(side => ({ side, x: 0, z: 0, fx: 0, fz: 0, t: 1, dur: .2, h: 0, init: false })); this.pvy = 0; this.pyaw = o.yaw || 0; this.turn = 0;
   }
+  // na prancha o corpo fica de lado, pés no eixo dela. À frente vai o pé da mão da arma; se a mira ficar às costas, ele troca de base
+  stance(dt, s) {
+    const B = s.board, k = B ? B.k : 0; this.bd = k; if (k < .01) { this.st = 0; return; } const quer = Math.sign(s.hand || 1), face = L => Math.cos(angDiff(B.yaw + L * Math.PI / 2, s.yaw)); if (!this.st) this.lado = this.st = quer;
+    if (face(this.lado) < -.3) this.lado = -this.lado; else if (this.lado !== quer && face(quer) > -.05) this.lado = quer; this.st = damp(this.st, this.lado, 9, dt) || 1e-3; this.bh = B.yaw + this.st * Math.PI / 2;
+  }
   setGun(g) { this.gun?.removeFromParent(); this.gun = g; this.root.add(g); this.swap = 1; }
   land(k) { this.sv -= k; this.fv = (this.fv || 0) + (k > 0 ? k * 2.6 : k * .9); }
-  update(dt, s) { // s: pos, vel, yaw, pitch, grounded, slide, surf, hand (1 direita, -1 esquerda), groundY(x,z)
+  update(dt, s) { // s: pos, vel, yaw, pitch, grounded, slide, surf, hand (1 direita, -1 esquerda), board (prancha: k, yaw, roll, pitch, y), groundY(x,z)
     const P = this.parts, sc = this.scale, vx = s.vel.x / sc, vz = s.vel.z / sc, sp = Math.hypot(vx, vz);
     this.root.position.copy(s.pos); this.air = damp(this.air, s.grounded ? 0 : 1, 12, dt); this.slide = damp(this.slide, s.slide ? 1 : 0, 11, dt); this.surf = damp(this.surf, s.surf ? 1 : 0, 8, dt); this.hs = damp(this.hs, s.hand || 1, 11, dt); this.walk = damp(this.walk, Math.min(sp / 3, 1), 12, dt);
     this.wall = damp(this.wall, s.wall ? 1 : 0, 12, dt); if (s.wall) this.wn.set(s.wall.nx, 0, s.wall.nz);
     // inércia: toda mudança de velocidade (arrancar, frear, virar, pousar) sacode as peças
     const vy = s.vel.y / sc, K = V(vx - this.pv.x, THREE.MathUtils.clamp(vy - this.pvy, -14, 14), vz - this.pv.z).clampLength(0, 16); this.pvy = vy; for (const k in this.sp) { this.sp[k].kick(K.x, K.y, K.z); this.sp[k].step(dt); }
+    this.stance(dt, s); const bd = this.bd, bank = bd * (s.board?.roll || 0);
     const dyaw = angDiff(this.pyaw, s.yaw); this.pyaw = s.yaw; this.turn = damp(this.turn, THREE.MathUtils.clamp(dyaw / Math.max(dt, .004), -8, 8), 10, dt);
     this.nrm.lerp(s.normal && s.grounded ? s.normal : UP, 1 - Math.exp(-10 * dt)).normalize(); const nr = this.nrm;
     // aceleração -> inclinação do corpo
@@ -90,9 +96,9 @@ export class Rig {
     // dobra do tronco: pousar joga o corpo para a frente e ele se recompõe; saltar estica
     this.fv = (this.fv || 0) + (-(this.fold || 0) * 120 - (this.fv || 0) * 13) * dt; this.fold = THREE.MathUtils.clamp((this.fold || 0) + this.fv * dt, -.3, .85); this.dsh = damp(this.dsh || 0, s.dash ? 1 : 0, s.dash ? 32 : 7, dt);
     // quadril acompanha a direção real; andando para trás ele vira pelo outro lado
-    let want = s.yaw; if (sp > .6) { let r = angDiff(s.yaw, Math.atan2(-vx, -vz)); if (Math.abs(r) > 1.85) r = angDiff(0, r + Math.PI); want = s.yaw + r * .72; }
-    this.hip += angDiff(this.hip, want) * (1 - Math.exp(-11 * dt)); this.tor += angDiff(this.tor, s.yaw + angDiff(s.yaw, this.hip) * .18) * (1 - Math.exp(-20 * dt));
-    const dx = sp > .1 ? vx / sp : 0, dz = sp > .1 ? vz / sp : 0, hc = Math.cos(this.hip), hs = Math.sin(this.hip), t = this.time = (this.time || 0) + dt, free0 = Math.max(this.air, this.slide, this.surf), ground = 1 - this.air;
+    let want = s.yaw; if (sp > .6) { let r = angDiff(s.yaw, Math.atan2(-vx, -vz)); if (Math.abs(r) > 1.85) r = angDiff(0, r + Math.PI); want = s.yaw + r * .72; } if (bd > .3) want = this.bh;
+    this.hip += angDiff(this.hip, want) * (1 - Math.exp(-11 * dt)); this.tor += angDiff(this.tor, bd > .3 ? this.bh + THREE.MathUtils.clamp(angDiff(this.bh, s.yaw), -1.6, 1.6) * .5 : s.yaw + angDiff(s.yaw, this.hip) * .18) * (1 - Math.exp(-20 * dt));
+    const dx = sp > .1 ? vx / sp : 0, dz = sp > .1 ? vz / sp : 0, hc = Math.cos(this.hip), hs = Math.sin(this.hip), t = this.time = (this.time || 0) + dt, free0 = Math.max(this.air, this.slide, this.surf, bd), ground = 1 - this.air;
     // passos: o pé fica preso ao mundo até ficar longe de onde o corpo precisa dele
     const reach = Math.min(.1 + sp * .062, .68), dur = THREE.MathUtils.clamp(.3 - sp * .015, .145, .3); let up2 = 0, shift = 0;
     for (const F of this.feet) {
@@ -104,9 +110,10 @@ export class Rig {
     }
     this.shift = damp(this.shift || 0, shift, 14, dt); const gait = this.walk * (1 - free0), climb = -(nr.x * dx + nr.z * dz);
     const bob = up2 * .32 * (1 - free0);
-    const hipY = .64 + bob + this.squash - this.slide * .34 - this.surf * .08 - Math.min(sp, 14) * .007 * ground - Math.abs(climb) * .12 + Math.sin(t * 2.1) * .012;
+    const hipY = .64 + bob + this.squash - this.slide * .34 - this.surf * .08 - bd * .07 - Math.abs(bank) * .22 + bd * (s.board?.y || 0) - Math.min(sp, 14) * .007 * ground * (1 - bd * .75) - Math.abs(climb) * .12 + Math.sin(t * 2.1) * .012;
     const T = c.set(this.lean.x, 0, this.lean.z).multiplyScalar(1 - .5 * this.slide); if (sp > .1) { T.x -= vx / sp * .55 * this.slide; T.z -= vz / sp * .55 * this.slide; } T.x += this.wn.x * this.wall * .85 + dx * this.dsh * .7 + fx * this.fold; T.z += this.wn.z * this.wall * .85 + dz * this.dsh * .7 + fz * this.fold;
-    T.x += nr.x * .55 + dx * climb * .5 + rx * this.shift * .035 * ground; T.z += nr.z * .55 + dz * climb * .5 + rz * this.shift * .035 * ground; T.x += rx * this.turn * sp * -.004; T.z += rz * this.turn * sp * -.004;
+    T.x += nr.x * .55 + dx * climb * .5 + rx * this.shift * .035 * ground; T.z += nr.z * .55 + dz * climb * .5 + rz * this.shift * .035 * ground; T.x += rx * this.turn * sp * -.004 * (1 - bd); T.z += rz * this.turn * sp * -.004 * (1 - bd);
+    if (bd > .01) { const by = s.board.yaw, m = 1 - bd * .82; T.x = T.x * m - Math.cos(by) * bank * .95 - hs * .16 * bd; T.z = T.z * m + Math.sin(by) * bank * .95 - hc * .16 * bd; } // tronco ereto, peito um pouco à frente; na curva o corpo todo deita para dentro
     const tl = Math.min(T.length(), 1.2); if (tl > 1e-4) q.setFromAxisAngle(a.set(T.z, 0, -T.x).normalize(), tl); else q.identity();
     const pel = this.pel ||= V(), ch = this.ch ||= V(); pel.set(-T.x * .22 + hc * this.shift * .03 * ground, hipY, -T.z * .22 - hs * this.shift * .03 * ground).addScaledVector(this.wn, this.wall * .14).add(this.sp.torso.o);
     P.torso.position.copy(pel); P.torso.quaternion.copy(q).multiply(qy.setFromAxisAngle(UP, this.tor + (this.feet[1].x - this.feet[0].x) * 0 + this.shift * .09 * gait)); this.sp.torso.squash(P.torso, 1 + this.squash * .4 + THREE.MathUtils.clamp(vy * .006, -.08, .08));
@@ -115,14 +122,14 @@ export class Rig {
     P.head.position.set(-this.lean.x * .12, .985 - this.squash * .3 + Math.sin(t * 2.1 - .8) * .012, -this.lean.z * .12).applyQuaternion(q).add(pel).add(this.sp.head.o); this.sp.head.squash(P.head); P.head.quaternion.identity().slerp(q, .35).multiply(qy.setFromAxisAngle(UP, s.yaw)).multiply(qy.setFromAxisAngle(a.set(1, 0, 0), s.pitch * .6));
     // pernas: peças rígidas que flutuam entre o pé (na passada) e o quadril
     for (const side of [-1, 1]) {
-      const F = this.feet[side < 0 ? 0 : 1], tgt = side < 0 ? this.fL : this.fR, name = side < 0 ? 'legL' : 'legR', leg = P[name], sw = 1 - free0, w = .19 + .12 * this.surf;
+      const F = this.feet[side < 0 ? 0 : 1], tgt = side < 0 ? this.fL : this.fR, name = side < 0 ? 'legL' : 'legR', leg = P[name], sw = 1 - free0, w = .19 + .12 * this.surf * (1 - bd) + .19 * bd;
       let tx = (F.x - s.pos.x) / sc * sw + hc * w * side * free0, tz = (F.z - s.pos.z) / sc * sw - hs * w * side * free0, ty = F.h * sw;
-      if (ground > .3) ty += (s.groundY ? THREE.MathUtils.clamp((s.groundY(s.pos.x + tx * sc, s.pos.z + tz * sc) - s.pos.y) / sc, -.45, .5) : 0) * ground * (1 - this.surf);
+      if (ground > .3) ty += (s.groundY ? THREE.MathUtils.clamp((s.groundY(s.pos.x + tx * sc, s.pos.z + tz * sc) - s.pos.y) / sc, -.45, .5) : 0) * ground * (1 - Math.max(this.surf, bd)); if (bd > .01) ty += bd * (.1 + s.board.y + Math.sin(s.board.pitch) * side * this.st * w);
       const up = THREE.MathUtils.clamp(s.vel.y / sc * .018, -.2, .2);
       tx += this.air * (-vx * .02 + fx * side * .13); tz += this.air * (-vz * .02 + fz * side * .13); ty += this.air * (.02 + side * .09 - up * .4 + Math.max(0, up) * .9 * (side > 0 ? 1.5 : .5)); // sobe encolhendo um joelho, desce esticando
       tx -= dx * this.dsh * .6; tz -= dz * this.dsh * .6; ty += this.dsh * (.34 + side * .08);
       tx += this.slide * dx * (.55 + side * .1); tz += this.slide * dz * (.55 + side * .1); ty += this.slide * (.08 + (side > 0 ? .08 : 0));
-      tx += this.surf * (hs * -side * .16); tz += this.surf * (hc * -side * .16);
+      tx += this.surf * (1 - bd) * (hs * -side * .16); tz += this.surf * (1 - bd) * (hc * -side * .16);
       // na parede os pés pisam na superfície e o corpo pende para fora
       tx += this.wn.x * this.wall * F.h * .8; tz += this.wn.z * this.wall * F.h * .8; ty += this.wall * (.26 + side * .05);
       const k = 1 - Math.exp(-(free0 < .5 ? 60 : 15) * dt); tgt.x += (tx - tgt.x) * k; tgt.y += (ty - tgt.y) * k; tgt.z += (tz - tgt.z) * k;
@@ -135,15 +142,15 @@ export class Rig {
     this.kick = damp(this.kick, 0, 16, dt); this.punch = damp(this.punch, 0, 7, dt); const tc = Math.cos(this.tor), ts = Math.sin(this.tor), cp = Math.cos(s.pitch); this.aim.set(-sy * cp, Math.sin(s.pitch), -cy * cp);
     const sh = side => V(tc * .4 * side, .02, -ts * .4 * side).applyQuaternion(q).add(ch);
     // braço solto: aberto para fora, balança no sentido do movimento e abre no ar
-    const free = side => { const S = sh(side), of = this.feet[side < 0 ? 1 : 0], sg = THREE.MathUtils.clamp(((of.x - s.pos.x) * dx + (of.z - s.pos.z) * dz) / sc, -.6, .6) * .72 * gait, O = this.sp[side < 0 ? 'armL' : 'armR'].o, out = .24 + this.air * .24 + this.surf * .2 + Math.sin(t * 1.9 + side) * .015, pu = side > 0 ? this.punch : this.punch * .3;
-      const H = V(S.x + tc * out * side + dx * sg + fx * pu * .6 - vx * .03, S.y - .5 + Math.abs(sg) * .25 + this.air * .3 + pu * .5 + Math.min(sp, 14) * .012, S.z - ts * out * side + dz * sg + fz * pu * .6 - vz * .03); this.sA = (this.sA || {}); const f1 = this.sA[side] ||= H.clone().sub(S); f1.lerp(e.subVectors(H, S), 1 - Math.exp(-15 * dt)); H.copy(S).add(f1).addScaledVector(O, 2.4); S.addScaledVector(O, .7); this.arm(side, S, H, pu * .35); this.sp[side < 0 ? 'armL' : 'armR'].squash(this.parts[side < 0 ? 'armL' : 'armR']); };
+    const free = side => { const S = sh(side), of = this.feet[side < 0 ? 1 : 0], sg = THREE.MathUtils.clamp(((of.x - s.pos.x) * dx + (of.z - s.pos.z) * dz) / sc, -.6, .6) * .72 * gait, O = this.sp[side < 0 ? 'armL' : 'armR'].o, out = .24 + this.air * .24 + this.surf * .2 + bd * .1 + Math.sin(t * 1.9 + side) * .015, pu = side > 0 ? this.punch : this.punch * .3;
+      const H = V(S.x + tc * out * side + dx * sg + fx * pu * .6 - vx * .03, S.y - .5 + bd * (.3 + Math.abs(bank) * .5 + Math.sin(t * 2.3 + side) * .03) + Math.abs(sg) * .25 + this.air * .3 + pu * .5 + Math.min(sp, 14) * .012, S.z - ts * out * side + dz * sg + fz * pu * .6 - vz * .03); this.sA = (this.sA || {}); const f1 = this.sA[side] ||= H.clone().sub(S); f1.lerp(e.subVectors(H, S), 1 - Math.exp(-15 * dt)); H.copy(S).add(f1).addScaledVector(O, 2.4); S.addScaledVector(O, .7); this.arm(side, S, H, pu * .35); this.sp[side < 0 ? 'armL' : 'armR'].squash(this.parts[side < 0 ? 'armL' : 'armR']); };
     if (this.gun) {
       this.sway.x = damp(this.sway.x, vx * -.006, 8, dt); this.sway.y = damp(this.sway.y, -s.vel.y * .004, 8, dt); this.sway.z = damp(this.sway.z, vz * -.006, 8, dt);
       const g = this.gun; g.position.copy(ch).addScaledVector(this.aim, .64 - this.kick * .14); const H = this.hs, mid = 1 - H * H; g.position.x += rx * .4 * H + this.sway.x; g.position.y += .02 + this.sway.y + up2 * .1 * gait; g.position.z += rz * .4 * H + this.sway.z; g.position.addScaledVector(this.aim, mid * .1).addScaledVector(this.sp.armR.o, (1 + H) / 2).addScaledVector(this.sp.armL.o, (1 - H) / 2); this.swap = damp(this.swap, 0, 9, dt); g.position.y -= this.swap * .42;
       g.quaternion.setFromEuler(new THREE.Euler(s.pitch + this.kick * .12 - this.swap * 1.1, s.yaw, mid * -.35 * Math.sign(s.hand || 1) - (vx * rx + vz * rz) * .012, 'YXZ')); if (!g.muzzle) g.scale.setScalar(1.2);
       const hr = V(0, -.05, .1).applyQuaternion(g.quaternion).add(g.position); (g.muzzle ? this.muzzle.copy(g.muzzle).multiply(g.scale) : this.muzzle.set(0, .05, -.72)).applyQuaternion(g.quaternion).add(g.position).multiplyScalar(sc).add(s.pos);
       // a mão da arma segura o punho; na troca, as duas ficam nele por um instante. A outra vai à frente da arma ao mirar, atirar ou andar devagar; correndo, ela se solta
-      this.hold = g.fore ? damp(this.hold, (s.ready || sp < 3) && this.slide < .5 && !s.dash && !s.wall ? 1 : 0, 10, dt) : 0; const fore = this.hold > .01 && V(0, 0, 0).copy(g.fore).multiply(g.scale).add(a.set(0, -.05, 0)).applyQuaternion(g.quaternion).add(g.position);
+      this.hold = g.fore ? damp(this.hold, (s.ready || sp < 3) && bd < .3 && this.slide < .5 && !s.dash && !s.wall ? 1 : 0, 10, dt) : 0; const fore = this.hold > .01 && V(0, 0, 0).copy(g.fore).multiply(g.scale).add(a.set(0, -.05, 0)).applyQuaternion(g.quaternion).add(g.position);
       const grab = (side, to, k) => { const m = side < 0 ? P.armL : P.armR, p0 = m.position.clone(), q0 = m.quaternion.clone(); this.arm(side, sh(side), to, 1); if (k < 1) { m.position.lerpVectors(p0, m.position.clone(), k); m.quaternion.copy(q0.slerp(m.quaternion.clone(), k)); } };
       for (const side of [1, -1]) { const w = THREE.MathUtils.smoothstep(H * side, -.7, .1); free(side); if (fore && w < 1) grab(side, fore, this.hold); if (w > 0) grab(side, hr, w); }
     } else { free(1); free(-1); this.muzzle.copy(ch).multiplyScalar(sc).add(s.pos); }
