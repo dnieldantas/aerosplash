@@ -67,7 +67,7 @@ export class Audio {
   jump(k = 0) { this.tone(300 + k * 130, 640 + k * 200, .16, .13); } land() { this.noise(260, 1, .12, .2, 'lowpass'); }
   // passo: onde = 'grama' (baque macio e folhas), 'piso' (batida oca) ou 'vidro' (toque que ressoa); k de 0 a 1 pela velocidade. Os pés alternam e nenhum passo sai igual
   step(onde = 'grama', k = .5) {
-    if (!this.c) return; const p = this.pe = !this.pe, r = (p ? 1 : .9) * (.94 + Math.random() * .12), b = this.bus((.2 + k * .2) * (.85 + Math.random() * .3), 1.6, onde === 'grama' ? 0 : .12);
+    if (!this.c) return; const p = this.pe = !this.pe, r = (p ? 1 : .9) * (.94 + Math.random() * .12), b = this.bus((.135 + k * .135) * (.85 + Math.random() * .3), 1.6, onde === 'grama' ? 0 : .12);
     if (onde === 'grama') { this.osc(b, 135 * r, 52, .075, .85); this.air(b, 'lowpass', 1100 * r, 260, .7, .06, .7); this.air(b, 'bandpass', 3400 * r, 1900, .8, .07 + k * .02, .5, .012, .012); this.air(b, 'bandpass', 5200 * r, 3600, 1.2, .035, .28, .055, .008); }
     else if (onde === 'piso') { this.osc(b, 230 * r, 92, .07, .8); this.air(b, 'bandpass', 1500 * r, 600, 1, .05, .9); this.air(b, 'highpass', 4200, 3000, .7, .016, .3); }
     else { this.osc(b, 260 * r, 120, .05, .55); this.osc(b, 1480 * r, 1440 * r, .16, .22); this.osc(b, 2630 * r, 2600 * r, .09, .1); this.air(b, 'highpass', 5000, 3500, .7, .018, .4); }
