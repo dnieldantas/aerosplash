@@ -46,7 +46,7 @@ export class Player {
     if (this.wall) { const k = wallAt(p, 1.2, this.wall.c); if (k) { const pull = (k.gap - RAD - .01) * Math.min(1, dt * 25); p.x -= k.nx * pull; p.z -= k.nz * pull; } }
     if (v.y <= .01 && (p.y <= gr.h || (wasG && p.y - gr.h < .4 && this.coyote > .05))) {
       this.slopeV = wasG ? damp(this.slopeV, (gr.h - oy) / dt, 20, dt) : 0; p.y = gr.h; v.y = 0; this.grounded = true; this.sphN = false; this.onWater = gr.water;
-      if (!wasG) { this.rig.land(clamp(-fall * .16, .5, 4)); if (fall < -5) this.punchCam(0, -Math.min(.05, -fall * .0022)); this.g.audio.land(); if (fall < -11 && !gr.water) { const q = this.slope(); this.g.fx.rings.add(p.x + q.x * .12, p.y + .13, p.z + q.z * .12, q.x, 1, q.z, 1 + Math.min(1.6, -fall * .06), .55); } if (gr.water) { this.g.fx.splash(p, 40, 4, .1); } }
+      if (!wasG) { this.rig.land(clamp(-fall * .16, .5, 4)); if (fall < -5) this.punchCam(0, -Math.min(.05, -fall * .0022)); if (gr.water) this.g.audio.splash(clamp((-fall - 3) / 14, .15, 1), !!this.k.prancha); else this.g.audio.land(); if (fall < -11 && !gr.water) { const q = this.slope(); this.g.fx.rings.add(p.x + q.x * .12, p.y + .13, p.z + q.z * .12, q.x, 1, q.z, 1 + Math.min(1.6, -fall * .06), .55); } if (gr.water) { this.g.fx.splash(p, 40, 4, .1); } }
     } else { this.grounded = onSph && v.y <= 0; this.sphN = this.grounded; this.onWater = false; if (p.y < gr.h) p.y = gr.h; }
     for (const k of pads) if (Math.hypot(p.x - k.x, p.z - k.z) < k.r && p.y - k.y < .7 && p.y >= k.y - .3 && v.y <= 1) { v.y = 25; this.grounded = false; this.coyote = 0; this.jumps = this.k.pulos; k.k = 1; k.sv = -11; this.g.fx.rings.add(k.x, k.y + .5, k.z, 0, 1, 0, 2.6, .5, 1); this.rig.land(-3); this.g.audio.pad(); this.g.fx.bubbles(p, 24, 5); }
   }
@@ -117,7 +117,7 @@ export class Player {
     const to = sp > 1 ? Math.atan2(-v.x, -v.z) : B.k > .1 ? B.yaw : this.yaw; if (B.k < .02) B.yaw = to; const w = Math.atan2(Math.sin(to - B.yaw), Math.cos(to - B.yaw)) * (1 - Math.exp(-(voa ? 5 : 9) * dt)); B.yaw += w;
     B.roll = damp(B.roll, clamp(w / Math.max(dt, .004) * (.05 + sp * .012), -.55, .55), 7, dt); B.pitch = damp(B.pitch, voa ? clamp(v.y * .034, -.26, .4) : .02 + Math.min(.1, sp * .007) + Math.sin(B.t * 2.1) * .02, voa ? 9 : 11, dt); B.y = (Math.sin(B.t * 2.1 + 1) * .015 - .025) * (1 - B.ar) + B.ar * .13; // no ar o bico segue a subida e a queda, e os joelhos recolhem a prancha
     if (mar && B.on && sp > 5 && Math.abs(B.roll) > .18) for (let i = 0; i < 5; i++) { const s = Math.sign(B.roll), c = Math.cos(B.yaw), n = Math.sin(B.yaw), z = Math.random() * .9; this.g.fx.drops.add(t1.set(p.x - c * s * .3 + n * z, .08, p.z + n * s * .3 + c * z), t2.set(c * s * (3 + Math.random() * 5) + v.x * .3, 2 + Math.random() * 4 * Math.abs(B.roll) * 2, -n * s * (3 + Math.random() * 5) + v.z * .3), .03 + Math.random() * .06, 1); } // leque de água para fora da curva
-    return B;
+    this.g.audio.surf(mar && B.k > .3 && sp > .8 ? Math.min(1, sp / 16) : 0, Math.min(1, Math.abs(B.roll) * 2.2)); return B;
   }
   // akimbo: uma segunda arma igual na outra mão
   dual(on) { const r = this.rig, w = on ? (this.guns2 ||= [])[this.arm] ||= makeGun(this.arm) : null; if (r.gun2 === w || (!w && !r.gun2)) return; r.gun2?.removeFromParent(); r.gun2 = w; if (w) r.root.add(w); }

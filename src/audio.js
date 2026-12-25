@@ -42,6 +42,23 @@ export class Audio {
     // a pressão sobe e cai depressa: abre com um "tss" e fecha seco
     for (const [a, v, t] of [[this.jetG, on ? .3 : 0, on ? .012 : .035], ...this.jetF.map(([a, x, y]) => [a, on ? x : y, on ? .03 : .05])]) { a.cancelAndHoldAtTime(n); a.setTargetAtTime(v, n, t); }
   }
+  // prancha cortando a água: som contínuo que engrossa e clareia com a velocidade k (0 a 1) e chia na curva c (0 a 1); 0 é silêncio
+  surf(k = 0, c = 0) {
+    if (!this.c || (!k && !this.sfK) || (k && this.c.state !== 'running' && !this.c.startRendering)) return; const a = this.c, n = a.currentTime, B = (type, f, q) => { const b = a.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+    if (!this.sf) {
+      const s = a.createBufferSource(), o = a.createGain(), hp = B('highpass', 130, .5), f = this.sf = { corpo: B('lowpass', 500, .5), chiado: B('bandpass', 2600, .6) }; s.buffer = this.spray(); s.loop = true; o.gain.value = 1; s.connect(hp);
+      for (const x of ['corpo', 'chiado']) { const g = a.createGain(); g.gain.value = 0; hp.connect(f[x]).connect(g).connect(o); f['g' + x] = g.gain; }
+      // marolas: duas ondas lentas e fora de passo fazem o volume respirar, sem virar um chiado parado
+      for (const [h, v] of [[2.3, .16], [5.7, .1]]) { const l = a.createOscillator(), g = a.createGain(); l.frequency.value = h; g.gain.value = v; l.connect(g).connect(o.gain); l.start(); } o.connect(this.out); s.start(0, Math.random());
+    }
+    this.sfK = k; const f = this.sf, v = Math.min(1, k); for (const [p, x] of [[f.gcorpo, v ** .8 * 1.9], [f.gchiado, v * v * (.26 + c * .3)], [f.corpo.frequency, 380 + v * 900], [f.chiado.frequency, 1700 + v * 700 + c * 600]]) p.setTargetAtTime(x, n, k ? .07 : .05);
+  }
+  // queda na água: pancada, espirro que se abre e gotas caindo de volta; com a prancha, o casco estala antes. k: força (0 a 1)
+  splash(k = .6, casco = false) {
+    if (!this.c) return; const b = this.bus(.3 + k * .3, 1.5, .1), r = .92 + Math.random() * .16; if (casco) { this.air(b, 'bandpass', 900 * r, 420, 1.1, .05, 1.5); this.osc(b, 210 * r, 88, .09, .8); }
+    this.osc(b, 125 * r, 44, .17, .5 + k * .5); this.air(b, 'lowpass', 1500 * r, 280, .6, .26, 1.4, .01, .008); this.air(b, 'bandpass', 1900 * r, 3300, .5, .34 + k * .22, .6, .035, .05); this.air(b, 'highpass', 4300, 2600, .5, .5 + k * .3, .1, .1, .09);
+    for (let i = 0, n = 5 + k * 6 | 0; i < n; i++) { const f = 480 + Math.random() * 900; this.osc(b, f, f * 1.7, .045, .07 + Math.random() * .06, { at: .22 + Math.random() * .45, a: .006 }); }
+  }
   // Tide: pistão de água; batida grave e alternada, com um tique mecânico
   w2(k, r) { const e = this.tp = !this.tp, m = e ? 1 : .89, b = this.bus(.3, 3); this.osc(b, 230 * m * r, 58, .075, 1.1); this.air(b, 'bandpass', 1500 * m * r, 420, 1, .07, .95); this.air(b, 'highpass', 6500, 4000, .7, .014, .55); this.osc(b, 1350 * m, 1150 * m, .018, .22, { type: 'square', at: .038 }); this.osc(b, 380 * r, 820 * r, .045, .24, { at: .022, a: .005 }); }
   // Pulse: três pulsos elétricos que sobem; o último ressoa
