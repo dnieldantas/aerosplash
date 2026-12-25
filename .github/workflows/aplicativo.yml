@@ -1,0 +1,64 @@
+# Monta o jogo para baixar. Em um PR que mexe no empacotamento, só testa; em uma tag vX.Y.Z, publica a versão em Releases.
+name: Aplicativo
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: ['package.json', 'package-lock.json', 'electron/**', 'build/**', '.github/workflows/aplicativo.yml']
+permissions:
+  contents: read
+jobs:
+  montar:
+    strategy:
+      matrix:
+        include:
+          - { so: windows-latest, alvo: '--win nsis', arquivo: AeroSplash-Windows.exe }
+          - { so: ubuntu-latest, alvo: '--linux AppImage', arquivo: AeroSplash-Linux.AppImage }
+    runs-on: ${{ matrix.so }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx vite build
+      - run: npx electron-builder ${{ matrix.alvo }} --publish never "-c.artifactName=${{ matrix.arquivo }}"
+      # instala como um jogador faria, abre e fotografa a tela
+      - name: Instalar e abrir no Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process release\AeroSplash-Windows.exe -ArgumentList '/S' -Wait
+          $jogo = Get-ChildItem "$env:LOCALAPPDATA\Programs\*\AeroSplash.exe" | Select-Object -First 1
+          if (-not $jogo) { throw 'O jogo não foi instalado' }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\AeroSplash.lnk")) { throw 'Faltou o atalho na área de trabalho' }
+          Start-Process $jogo.FullName -ArgumentList '--janela', '--remote-debugging-port=9333'
+          $pagina = $null
+          for ($i = 0; $i -lt 30 -and -not $pagina; $i++) { Start-Sleep 2; try { $pagina = (Invoke-RestMethod http://127.0.0.1:9333/json) | Where-Object { $_.url -like 'jogo://app/*' } } catch {} }
+          if (-not $pagina) { throw 'O jogo não abriu' }
+          Start-Sleep 25
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $t = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $t.Width, $t.Height
+          [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save("$PWD\release\tela.png")
+          if (-not (Get-Process AeroSplash -ErrorAction SilentlyContinue)) { throw 'O jogo fechou sozinho' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.arquivo }}
+          path: |
+            release/${{ matrix.arquivo }}
+            release/tela.png
+          if-no-files-found: error
+          retention-days: 7
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: montar
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { merge-multiple: true }
+      - run: gh release create "$GITHUB_REF_NAME" AeroSplash-Windows.exe AeroSplash-Linux.AppImage --title "AeroSplash ${GITHUB_REF_NAME#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
