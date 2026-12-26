@@ -15,7 +15,7 @@ import { RETICLES } from './reticles.js';
 import { UI } from './ui/ui.js'; import { Shots } from './shots.js';
 import { WEAPONS, gunIcons, makeGun, updateGun } from './weapons.js';
 import { SUN, colliders, buildWorld, bubbleMaterial, liveEnv, castWorld, groundAt, heightAt, solidAt } from './world.js';
-import { FX, addCrack, crackMaterial, liquidMaterial } from './glass.js'; import { Player } from './player.js'; import { Enemy, spawnPoint, updateFalling } from './enemies.js'; import { Diretor, TYPES, chefeDa, vivosDe } from './foes.js'; import { Entradas } from './entrada.js'; import { prepara } from './caminho.js'; import { Queda } from './fluid.js'; import { Cao, Chefe, aquece } from './matilha.js'; import { Audio } from './audio.js';
+import { FX, addCrack, crackMaterial, liquidMaterial } from './glass.js'; import { Player } from './player.js'; import { Enemy, spawnPoint, updateFalling } from './enemies.js'; import { Diretor, TYPES, chefeDa } from './foes.js'; import { Entradas } from './entrada.js'; import { prepara } from './caminho.js'; import { Queda } from './fluid.js'; import { Cao, Chefe, aquece } from './matilha.js'; import { Audio } from './audio.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), powerPreference: 'high-performance' }); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -219,7 +219,7 @@ function nextWave() {
 function waves(dt) {
   if (g.queue.length) {
     g.spawnT -= dt; const live = g.enemies.length; if (g.lull && live <= 2) g.spawnT = Math.min(g.spawnT, .6);
-    if (g.spawnT < 0 && live < vivosDe(g.wave)) {
+    if (g.spawnT < 0 && live < dir.vivos) {
       const c = {}; for (const e of g.enemies) c[e.type] = (c[e.type] || 0) + 1; const i = g.queue.findIndex(q => { const k = q.split('+')[0]; return (c[k] || 0) < (TYPES[k].viva || 99) + Math.floor(g.wave / 12); }); if (i < 0) return; const k = g.queue.splice(i, 1)[0], far = TYPES[k.split('+')[0]].near > 20;
       const [x, z] = far ? spawnPoint(P.pos, 28, 40) : k === 'boss' ? spawnPoint(P.pos, 16, 26, 4.4) : spawnPoint(P.pos); g.enemies.push(k === 'boss' && chefeDa(g.wave).matilha ? new Chefe(g, x, z, g.wave, { ...TYPES.boss, ...chefeDa(g.wave) }) : new Enemy(g, k, x, z, g.wave)); g.lull = --g.squad <= 0; if (g.lull) { g.squad = 3 + Math.floor(g.wave / 3); g.spawnT = Math.max(1.2, 5 - g.wave * .25) * (P.hp < 35 && g.wave < 10 ? 1.4 : 1); } else g.spawnT = Math.max(.2, .6 - g.wave * .03);
     }
