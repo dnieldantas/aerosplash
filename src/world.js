@@ -54,10 +54,10 @@ export const pads = [];
 export const TANKS = [[9, 8, 1.3, 4], [-9, 8, 1.3, 4], [9, -8, 1.3, 4], [-9, -8, 1.3, 4], [24, -6, 1.8, 5.5], [-22, 8, 1.8, 5.5], [4, -32, 2.2, 6],
   [18, 32, 1.6, 4.5], [-14, 40, 2, 6], [46, 8, 1.8, 5], [-48, 16, 1.7, 5], [30, -46, 2, 6], [-20, -52, 1.7, 5], [118, 30, 2, 6], [-112, 48, 2, 6], [-40, -122, 2, 6], [6, 50, 1.4, 4, 60], [-7, -3, 1.4, 4, 60]];
 
-export function groundAt(x, z, y, step = 0.55) {
+export function groundAt(x, z, y, step = 0.55, lista = colliders) { // lista: só os obstáculos por perto, para quem mede muitos pontos de uma vez
   let h = heightAt(x, z), water = false;
   if (h < 0) { h = 0; water = true; }
-  for (const c of colliders) {
+  for (const c of lista) {
     if (c.off || c.s || c.y1 > y + step || c.y1 <= h) continue;
     const o = rel(c, x, z); if (Math.hypot(o.dx, o.dz) < radAt(c, c.y1) + 0.15) { h = c.y1; water = false; }
   }
