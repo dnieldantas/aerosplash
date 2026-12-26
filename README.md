@@ -140,6 +140,7 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/gear.js` | modelos da prancha e da mochila a jato |
 | `src/foam.js` | espuma e rastro da prancha |
 | `src/enemies.js` | comportamento dos inimigos de vidro |
+| `src/caminho.js` | caminho dos inimigos em volta dos obstáculos |
 | `src/shots.js` | aparência dos tiros de cada arma |
 | `src/foes.js` | tipos de inimigo, armas deles e montagem das ondas |
 | `src/main.js` | entrada, tiro, ondas, lobby, HUD |
