@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Canino } from './canino.js';
 import { CAES, makeDog } from './dogs.js';
 import { mapa } from './caminho.js';
-import { danoDe, laser, ritmoDe, velDe, vidaDe } from './foes.js';
+import { danoDe, laser, ritmoDe, velDe, vidaChefeDe, vidaDe } from './foes.js';
 import { WORLD_R, castWorld, groundAt, resolve } from './world.js';
 
 const { clamp } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), RR = (a, b) => a + (b - a) * Math.random(), R = Math.random;
@@ -20,7 +20,7 @@ const TIPOS = { // dist: a que distância do jogador cada um quer ficar; voz: al
 class Bicho {
   constructor(g, type, tipo, T, s, x, z, wave) {
     const y = groundAt(x, z, g.player.pos.y + 2).h;
-    Object.assign(this, { g, type, tipo, T, s, sp: T.sp * velDe(wave), dm: danoDe(wave), rt: ritmoDe(wave), pos: V(x, y, z), vel: V(), yaw: 0, stun: 0, dead: false, grounded: false, cd: RR(1.2, 2), est: 'cai', t: 0, giro: 5, vez: R() < .5 ? -1 : 1, atacando: false, aberto: false, idade: 0, cor: null, cheia: 0 });
+    Object.assign(this, { g, type, tipo, T, s, sp: T.sp * velDe(wave), dm: danoDe(wave) * (T.forca || 1), rt: ritmoDe(wave), pos: V(x, y, z), vel: V(), yaw: 0, stun: 0, dead: false, grounded: false, cd: RR(1.2, 2), est: 'cai', t: 0, giro: 5, vez: R() < .5 ? -1 : 1, atacando: false, aberto: false, idade: 0, cor: null, cheia: 0 });
     const m = this.m = makeDog(tipo); g.scene.add(m); this.an = new Canino(m, s); this.rig = { root: m, feet: this.an.feet, dispose: () => { this.som?.(); m.removeFromParent(); m.dispose(); } }; m.position.copy(this.pos); this.acesas = m.nLuzes;
     this.an.pisou = (i, u) => { if (type === 'boss') { g.audio.foe.step('piso', Math.min(1, u * .5)); if (u > 1.2) g.player.cam.shake = Math.max(g.player.cam.shake, .16 * clamp(1 - this.pos.distanceTo(g.player.pos) / 22, 0, 1)); } };
   }
@@ -147,7 +147,7 @@ export class Cao extends Bicho {
 
 const ORDEM = ['ritmo', 'coro', 'grave', 'agudo']; // toda dupla seguida tem um que vai para cima de você
 export class Chefe extends Bicho {
-  constructor(g, x, z, wave, T) { super(g, 'boss', 'chefe', T, 3.2, x, z, wave); this.hp = this.max = T.hp * (1 + .2 * Math.max(0, wave / 5 - 1)); this.chamou = R() * 4 | 0; this.tUivo = 0; this.fase = 1; this.ult = ''; this.tCaca = 0; this.portais = []; this.oculto = true; this.m.visible = false; this.vai('nasce'); }
+  constructor(g, x, z, wave, T) { super(g, 'boss', 'chefe', T, 3.2, x, z, wave); this.hp = this.max = vidaChefeDe(T, wave); this.chamou = R() * 4 | 0; this.tUivo = 0; this.fase = 1; this.ult = ''; this.tCaca = 0; this.portais = []; this.oculto = true; this.m.visible = false; this.vai('nasce'); }
   get caes() { return this.g.enemies.filter(e => e.type === 'cao' && !e.dead); }
   cansa(t) { this.atacando = false; this.cheia = 0; this.cor = null; this.aberto = true; this.vai('cansa', { ofega: 1, cabisbaixo: .55 }); this.t = -t; }
   tonto(t) { this.atacando = false; this.cheia = 0; this.cor = null; this.aberto = true; this.vai('tonto', { cabisbaixo: 1 }); this.t = -t; }
