@@ -10,8 +10,6 @@ O jogo está em desenvolvimento, e os textos dentro dele são em inglês.
 
 ## Baixar e jogar
 
-O repositório é privado: entre no GitHub com a conta que recebeu o convite antes de abrir os links.
-
 ### Windows
 
 1. Abra a página de [**versões**](https://github.com/dnieldantas/aerosplash/releases/latest) e baixe `AeroSplash-Windows.exe`.
@@ -32,7 +30,7 @@ O jogo é pesado para a placa de vídeo. Se estiver lento, feche outros programa
 
 1. Quebre todos os inimigos da onda para chamar a próxima.
 2. **A água é a sua munição.** Ela volta sozinha quando você para de atirar, e mais rápido no mar. Mas cuidado: no mar você afunda aos poucos e pode se afogar.
-3. **Procure as cruzes verdes** para recuperar vida. O facho de luz mostra onde elas estão.
+3. **Procure as cruzes verdes** para recuperar vida. São no máximo três por onda, e o facho de luz mostra onde elas estão.
 4. **Mire na cabeça** para causar mais dano.
 5. **Quebre os tanques** de vidro: a água se espalha pelo chão, recarrega você e empurra quem estiver nela.
 
@@ -74,7 +72,7 @@ Todas já vêm com você.
 
 ![Escolha de power-ups](docs/power-ups.jpg)
 
-No meio de cada ciclo de 5 ondas, você escolhe 1 de 3 melhorias. **Segure** `1`, `2` ou `3` para escolher; um toque rápido só troca de arma. Vencer um chefe dá uma recompensa mais forte, como a prancha de surfe, que deixa você andar no mar sem afundar.
+No meio de cada ciclo de 5 ondas, você escolhe 1 de 3 melhorias. **Segure** `1`, `2` ou `3` para escolher; um toque rápido só troca de arma. Vencer um chefe dá uma recompensa mais forte, como a prancha de surfe, que deixa você surfar por 12 segundos antes de começar a afundar.
 
 Alguns inimigos também soltam bolhas com efeitos temporários, como dano em dobro, água infinita e mochila a jato.
 
@@ -92,6 +90,8 @@ Alguns inimigos também soltam bolhas com efeitos temporários, como dano em dob
 | Mortar | Saia do círculo no chão |
 | Colossus | Demora para recarregar; ataque na pausa |
 | Giants | Os chefes, a cada 5 ondas |
+
+A partir da onda 7 aparecem os **elites**, com um anel colorido sobre a cabeça: amarelo é mais rápido, azul aguenta mais e vermelho bate mais forte. Eles valem o dobro de pontos.
 
 ![Tanque de água se desfazendo](docs/tanque.jpg)
 
