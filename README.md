@@ -146,7 +146,8 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/shots.js` | aparência dos tiros de cada arma |
 | `src/matilha.js` | luta da matilha: cão-chefe e os quatro cães |
 | `src/golfinho.js` | luta do golfinho: saltos, sonar, esfera, onda e filhotes |
-| `src/delfim.js` | modelos do golfinho e da esfera de cristal |
+| `src/delfim.js` | modelo articulado do golfinho, expressões e esfera de cristal |
+| `src/onda.js` | física e aparência da onda do golfinho |
 | `src/canino.js` | movimento dos cães: marchas, poses e molas |
 | `src/dogs.js` | modelos dos cães |
 | `src/foes.js` | tipos de inimigo, armas deles e montagem das ondas |
