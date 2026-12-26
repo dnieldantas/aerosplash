@@ -45,13 +45,13 @@ const ESPECIAIS = [
 
 // curvas da partida, sem teto na vida: reta no começo, exponencial depois (CoD Zombies)
 export const vidaDe = w => w < 10 ? 1 + .06 * (w - 1) : 1.48 * Math.pow(1.055, w - 9);
-// folga do começo: 1 na primeira onda, metade no primeiro chefe, nada da nona em diante. Alivia dano, velocidade, quantidade e mira de quem ainda está aprendendo e sem power-ups
-export const folga = w => Math.max(0, Math.min(1, (9 - w) / 8));
-export const danoDe = w => Math.min(2.4, .8 + .035 * (w - 1)) * (1 - .36 * folga(w));
+// folga do começo: 1 na primeira onda, 60% no primeiro chefe, nada da onda 11 em diante. Alivia dano, velocidade, quantidade e mira de quem ainda está aprendendo e sem power-ups
+export const folga = w => Math.max(0, Math.min(1, (11 - w) / 10));
+export const danoDe = w => Math.min(2.4, .8 + .035 * (w - 1)) * (1 - .34 * folga(w));
 export const velDe = w => Math.min(1.3, .84 + .03 * (w - 1)) * (1 - .12 * folga(w));
 export const erroDe = w => .03 + .05 * folga(w); // desvio da mira em radianos; .05 dá 80 cm a 16 m
 export const antecipaDe = w => Math.min(.95, .3 + .05 * w); // quanto do seu movimento o atirador prevê: quem não para de correr escapa mais
-export const vidaChefeDe = (T, w) => T.hp * (T.corpo || 1) * (1 + .22 * Math.max(0, w / 5 - 1)) * (1 - .4 * folga(w));
+export const vidaChefeDe = (T, w) => T.hp * (T.corpo || 1) * (1 + .22 * Math.max(0, w / 5 - 1)) * (1 - .25 * folga(w));
 export const ritmoDe = w => Math.min(1.5, 1 + .02 * (w - 1)); // cadência dos tiros
 const VIVOS = 12, FILA = 36;
 export const vivosDe = w => w % 5 ? Math.min(VIVOS, 6 + Math.ceil(w / 2)) - Math.round(3 * folga(w)) : 5; // com chefe em campo, a escolta entra aos poucos
@@ -60,10 +60,10 @@ export class Diretor {
   constructor() { this.reset(); }
   // monta a onda w: { fila, titulo, dica }. Cada item da fila é 'tipo' ou 'tipo+elite'
   onda(w) {
-    const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = boss ? 6 + .35 * w : (3 + 2 * w + .035 * w * w) * (w > 5 && w % 5 === 1 ? .75 : 1) * (1 - .34 * folga(w)), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w), todos = '';
+    const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = boss ? 6 + .35 * w : (3 + 2 * w + .035 * w * w) * (w > 5 && w % 5 === 1 ? .75 : 1) * (1 - .28 * folga(w)), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w), todos = '';
     const max = k => k === 'heavy' ? 1 + Math.floor((w - 11) / 4) : k === 'runner' || k === 'mini' ? 99 : 1 + Math.ceil((w - TYPES[k].desde + 1) * .6), put = k => { const q = TYPES[k].bando || 1; for (let i = 0; i < q; i++) fila.push(k); n[k] = (n[k] || 0) + 1; b -= TYPES[k].custo * q; }, sorteia = l => l[Math.random() * l.length | 0], elite = k => sorteia(k === 'shield' ? ['veloz', 'furioso'] : EL); /* escudo e blindagem juntos viravam um muro */
     if (boss) { const c = chefeDa(w), q = chefesDe(w); titulo = `Wave ${w}: ${q > 1 ? q + ' Giants' : c.nome}`; dica = c.dica || ''; if (c.matilha) b *= w < 20 ? 0 : .6; pool = pool.filter(k => k !== 'heavy'); } // na primeira vez, os cães são o reforço
-    else if (novo.length) { const k = novo[novo.length - 1]; for (const t of novo) { put(t); if (TYPES[t].custo < 2.5) put(t); } dica = novo.map(t => TYPES[t].dica ? `${TYPES[t].nome}: ${TYPES[t].dica}` : '').filter(Boolean).join(' · '); }
+    else if (novo.length) { const k = novo[novo.length - 1]; for (const t of novo) { put(t); if (TYPES[t].custo < 2.5 && (w > 2 || !TYPES[t].bando)) put(t); } dica = novo.map(t => TYPES[t].dica ? `${TYPES[t].nome}: ${TYPES[t].dica}` : '').filter(Boolean).join(' · '); }
     else if (w >= this.esp && w % 5 !== 1) { /* a onda de respiro nunca é temática */ let e; do e = ESPECIAIS[this.ne++ % ESPECIAIS.length]; while (e.elite && w < 16); /* as só de elites ficam para depois */ pool = e.t.filter(k => TYPES[k].desde <= w); titulo = `Wave ${w}: ${e.nome}`; dica = e.dica; todos = e.elite || ''; this.esp = w + 3 + (Math.random() * 2 | 0); b *= e.b || 1.1; for (let i = 0; b > .4 && fila.length < (e.n ? e.n + w / 4 : FILA - 6) && i < 200; i++) put(sorteia(pool)); b = 0; }
     else if (pool.length > 5) { const l = []; while (l.length < 4) { const k = sorteia(pool); if (!l.includes(k)) l.push(k); } pool = l; } // elenco da onda: quatro tipos, para uma não parecer a outra
     if (!titulo.includes(':') || boss) for (let i = 0; b > .4 && fila.length < FILA && i < 300; i++) { const k = Math.random() < .3 ? 'runner' : sorteia(pool); if ((n[k] || 0) < max(k) && TYPES[k].custo * (TYPES[k].bando || 1) <= b + .6) put(k); }
