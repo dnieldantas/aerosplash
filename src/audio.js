@@ -102,6 +102,7 @@ export class Audio {
   }
   /* Uivo, a partir de medidas de lobos (Palacios 2007, Hennelly 2017): uma voz só, de 150 a 1.000 Hz, que entra grave, quebra para
      cima num salto, ondula sem ficar parada e cai no fim. A garganta é de vogal, do "a" aberto ao "u" fechado, com ar misturado.
+     Por cima, a metade robô: a mesma melodia em degraus de meio tom, com timbre metálico, e bipes ao ligar e ao desligar.
      k: altura; d: duração; coro: vozes que respondem depois. Devolve a função que cala tudo no meio */
   uivo(k = 1, d = 2.4, coro = 0) {
     if (!this.c) return; const c = this.c, n = c.currentTime, corta = c.createGain(), eco = c.createGain(); corta.connect(this.out); eco.gain.value = .3; corta.connect(eco).connect(this.echo);
@@ -117,10 +118,19 @@ export class Audio {
     f[N - 1] = f[N - 2]; g[N - 1] = 0;
     // harmônicos que caem depressa: a nota principal domina, como na gravação de um uivo
     const w = this.gar ||= c.createPeriodicWave(new Float32Array(15), Float32Array.from({ length: 15 }, (_, i) => i && [1, .52, .3, .2, .12, .085, .06, .042, .03, .022, .016, .012, .009, .007][i - 1]));
-    const o = c.createOscillator(), a = c.createGain(), ar = this.src(n), ag = c.createGain(), fim = c.createGain(), t = .55 + .45 / Math.pow(k, .35); o.setPeriodicWave(w); o.frequency.setValueCurveAtTime(f, n, d); a.gain.setValueAtTime(0, c.currentTime); a.gain.setValueCurveAtTime(g, n, d); fim.gain.value = v; ar.loop = true; ag.gain.value = .07; ar.connect(ag).connect(a); o.connect(a);
+    const o = c.createOscillator(), a = c.createGain(), ar = this.src(n), ag = c.createGain(), fim = c.createGain(), t = .55 + .45 / Math.pow(k, .35); o.setPeriodicWave(w); o.frequency.setValueCurveAtTime(f, n, d); a.gain.setValueAtTime(0, c.currentTime); a.gain.setValueCurveAtTime(g, n, d); fim.gain.value = v; ar.loop = true; ag.gain.value = .07; ar.connect(ag).connect(a); const vivo = c.createGain(); vivo.gain.value = .72; o.connect(vivo).connect(a);
+    this.robo(a, f, n, d, pico);
     const direto = c.createBiquadFilter(), dg = c.createGain(); direto.type = 'lowpass'; direto.frequency.value = pico * 1.5; direto.Q.value = .5; dg.gain.value = .5; a.connect(direto).connect(dg).connect(fim); // o corpo da nota passa sem depender da vogal
     for (const [f0, f1, q, z] of [[680, 390, 2.2, 1.1], [1150, 960, 4, .85], [2500, 2300, 6, .22]]) { const F = c.createBiquadFilter(), G = c.createGain(); F.type = 'bandpass'; F.Q.value = q; F.frequency.setValueAtTime(f0 * t, n); F.frequency.setTargetAtTime(f1 * t, n + d * .12, d * .16); F.frequency.setTargetAtTime(f1 * .82 * t, n + d * .75, d * .12); G.gain.value = z; a.connect(F).connect(G).connect(fim); }
     fim.connect(dest); o.start(n); o.stop(n + d + .02); ar.stop(n + d + .02);
+  }
+  // metade robô do uivo: altura presa aos meios tons, trocada 15 vezes por segundo; tremor elétrico e um tubo curto dão o metal
+  robo(dest, f, n, d, pico) {
+    const c = this.c, w = this.lata ||= c.createPeriodicWave(new Float32Array(16), Float32Array.from({ length: 16 }, (_, i) => i % 2 ? 1 / i ** .8 : i ? .12 / i : 0)), o = c.createOscillator(), am = c.createGain(), l = c.createOscillator(), lg = c.createGain(), tubo = c.createDelay(.05), volta = c.createGain(), g = c.createGain();
+    o.setPeriodicWave(w); const q = d * 15 | 0; for (let i = 0; i < q; i++) o.frequency.setValueAtTime(55 * 2 ** (Math.round(12 * Math.log2(f[i / q * (f.length - 1) | 0] / 55)) / 12), n + i / 15);
+    am.gain.value = .62; l.type = 'square'; l.frequency.value = 47; lg.gain.value = .3; l.connect(lg).connect(am.gain); tubo.delayTime.value = .0052; volta.gain.value = .55; g.gain.value = .34; o.connect(am); am.connect(g); am.connect(tubo); tubo.connect(volta).connect(tubo); tubo.connect(g); g.connect(dest);
+    for (const x of [o, l]) { x.start(n); x.stop(n + d + .02); }
+    for (let i = 0; i < 3; i++) for (const [t, m] of [[.02 + i * .055, [1, 1.5, 2][i]], [d * .9 + i * .06, [1.5, 1, .75][i]]]) { const b = c.createOscillator(), v = c.createGain(); b.type = 'square'; b.frequency.value = pico * 2 * m; v.gain.setValueAtTime(0, n); v.gain.setValueAtTime(.16, n + t); v.gain.setTargetAtTime(0, n + t + .025, .008); b.connect(v).connect(dest); b.start(n + t); b.stop(n + t + .09); }
   }
   // tanque se refazendo: vidro que canta subindo, depois água enchendo num tom que sobe
   regrow(up) { if (!this.c) return; const b = this.bus(.3, 1.4, .5), d = up ? .6 : 0; if (up) { this.osc(b, 320, 1240, .7, .2, { a: .1 }); this.osc(b, 643, 2490, .7, .08, { a: .1 }); this.air(b, 'highpass', 3000, 8000, .7, .5, .18, 0, .2); } this.air(b, 'bandpass', 380, 1500, 1.6, 1.5, .55, d, .25); for (let i = 0; i < 9; i++) this.osc(b, 230 + i * 45, 420 + i * 85, .09, .14, { at: d + .1 + i * .15 + Math.random() * .05, a: .01 }); }
