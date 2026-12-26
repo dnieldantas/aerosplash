@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Rig, makeBlaster } from './rig.js';
 import { addCrack, crackMaterial, setRest } from './glass.js';
 import { CHEFES, TYPES, balloon, bomb, danoDe, foeGun, laser, shieldGeo, shieldRim, vidaDe } from './foes.js';
+import { mapa } from './caminho.js';
 import { castWorld, gloss, groundAt, heightAt, resolve, solidAt } from './world.js';
 
 const RR = (a, b) => a + (b - a) * Math.random(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), nv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -18,6 +19,19 @@ export class Enemy {
     if (type === 'bomber') { this.bomb = bomb(); R.add(this.bomb); }
     if (type === 'shield') { this.sm = crackMaterial(0xbfe6ff, 4); const s = this.sh = new THREE.Group(), m = new THREE.Mesh(setRest(shieldGeo(), new THREE.Vector3()), this.sm); m.renderOrder = 3; m.frustumCulled = false; s.add(m, shieldRim()); R.add(s); this.shp = this.shm = 110 * (this.max / this.T.hp); }
     if (type === 'sniper') { this.las = laser(); this.las.visible = false; this.g.scene.add(this.las); this.aimD = new THREE.Vector3(); }
+  }
+  // enxerga o jogador de (x, y, z)?
+  ve(P, x, y, z) { if (this.type === 'mortar') return true; /* atira por cima */ const o = v2.set(x, y + 1.2 * this.s, z), d = v3.copy(P.pos).setY(P.pos.y + 1).sub(o), l = d.length(); return castWorld(o, d.divideScalar(l), l, 0, .6) > l - 1.5; }
+  // para onde andar, em volta dos obstáculos: devolve um ponto, ou null quando dá para ir reto até o jogador.
+  // Quem atira se aproxima até enxergar e então circula entre pontos alcançáveis, sempre com visão
+  navega(dt, P, dist) {
+    if (this.bal) return null; const p = this.pos, m = mapa(this.s), n = this.nav; this.tn = (this.tn ?? RR(0, .25)) - dt; this.tp = (this.tp || 0) - dt; if (!this.grounded || (this.tn > 0 && !(n && Math.hypot(n[0] - p.x, n[1] - p.z) < .8))) return n; this.tn = .25;
+    if (this.posto && n && dist < this.T.far + 3 && this.tp > 0 && Math.hypot(n[0] - p.x, n[1] - p.z) > .8 && m.reto(p.x, p.z, n[0], n[1])) return n;
+    if (this.T.gun && dist < this.T.far && this.ve(P, p.x, p.y, p.z)) {
+      this.posto = true; this.tp = RR(1.6, 3.2); if (Math.random() < .3) this.str *= -1; const a = Math.atan2(p.z - P.pos.z, p.x - P.pos.x);
+      for (let i = 0; i < 12; i++) { if (i === 6) this.str *= -1; const b = a + this.str * RR(.25, .9), r = THREE.MathUtils.clamp(dist + RR(-4, 4), this.T.near, this.T.far - 1), x = P.pos.x + Math.cos(b) * r, z = P.pos.z + Math.sin(b) * r; if (m.reto(p.x, p.z, x, z) && this.ve(P, x, groundAt(x, z, p.y + 1).h, z)) return this.nav = [x, z]; }
+    }
+    this.posto = false; if (!this.T.gun && m.reto(p.x, p.z, P.pos.x, P.pos.z)) return this.nav = null; m.campo(P.pos, performance.now() / 1000); return this.nav = m.rumo(p);
   }
   // sai de uma nascente no chão, enchendo de líquido. Já pode ser atingido assim que aparece
   nascendo(dt) {
@@ -80,14 +94,14 @@ export class Enemy {
   update(dt) {
     if (this.nasce) return this.nascendo(dt);
     const g = this.g, P = g.player, p = this.pos, v = this.vel, boss = this.type === 'boss'; v1.subVectors(P.pos, p); const dy = v1.y, dist = Math.hypot(v1.x, v1.z) || .01, dx = v1.x / dist, dz = v1.z / dist; this.cd -= dt; this.hop -= dt; this.atk -= dt; this.stun -= dt;
-    let wx = dx, wz = dz, k = 1; if (this.T.gun) { const near = this.T.near, far = this.T.far, f = dist > far ? 1 : dist < near ? -1 : 0; wx = dx * f - dz * this.str * .8; wz = dz * f + dx * this.str * .8; if (Math.random() < dt * .35) this.str *= -1; } else if (this.fuse > 0) k = .25; else if (dist < 1.3 * Math.min(1.2, this.s)) k = 0; else { const w = Math.sin(performance.now() * .0013 + this.sp * 9) * .5; wx += -dz * w; wz += dx * w; }
+    const nav = this.navega(dt, P, dist); let wx = dx, wz = dz, k = 1; if (nav) { const x = nav[0] - p.x, z = nav[1] - p.z, l = Math.hypot(x, z) || 1; wx = x / l; wz = z / l; if (this.fuse > 0) k = .25; } else if (this.T.gun) { const near = this.T.near, far = this.T.far, f = dist > far ? 1 : dist < near ? -1 : 0; wx = dx * f - dz * this.str * .8; wz = dz * f + dx * this.str * .8; if (Math.random() < dt * .35) this.str *= -1; } else if (this.fuse > 0) k = .25; else if (dist < 1.3 * Math.min(1.2, this.s)) k = 0; else { const w = Math.sin(performance.now() * .0013 + this.sp * 9) * .5; wx += -dz * w; wz += dx * w; }
     for (const o of g.enemies) if (o !== this) { const ex = p.x - o.pos.x, ez = p.z - o.pos.z, d = Math.hypot(ex, ez), m = 1.1 * (this.s + o.s); if (d < m && d > .01) { wx += ex / d * (1 - d / m) * 2.4; wz += ez / d * (1 - d / m) * 2.4; } }
     if (this.av > 0) { this.av -= dt; const t = wx; wx = wx * .25 - wz * this.as; wz = wz * .25 + t * this.as; } // contorna o obstáculo em que bateu
     if (this.aiming > 0 || this.spin > 0) k = .12;
     const wl = Math.max(1, Math.hypot(wx, wz)); if (this.stun <= 0) { const a = 1 - Math.exp(-(this.grounded ? 5 : .7) * dt); v.x += (wx / wl * this.sp * k - v.x) * a; v.z += (wz / wl * this.sp * k - v.z) * a; }
     if (this.type === 'mini' && this.grounded && dist < 6.5 && dist > 2 && this.hop < 2.6) { this.hop = RR(3.2, 4.2); v.set(dx * 11.5, 6.4, dz * 11.5); this.stun = .55; this.grounded = false; this.rig.land(-2); }
     else if (this.grounded && this.hop < 0 && !boss && !this.sh && !(this.fuse > 0) && this.type !== 'mortar' && this.type !== 'heavy') { this.hop = RR(1.6, 4); if (dy > 2.5 && dist < 22 && P.grounded) { const h = Math.min(dy + 2, 22), T = Math.sqrt(2 * h / 24) * 1.45; v.y = Math.sqrt(48 * h); v.x = dx * Math.min(dist / T, 15); v.z = dz * Math.min(dist / T, 15); this.stun = T * .8; this.grounded = false; } else if (Math.random() < .4) { v.y = 8; this.grounded = false; } }
-    if (this.bal) { const ty = Math.max(groundAt(p.x, p.z, p.y).h + this.alt, Math.min(P.pos.y + 3.4, groundAt(p.x, p.z, p.y).h + 14)) + Math.sin((this.rig.time || 0) * 1.3) * .5; v.y += ((ty - p.y) * 2.2 - v.y) * Math.min(1, dt * 3); const a = Math.min(1, dt * 1.8); v.x += (wx / wl * this.sp * k - v.x) * a; v.z += (wz / wl * this.sp * k - v.z) * a; } else v.y -= 24 * dt; const oy = p.y; p.addScaledVector(v, dt); const bx = p.x, bz = p.z; resolve(p, v, .4 * this.s, 1.9 * this.s); const gr = groundAt(p.x, p.z, Math.max(p.y, oy)), was = this.grounded; if (was && !(this.av > 0) && Math.hypot(p.x - bx, p.z - bz) > .02) { this.av = RR(.6, 1.2); this.as = Math.random() < .5 ? 1 : -1; } if (this.grounded && Math.hypot(p.x - bx, p.z - bz) > .02 && !boss && this.hop < 1.4) { v.y = 9.5; this.hop = 2; this.str *= -1; this.grounded = false; }
+    if (this.bal) { const ty = Math.max(groundAt(p.x, p.z, p.y).h + this.alt, Math.min(P.pos.y + 3.4, groundAt(p.x, p.z, p.y).h + 14)) + Math.sin((this.rig.time || 0) * 1.3) * .5; v.y += ((ty - p.y) * 2.2 - v.y) * Math.min(1, dt * 3); const a = Math.min(1, dt * 1.8); v.x += (wx / wl * this.sp * k - v.x) * a; v.z += (wz / wl * this.sp * k - v.z) * a; } else v.y -= 24 * dt; const oy = p.y; p.addScaledVector(v, dt); const bx = p.x, bz = p.z; resolve(p, v, .4 * this.s, 1.9 * this.s); const gr = groundAt(p.x, p.z, Math.max(p.y, oy)), was = this.grounded; const bate = Math.hypot(p.x - bx, p.z - bz) > .02; /* encostou e parou: escorrega para o lado mais aberto */ this.emp = bate && Math.hypot(v.x, v.z) < this.sp * .35 ? (this.emp || 0) + dt : 0; if (was && this.emp > .2 && !(this.av > 0)) { const c = (p.x - bx) * wz - (p.z - bz) * wx; this.emp = 0; this.av = .7; this.as = Math.abs(c) > .002 ? Math.sign(c) : Math.random() < .5 ? 1 : -1; } if (this.grounded && bate && !boss && this.hop < 1.4) { v.y = 9.5; this.hop = 2; this.str *= -1; this.grounded = false; }
     if (v.y <= 0 && (p.y <= gr.h || (was && p.y - gr.h < .35))) { if (!was) { this.rig.land(2); if (boss && this.slam) this.quake(); if (this.type === 'flyer' && !this.bal && !this.fell) { this.fell = true; p.y = gr.h; this.hit(45, v3.copy(p).setY(p.y + 1), UP.clone().negate(), 'torso'); if (this.dead) return; this.stun = 1.2; } } p.y = gr.h; v.y = 0; this.grounded = true; } else this.grounded = false;
     this.yaw += Math.atan2(Math.sin(Math.atan2(-dx, -dz) - this.yaw), Math.cos(Math.atan2(-dx, -dz) - this.yaw)) * (1 - Math.exp(-(this.sh ? 2.6 : this.locked ? 0 : 8) * dt)); this.pitch = Math.atan2(dy + 1.1 - 1.3 * this.s, dist);
     this.rig.update(dt, { pos: p, vel: v, yaw: this.yaw, pitch: this.pitch, grounded: this.grounded, normal: this.grounded ? nv.set((heightAt(p.x - .5, p.z) - heightAt(p.x + .5, p.z)), 1, (heightAt(p.x, p.z - .5) - heightAt(p.x, p.z + .5))).normalize() : UP, groundY: (x, z) => groundAt(x, z, p.y).h, ready: true }); this.dress(dt);

@@ -15,7 +15,7 @@ import { RETICLES } from './reticles.js';
 import { UI } from './ui/ui.js'; import { Shots } from './shots.js';
 import { WEAPONS, gunIcons, makeGun, updateGun } from './weapons.js';
 import { SUN, colliders, buildWorld, bubbleMaterial, liveEnv, castWorld, groundAt, heightAt, solidAt } from './world.js';
-import { FX, addCrack, crackMaterial, liquidMaterial } from './glass.js'; import { Player } from './player.js'; import { Enemy, spawnPoint, updateFalling } from './enemies.js'; import { Diretor, TYPES } from './foes.js'; import { Entradas } from './entrada.js'; import { Queda } from './fluid.js'; import { Audio } from './audio.js';
+import { FX, addCrack, crackMaterial, liquidMaterial } from './glass.js'; import { Player } from './player.js'; import { Enemy, spawnPoint, updateFalling } from './enemies.js'; import { Diretor, TYPES } from './foes.js'; import { Entradas } from './entrada.js'; import { prepara } from './caminho.js'; import { Queda } from './fluid.js'; import { Audio } from './audio.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), powerPreference: 'high-performance' }); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -314,7 +314,7 @@ function aim(I, dt) {
 }
 // aviso de ganho: a barra acende e o valor sobe ao lado
 function gain(bar, text) { const b = $(bar).parentElement, e = $('ganho'); b.classList.remove('brilha'); void b.offsetWidth; b.classList.add('brilha'); e.textContent = text; e.className = ''; void e.offsetWidth; e.className = 'sobe ' + bar; }
-const cures = new Pickups(scene); let drunk = 100, sipT = 0, sips = 0;
+prepara(Object.values(TYPES).map(t => t.scale), P.pos); const cures = new Pickups(scene); let drunk = 100, sipT = 0, sips = 0;
 function refill(dt) {
   const up = (P.water - drunk) / dt; drunk = P.water; sipT -= dt; $('wt').parentElement.classList.toggle('bebe', up > 25);
   if (up > 45) { if (sipT < 0) { sipT = .115; sips++; g.audio.gulp(P.water / 100); } } else if (P.water >= 100 && sips > 2) { sips = 0; g.audio.full(); gain('wt', 'Water full'); } else if (sipT < -.6) sips = 0;
