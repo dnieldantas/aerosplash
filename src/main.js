@@ -212,7 +212,7 @@ const dir = new Diretor();
 // fim da wave: um pulso sai do jogador e refaz os tanques por onde passa, do mais perto ao mais longe
 function mend(pulse = false) { const l = g.fx.tanks.map(t => [t, Math.hypot(t.x - P.pos.x, t.z - P.pos.z)]).sort((a, b) => a[1] - b[1]); let n = 0; for (const [t, d] of l) if (t.regrow(d / 42 + .15, d < 60 && n < 3)) n++; if (pulse) for (let i = 0; i < 3; i++) g.fx.rings.add(P.pos.x, P.pos.y + .15 + i * .05, P.pos.z, 0, 1, 0, 5 + i * 6, .6 + i * .3, 1); }
 function nextWave() {
-  const w = ++g.wave, o = dir.onda(w); P.bebeu = 0; g.queue = o.fila; if (w > 1) mend();
+  const w = ++g.wave, o = dir.onda(w); P.bebeu = 0; cures.repoe(); g.queue = o.fila; if (w > 1) mend();
   say(o.titulo, o.dica); g.audio.chime(); g.spawnT = 1.2; g.squad = 3 + Math.floor(w / 3);
 }
 // pelotões: entram juntos, depois um respiro, mais longo se você está mal; a próxima leva vem antes se o campo esvaziar
