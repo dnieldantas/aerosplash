@@ -47,6 +47,7 @@ const ESPECIAIS = [
    a onda 6 tem a força da 4, a 7 a do primeiro chefe, e a 8 já passa dele. Para mudar o ritmo do jogo, mexa só nesta tabela */
 const RECUO = 2, ESCADA = { // valor na onda 1, aumento por degrau e limite
   vida: [1, .07], dano: [.55, .07, 2.4], vel: [.76, .04, 1.3], ritmo: [1, .025, 1.5], quantidade: [4.2, .24], vivos: [4.2, .11, 12],
+  grupo: [3, .1], respiro: [4.9, -.09, 1.2], intervalo: [.58, -.08, .2],
   erro: [.08, -.08, .025], antecipa: [.35, .1, .95], vidaChefe: [1160, .12], escolta: [3.55, .1],
 };
 export const degrau = w => w - 1 - RECUO * Math.floor((w - 1) / 5);
@@ -55,6 +56,7 @@ export const vidaDe = w => sobe('vida', w), danoDe = w => sobe('dano', w), velDe
 export const erroDe = w => sobe('erro', w); // desvio da mira em radianos; .05 dá 80 cm a 16 m
 export const antecipaDe = w => sobe('antecipa', w); // quanto do seu movimento o atirador prevê: quem não para de correr escapa mais
 export const vidaChefeDe = (T, w) => sobe('vidaChefe', w) * (T.corpo || 1);
+export const grupoDe = w => Math.round(sobe('grupo', w)), respiroDe = w => sobe('respiro', w), intervaloDe = w => sobe('intervalo', w); // inimigos por grupo; segundos entre os grupos e entre um inimigo e outro
 const FILA = 36;
 export const vivosDe = w => w % 5 ? Math.round(sobe('vivos', w)) : 5; // com chefe em campo, a escolta entra aos poucos
 export class Diretor {

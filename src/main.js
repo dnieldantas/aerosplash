@@ -15,7 +15,7 @@ import { RETICLES } from './reticles.js';
 import { UI } from './ui/ui.js'; import { Shots } from './shots.js';
 import { WEAPONS, gunIcons, makeGun, updateGun } from './weapons.js';
 import { SUN, colliders, buildWorld, bubbleMaterial, liveEnv, castWorld, groundAt, heightAt, solidAt } from './world.js';
-import { FX, addCrack, crackMaterial, liquidMaterial } from './glass.js'; import { Player } from './player.js'; import { Enemy, spawnPoint, updateFalling } from './enemies.js'; import { Diretor, TYPES, chefeDa } from './foes.js'; import { Entradas } from './entrada.js'; import { prepara } from './caminho.js'; import { Queda } from './fluid.js'; import { Cao, Chefe, aquece } from './matilha.js'; import { Audio } from './audio.js';
+import { FX, addCrack, crackMaterial, liquidMaterial } from './glass.js'; import { Player } from './player.js'; import { Enemy, spawnPoint, updateFalling } from './enemies.js'; import { Diretor, TYPES, chefeDa, grupoDe, intervaloDe, respiroDe } from './foes.js'; import { Entradas } from './entrada.js'; import { prepara } from './caminho.js'; import { Queda } from './fluid.js'; import { Cao, Chefe, aquece } from './matilha.js'; import { Audio } from './audio.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), powerPreference: 'high-performance' }); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -213,7 +213,7 @@ const dir = new Diretor();
 function mend(pulse = false) { const l = g.fx.tanks.map(t => [t, Math.hypot(t.x - P.pos.x, t.z - P.pos.z)]).sort((a, b) => a[1] - b[1]); let n = 0; for (const [t, d] of l) if (t.regrow(d / 42 + .15, d < 60 && n < 3)) n++; if (pulse) for (let i = 0; i < 3; i++) g.fx.rings.add(P.pos.x, P.pos.y + .15 + i * .05, P.pos.z, 0, 1, 0, 5 + i * 6, .6 + i * .3, 1); }
 function nextWave() {
   const w = ++g.wave, o = dir.onda(w); P.bebeu = 0; cures.repoe(); g.queue = o.fila; if (w > 1) mend();
-  say(o.titulo, o.dica); g.audio.chime(); g.spawnT = 1.2; g.squad = 3 + Math.floor(w / 3);
+  say(o.titulo, o.dica); g.audio.chime(); g.spawnT = 1.2; g.squad = grupoDe(w);
 }
 // pelotões: entram juntos, depois um respiro, mais longo se você está mal; a próxima leva vem antes se o campo esvaziar
 function waves(dt) {
@@ -221,7 +221,7 @@ function waves(dt) {
     g.spawnT -= dt; const live = g.enemies.length; if (g.lull && live <= 2) g.spawnT = Math.min(g.spawnT, .6);
     if (g.spawnT < 0 && live < dir.vivos) {
       const c = {}; for (const e of g.enemies) c[e.type] = (c[e.type] || 0) + 1; const i = g.queue.findIndex(q => { const k = q.split('+')[0]; return (c[k] || 0) < (TYPES[k].viva || 99) + Math.floor(g.wave / 12); }); if (i < 0) return; const k = g.queue.splice(i, 1)[0], far = TYPES[k.split('+')[0]].near > 20;
-      const [x, z] = far ? spawnPoint(P.pos, 28, 40) : k === 'boss' ? spawnPoint(P.pos, 16, 26, 4.4) : spawnPoint(P.pos); g.enemies.push(k === 'boss' && chefeDa(g.wave).matilha ? new Chefe(g, x, z, g.wave, { ...TYPES.boss, ...chefeDa(g.wave) }) : new Enemy(g, k, x, z, g.wave)); g.lull = --g.squad <= 0; if (g.lull) { g.squad = 3 + Math.floor(g.wave / 3); g.spawnT = Math.max(1.2, 5 - g.wave * .25) * (P.hp < 35 && g.wave < 10 ? 1.4 : 1); } else g.spawnT = Math.max(.2, .6 - g.wave * .03);
+      const [x, z] = far ? spawnPoint(P.pos, 28, 40) : k === 'boss' ? spawnPoint(P.pos, 16, 26, 4.4) : spawnPoint(P.pos); g.enemies.push(k === 'boss' && chefeDa(g.wave).matilha ? new Chefe(g, x, z, g.wave, { ...TYPES.boss, ...chefeDa(g.wave) }) : new Enemy(g, k, x, z, g.wave)); g.lull = --g.squad <= 0; if (g.lull) { g.squad = grupoDe(g.wave); g.spawnT = respiroDe(g.wave) * (P.hp < 35 && g.wave < 10 ? 1.4 : 1); } else g.spawnT = intervaloDe(g.wave);
     }
   }
   else if (!g.enemies.length) { if (!g.pause) { g.pause = 3.5; if (g.wave) { { const q = escolhaDa(g.wave); if (q) guardadas.push({ q }); g.offer = guardadas.length > 0; } say('Wave clear'); mend(true); g.score += 200 * g.wave; g.audio.chime([784, 1047, 1318, 1568]); } } if (!escolha.on) g.pause -= dt; if (g.offer && g.pause < 2.6) { g.offer = false; offer(); } else if (g.pause <= 0) { g.pause = 0; nextWave(); } }
