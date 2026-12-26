@@ -22,9 +22,9 @@ export const TYPES = {
 // A força de um chefe vem da onda, não de quem ele é: vida, dano, velocidade e cadência saem das curvas abaixo. corpo só compensa o jeito de cada luta, para qualquer um poder cair em qualquer onda com a mesma dificuldade. Chefe novo: ajuste o corpo medindo na onda 5
 export const CHEFES = [
   { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, corpo: 1, sp: 5.4 }, // a luta está em matilha.js
-  { nome: 'Glass Giant', corpo: 1, glass: 0xc6e2ff, liquid: 0x1566e0 },
-  { nome: 'Tidal Giant', corpo: .86, glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
-  { nome: 'Storm Giant', corpo: .8, glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
+  { nome: 'Glass Giant', corpo: .78, glass: 0xc6e2ff, liquid: 0x1566e0 },
+  { nome: 'Tidal Giant', corpo: .84, glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
+  { nome: 'Storm Giant', corpo: .75, glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
 export const chefeDa = w => CHEFES[Math.max(0, Math.ceil(w / 5) - 1) % CHEFES.length];
 // elites: um inimigo comum com um anel colorido e uma vantagem. Aparecem quando sobra orçamento, como no diretor de Risk of Rain 2
@@ -51,7 +51,7 @@ export const danoDe = w => Math.min(2.4, .8 + .035 * (w - 1)) * (1 - .34 * folga
 export const velDe = w => Math.min(1.3, .84 + .03 * (w - 1)) * (1 - .12 * folga(w));
 export const erroDe = w => .03 + .05 * folga(w); // desvio da mira em radianos; .05 dá 80 cm a 16 m
 export const antecipaDe = w => Math.min(.95, .3 + .05 * w); // quanto do seu movimento o atirador prevê: quem não para de correr escapa mais
-export const vidaChefeDe = (T, w) => T.hp * (T.corpo || 1) * (1 + .22 * Math.max(0, w / 5 - 1)) * (1 - .25 * folga(w));
+export const vidaChefeDe = (T, w) => T.hp * (T.corpo || 1) * (1 + .26 * Math.max(0, w / 5 - 1)) * (1 - .4 * folga(w));
 export const ritmoDe = w => Math.min(1.5, 1 + .02 * (w - 1)); // cadência dos tiros
 const VIVOS = 12, FILA = 36;
 export const vivosDe = w => w % 5 ? Math.min(VIVOS, 6 + Math.ceil(w / 2)) - Math.round(3 * folga(w)) : 5; // com chefe em campo, a escolta entra aos poucos
