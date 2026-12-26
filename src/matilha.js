@@ -26,7 +26,7 @@ class Bicho {
   }
   // salta de dentro do círculo de som aberto no chão de altura y, até h acima dele
   salta(y, h) { const f = 2.2 * this.s; this.brota = y; this.pos.y = y - f; this.vel.set(0, Math.sqrt(48 * (f + h)), 0); this.grounded = false; this.m.visible = true; this.oculto = false; }
-  vai(est, pose = {}) { this.est = est; this.t = 0; this.n = 0; this.an.pose(pose); }
+  vai(est, pose = {}) { this.som?.(); this.som = null; /* quem muda de estado para de uivar */ this.est = est; this.t = 0; this.n = 0; this.an.pose(pose); }
   cabeca(o) { this.m.updateWorldMatrix(true, false); this.m.cabeca.updateWorldMatrix(false, false); return o.set(0, -.2, -.3).applyMatrix4(this.m.cabeca.matrixWorld); }
   hitTest(p, r) {
     if (this.dead || this.oculto || this.est === 'morre') return null; const s = this.s, c = Math.cos(this.yaw), n = Math.sin(this.yaw), x = p.x - this.pos.x, y = p.y - this.pos.y, z = p.z - this.pos.z; if (x * x + z * z > (1.25 * s + r) ** 2 || y < -r || y > 2.1 * s + r) return null;
@@ -45,7 +45,7 @@ class Bicho {
   burst(p, n, r, dir, s) { if (n === 20) this.m.dispose(); this.cacos(p, n, r, dir, s); this.g.fx.bubbles(p, 5, 2.6, .1 * s); }
   // o brinquedo se desmonta: cabeça, patas e rabo saltam inteiros e quebram no chão
   die(dir = UP) {
-    if (this.dead) return; this.dead = true; this.marca?.(); this.las?.removeFromParent(); const g = this.g, s = this.s, m = this.m; m.updateMatrixWorld(true); m.plastico.emissiveIntensity = 0;
+    if (this.dead) return; this.dead = true; this.som?.(); this.marca?.(); this.las?.removeFromParent(); const g = this.g, s = this.s, m = this.m; m.updateMatrixWorld(true); m.plastico.emissiveIntensity = 0;
     const solta = (o, x, y, z, b) => { const e = new THREE.Group(); e.position.set(x, y, z).applyMatrix4(o.matrixWorld); g.scene.add(e); e.attach(o); g.falling.push({ m: e, v: V(this.vel.x * .4 + RR(-3, 3) + dir.x * 2, RR(3, 7) * Math.sqrt(s / 1.3), this.vel.z * .4 + RR(-3, 3) + dir.z * 2), w: V(RR(-1, 1), RR(-1, 1), RR(-1, 1)).normalize(), r: RR(3, 9), e: this, s: s * 1.4, b }); };
     solta(m.cabeca, 0, 0, 0, 20); m.patas.forEach((o, i) => solta(o, i % 2 ? .33 : -.33, .3, i < 2 ? -.2 : .4, 9)); solta(m.rabo, 0, .05, 0, 4);
     v1.copy(this.pos).setY(this.pos.y + .6 * s); this.cacos(v1.clone(), 26, .35 * s, dir, s); g.fx.splash(v1.copy(this.pos).setY(this.pos.y + .6 * s), 40, 4.5, .08 * s); g.fx.bubbles(v1, 26, 5, .14 * s); g.fx.rings.add(v1.x, v1.y, v1.z, 0, 1, 0, 2.4 * s, .5, 1); g.audio.foe.smash(s > 2 ? 1.2 : .6); g.audio.foe.late(s > 2 ? .5 : 1.5, .6); m.removeFromParent(); g.onKill(this);
@@ -114,7 +114,7 @@ export class Cao extends Bicho {
       if (T === 'grave' && this.cd < 0 && this.grounded && d > 7 && d < (this.caca > 0 ? 26 : 17) && this.livre()) { this.pula(P.pos.x + P.vel.x * .4 - ux * 2.5, groundAt(P.pos.x, P.pos.z, P.pos.y + 1).h + .3, P.pos.z + P.vel.z * .4 - uz * 2.5, clamp(d / 15, .7, 1.2)); this.vai('salta'); g.audio.foe.late(.9, .8); } // o Bass deixa a guarda voando e pisa ao lado de você; na caçada, vem de mais longe
       else if (this.grounded && dy > 2.5 && d < 20 && P.grounded && this.cd < 1 && T !== 'coro' && T !== 'agudo') { this.pula(P.pos.x - ux * 2, P.pos.y + .4, P.pos.z - uz * 2, clamp(Math.sqrt(dy / 5), .9, 1.7)); this.cd = 1.2; this.vai('salta'); g.audio.foe.late(1.5, .5); }
       else if (this.cd < 0 && this.grounded) {
-        if (T === 'coro') { if (g.enemies.some(e => e !== this && e.est !== 'morre' && e.hp < e.max * .97 && e.pos.distanceTo(p) < 26 && e.m)) { this.dor = 0; this.vai('canta', { uiva: 1, senta: 1 }); g.audio.foe.uivo(1.9, 1.3); } else this.cd = 1; }
+        if (T === 'coro') { if (g.enemies.some(e => e !== this && e.est !== 'morre' && e.hp < e.max * .97 && e.pos.distanceTo(p) < 26 && e.m)) { this.dor = 0; this.vai('canta', { uiva: 1, senta: 1 }); this.som = g.audio.foe.uivo(1.9, 1.3); } else this.cd = 1; }
         else if (this.livre() && d < { grave: 7.5, ritmo: 13, agudo: 32 }[T] && Math.abs(dy) < (T === 'agudo' ? 30 : 3) && (T !== 'agudo' || castWorld(this.cabeca(v1), v3.copy(P.pos).setY(P.pos.y + 1).sub(v1).normalize(), d, 0, .6) > d - 1.5)) { this.atacando = true; if (T === 'grave') { this.vai('sobe', { empina: 1 }); g.audio.foe.late(.85, .8); this.vel.set(0, 0, 0); this.marca = g.marks.add(p.x, p.y, p.z, 3.2, .85); } else if (T === 'ritmo') { this.vai('mira', { agacha: 1 }); g.audio.foe.beep(1.2); } else { this.vai('foca', { encara: 1, agacha: .4 }); g.audio.foe.tone(700, 2100, 1.05, .035); } } else if (this.livre()) this.cd = .25; else this.cd = .5;
       }
     }
@@ -219,4 +219,4 @@ export class Chefe extends Bicho {
   furia() { this.fase = 2; this.aberto = false; this.atacando = false; this.vai('furia', { sacode: 1 }); this.g.audio.foe.uivo(.65, .9); }
 }
 // monta os cinco modelos e os deixa minúsculos na cena durante o carregamento, para a luta não travar ao começar; devolve quem os retira
-export const aquece = scene => { const l = ['chefe', ...ORDEM].map(t => { const m = makeDog(t); m.traverse(o => { o.frustumCulled = false; }); m.scale.setScalar(.001); scene.add(m); return m; }); return () => { for (const m of l) { m.removeFromParent(); m.dispose(); } }; };
+export const aquece = scene => { const l = ['chefe', ...ORDEM].map(t => { const m = makeDog(t); m.traverse(o => { o.frustumCulled = false; }); m.scale.setScalar(.001); scene.add(m); return m; }); return () => { for (const m of l) m.removeFromParent(); /* sem dispose: soltar o último material apagaria o efeito já compilado */ }; };

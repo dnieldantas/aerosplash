@@ -69,15 +69,15 @@ function junta(tipo, g, P, F) {
   }
   return g;
 }
-// cada cão novo divide as malhas com o molde do seu tipo; só as luzes são dele
+// cada cão novo divide as malhas com o molde do seu tipo; só as luzes e o brilho do plástico são dele
 const moldes = {}, molde = tipo => moldes[tipo] ||= tipo === 'chefe' ? chefao() : cao(tipo, CAES[tipo]);
 export function makeDog(tipo) {
   const g = molde(tipo).clone(), n = k => g.getObjectByName(k), lista = k => [0, 1, 2, 3].map(i => n(k + i)).filter(Boolean), l = n('luzes'); g.tipo = tipo;
-  Object.assign(g, { corpo: n('corpo'), rabo: n('rabo'), cabeca: n('cabeca'), patas: lista('pata'), orelhas: lista('orelha'), caixas: lista('caixa'), anel: n('anel') }); g.corpo.traverse(o => { if (o.material?.name === 'plastico') g.plastico = o.material; });
+  Object.assign(g, { corpo: n('corpo'), rabo: n('rabo'), cabeca: n('cabeca'), patas: lista('pata'), orelhas: lista('orelha'), caixas: lista('caixa'), anel: n('anel') }); g.traverse(o => { if (o.material?.name === 'plastico') o.material = g.plastico ||= o.material.clone(); }); // cada um pisca sozinho ao levar tiro
   l.geometry = l.geometry.clone(); const F = l.userData.faixas, A = l.geometry.attributes.color, c = new THREE.Color(); g.nLuzes = F.length;
   // brilho das luzes: p é um número para todas ou uma função do índice; cor troca a de todas. Apagadas ficam cinza
   g.acende = (p = 1, cor = null) => { let v = 0; if (cor !== null) c.set(cor); F.forEach((f, i) => { const k = typeof p === 'number' ? p : p(i), a = Math.min(1, k), [r, G, b] = cor !== null ? [c.r, c.g, c.b] : f.cor; for (const e = v + f.n; v < e; v++) A.setXYZW(v, .27 + (r - .27) * a, .31 + (G - .31) * a, .34 + (b - .34) * a, k); }); A.needsUpdate = true; };
-  g.dispose = () => l.geometry.dispose(); g.acende(); return g;
+  g.dispose = () => { l.geometry.dispose(); g.plastico.dispose(); }; g.acende(); return g;
 }
 export const makeChefe = () => makeDog('chefe');
 // o chefe: preto, com uma luz de cada cor. Ao invocar, as luzes tomam a cor do cão que ele chama
