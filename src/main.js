@@ -235,9 +235,9 @@ function offer() {
 }
 function upsHud(novo) { $('ups').hidden = false; $('ups').innerHTML = Object.entries(P.up).map(([id, n]) => `<i class="${POWERS[id].cor}${id === novo ? ' novo' : ''}" id="up-${id}"><svg><use href="#u-${id}"/></svg>${POWERS[id].max > 1 ? `<b>${n}</b>` : ''}</i>`).join(''); $('temp').style.top = Object.keys(P.up).length > 6 ? '7.200rem' : ''; }
 const PERIGO = .3; let perigo = 0; // alarme de vida baixa: abaixo de 30%, pontos vermelhos nas laterais pulsam devagar até a vida voltar (a animação está no CSS)
-{ // trama de pontos que crescem até a borda; repete na vertical, então serve para qualquer altura de tela
-  let t = ''; for (let c = 0; c < 22; c++) { const r = 7.6 * (1 - c / 22) ** .8; for (const y of c % 2 ? [10] : [0, 20]) t += `<circle cx="${c * 10}" cy="${y}" r="${r.toFixed(2)}"/>`; }
-  $('perigo').style.setProperty('--pontos', `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 20" width="220" height="20" fill="#f3112f">${t}</svg>`)}")`);
+{ // duas tramas iguais, de pontos pequenos e grandes: a grande aparece e some por cima, e cada ponto parece inchar no próprio lugar
+  const trama = (raio, lado) => { let t = ''; for (let c = 0; c < 12; c++) { const q = 1 - c / 12, x = lado ? 120 - c * 10 : c * 10; for (const y of c % 2 ? [10] : [0, 20]) t += `<circle cx="${x}" cy="${y}" r="${(raio * q ** .7).toFixed(2)}" opacity="${(.12 + .5 * q).toFixed(2)}"/>`; } return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 20" width="120" height="20" fill="#f3112f">${t}</svg>`)}")`; };
+  for (const [nome, raio] of [['a', 2.2], ['b', 4]]) for (const lado of [0, 1]) $('perigo').style.setProperty(`--${nome}${lado}`, trama(raio, lado));
 }
 let sayT = 0, hurtA = 0, hitA = 0; // aviso de wave: cada letra bate na tela, passa do ponto e assenta; na saída elas sobem em fila
 const say = (t, d = '') => {
