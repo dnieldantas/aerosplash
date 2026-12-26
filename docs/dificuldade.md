@@ -16,7 +16,7 @@ A régua é um jogador simulado que mira, desvia, busca cura e usa os power-ups 
 - **Serra, não rampa.** A tensão sobe até o chefe e cai na onda seguinte, que usa 75% do orçamento.
 - **O chefe fica pelo menos um nível acima** da faixa de ondas normais em volta. A dificuldade vem dele, não da escolta (35% do orçamento, sem Colosso).
 - **Gigante em fúria**: na metade da vida, atira 35% mais rápido e anda 15% mais rápido.
-- **Elites aos poucos**: no máximo 13% da onda 7, até 66% a partir da 25. Rodadas só de elites a partir da 14. Escudeiro nunca é blindado.
+- **Elites aos poucos**: no máximo 13% da onda 7, até 66% a partir da 25. Rodadas só de elites a partir da 16. Escudeiro nunca é blindado.
 - **Recurso novo**: se uma onda subir de nível sozinha, corrigir a composição dela antes de mexer nas curvas gerais.
 
 ## Outros jogos de horda
