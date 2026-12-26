@@ -142,6 +142,9 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/enemies.js` | comportamento dos inimigos de vidro |
 | `src/caminho.js` | caminho dos inimigos em volta dos obstáculos |
 | `src/shots.js` | aparência dos tiros de cada arma |
+| `src/matilha.js` | luta da matilha: cão-chefe e os quatro cães |
+| `src/canino.js` | movimento dos cães: marchas, poses e molas |
+| `src/dogs.js` | modelos dos cães |
 | `src/foes.js` | tipos de inimigo, armas deles e montagem das ondas |
 | `src/main.js` | entrada, tiro, ondas, lobby, HUD |
 | `src/ui/` | menu, configurações, estilo, logo 3D com água dentro e fonte Michroma (licença OFL 1.1) |
