@@ -20,7 +20,7 @@ export const TYPES = {
   boss: { nome: 'Giant', hp: 1100, sp: 6.4, glass: 0xc6e2ff, liquid: 0x1566e0, eye: 0xff3a1a, scale: 2.8, pts: 2000, custo: 0, desde: 99, gun: 'rifle', near: 9, far: 18, melee: 28 },
 };
 export const CHEFES = [
-  { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, hp: 1500, sp: 5.4 }, // a luta está em matilha.js
+  { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, hp: 2400, sp: 5.4 }, // a luta está em matilha.js
   { nome: 'Glass Giant', glass: 0xc6e2ff, liquid: 0x1566e0 },
   { nome: 'Tidal Giant', glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
   { nome: 'Storm Giant', glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
