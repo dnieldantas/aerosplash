@@ -3,7 +3,7 @@
 export const escolhaDa = w => w % 5 === 0 ? 'boss' : w % 5 === 3 ? 'comum' : '';
 // Para criar um novo: uma linha em POWERS, o número dele em efeitos() e um símbolo #u-<id> em index.html.
 // txt(n): o que o cartão mostra para o nível n (o total, não o acréscimo). boss: só aparece como recompensa de boss; muda o jeito de jogar e traz um limite
-export const SURFA = 12; // segundos de prancha no mar
+export const SURFA = 15; // segundos de prancha no mar; depois ela some e o tempo normal de afundar começa do zero
 export const POWERS = {
   dano: { nome: 'High Pressure', max: 5, cor: 'agua', txt: n => `Shots deal ${15 * n}% more damage` },
   ritmo: { nome: 'Rapid Flow', max: 4, cor: 'agua', txt: n => `Fire ${10 * n}% faster` },
@@ -17,7 +17,7 @@ export const POWERS = {
   escudo: { nome: 'Bubble Shield', max: 3, cor: 'corpo', txt: n => `Blocks one hit every ${ESPERA(n)} seconds` },
   impulso: { nome: 'Extra Dash', max: 2, cor: 'passo', txt: n => `Hold ${2 + n} dashes` },
   passo: { nome: 'Light Feet', max: 3, cor: 'passo', txt: n => `Move ${7 * n}% faster` },
-  prancha: { nome: 'Surfboard', max: 1, cor: 'chefe', boss: 1, txt: () => `Surf for ${SURFA} seconds before you start to sink. Time comes back on land` },
+  prancha: { nome: 'Surfboard', max: 1, cor: 'chefe', boss: 1, txt: () => `Surf for ${SURFA} seconds. Then it vanishes and you start to sink as usual. Recharges on land` },
   triplo: { nome: 'Triple Jump', max: 1, cor: 'chefe', boss: 1, txt: () => 'Jump twice more in the air' },
   fura: { nome: 'Piercing Water', max: 1, cor: 'chefe', boss: 1, txt: () => 'Shots go through the first enemy and hit a second for 60% damage' },
   arrasto: { nome: 'Wave Dash', max: 1, cor: 'chefe', boss: 1, txt: () => 'Dashing through enemies deals 45 damage and knocks them back' },
