@@ -21,7 +21,7 @@ export const TYPES = {
 // A força de um chefe vem da onda, não de quem ele é: vida, dano, velocidade e cadência saem da ESCADA, abaixo. corpo (vida) e forca (dano) só compensam o jeito de cada luta, para qualquer um poder cair em qualquer onda com a mesma dificuldade. Chefe novo: ajuste os dois medindo na onda 5
 export const CHEFES = [
   { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, corpo: 1, sp: 5.4 }, // a luta está em matilha.js
-  { nome: 'Glass Giant', corpo: .8, forca: .88, glass: 0xc6e2ff, liquid: 0x1566e0 },
+  { nome: 'Glass Giant', corpo: .78, forca: .8, glass: 0xc6e2ff, liquid: 0x1566e0 },
   { nome: 'Tidal Giant', corpo: .84, glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
   { nome: 'Storm Giant', corpo: .7, forca: .68, glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
