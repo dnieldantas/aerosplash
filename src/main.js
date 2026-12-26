@@ -211,8 +211,6 @@ function updateShots(dt) {
 const dir = new Diretor();
 // fim da wave: um pulso sai do jogador e refaz os tanques por onde passa, do mais perto ao mais longe
 function mend(pulse = false) { const l = g.fx.tanks.map(t => [t, Math.hypot(t.x - P.pos.x, t.z - P.pos.z)]).sort((a, b) => a[1] - b[1]); let n = 0; for (const [t, d] of l) if (t.regrow(d / 42 + .15, d < 60 && n < 3)) n++; if (pulse) for (let i = 0; i < 3; i++) g.fx.rings.add(P.pos.x, P.pos.y + .15 + i * .05, P.pos.z, 0, 1, 0, 5 + i * 6, .6 + i * .3, 1); }
-// fim de cada onda: volta metade da vida que falta, e no mínimo FOLEGO. Ajuda mais quem terminou mal, sem encher a barra; as cruzes e os power-ups somam por cima
-function recupera() { const falta = P.k.vida - P.hp, h = Math.min(falta, Math.max(FOLEGO, Math.ceil(falta / 2))); if (P.dead || h <= 0) return; P.hp += h; g.audio.heal(); gain('hp', `+${Math.ceil(h)} health`); g.fx.bubbles(V(P.pos.x, P.pos.y + 1, P.pos.z), 14, 3); }
 function nextWave() {
   const w = ++g.wave, o = dir.onda(w); P.bebeu = 0; cures.repoe(); g.queue = o.fila; if (w > 1) mend();
   say(o.titulo, o.dica); g.audio.chime(); g.spawnT = 1.2; g.squad = 3 + Math.floor(w / 3);
@@ -235,6 +233,8 @@ function offer() {
   const o = guardadas[0], boss = o.q === 'boss', l = (o.l ||= sortear(P.up, boss, 3, P.gastos)).filter(id => (P.up[id] || 0) < POWERS[id].max); if (!l.length) return void guardadas.shift(); // o sorteio fica guardado: esperar não troca as opções
   g.audio.chime([523, 784]); escolha.open(boss ? 'Boss reward' : 'Choose a power-up', l.map(id => { const u = POWERS[id], n = (P.up[id] || 0) + 1; return { id, nome: u.nome, cor: u.cor, txt: u.txt(n), n, max: u.max }; }), P, id => { P.power(id); upsHud(id); g.audio.chime([659, 988, 1319]); guardadas.shift(); if (guardadas.length) { g.offer = true; g.pause = 2.9; } });
 }
+// fim de cada onda: volta metade da vida que falta, e no mínimo FOLEGO. Ajuda mais quem terminou mal, sem encher a barra; as cruzes e os power-ups somam por cima
+function recupera() { const falta = P.k.vida - P.hp, h = Math.min(falta, Math.max(FOLEGO, Math.ceil(falta / 2))); if (P.dead || h <= 0) return; P.hp += h; g.audio.heal(); gain('hp', `+${Math.ceil(h)} health`); g.fx.bubbles(V(P.pos.x, P.pos.y + 1, P.pos.z), 14, 3); }
 function upsHud(novo) { $('ups').hidden = false; $('ups').innerHTML = Object.entries(P.up).map(([id, n]) => `<i class="${POWERS[id].cor}${id === novo ? ' novo' : ''}" id="up-${id}"><svg><use href="#u-${id}"/></svg>${POWERS[id].max > 1 ? `<b>${n}</b>` : ''}</i>`).join(''); $('temp').style.top = Object.keys(P.up).length > 6 ? '7.200rem' : ''; }
 const PERIGO = .3; let perigo = 0; // alarme de vida baixa: abaixo de 30%, pontos vermelhos nas laterais pulsam devagar até a vida voltar (a animação está no CSS)
 { // duas tramas iguais, de pontos pequenos e grandes: a grande aparece e some por cima, e cada ponto parece inchar no próprio lugar
