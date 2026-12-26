@@ -63,7 +63,7 @@ b{font-weight:400;font-variant-numeric:tabular-nums}
 #msg.entra small{animation:pilula .6s calc(var(--n)*.038s + .38s) both}@keyframes pilula{0%{opacity:0;transform:translateY(-.8rem) scale(.3,.6)}45%{opacity:1;transform:translateY(.25rem) scale(1.08,.95)}70%{transform:translateY(-.08rem) scale(.975,1.03)}100%{opacity:1;transform:none}}
 #msg.sai i{animation:voa .38s calc(var(--i)*.016s) ease-in both}@keyframes voa{0%{opacity:1;transform:none}30%{transform:translateY(.16em) scale(1.08,.9)}100%{opacity:0;transform:translateY(-1.3em) scale(.6,1.2)}}#msg.sai small{animation:some .3s ease-in both}@keyframes some{0%{opacity:1;transform:none}100%{opacity:0;transform:scale(.7,.5)}}
 #info .pula b{display:inline-block;animation:pulo .7s cubic-bezier(.3,0,.3,1)}@keyframes pulo{0%,100%{transform:none}25%{transform:scale(1.9);color:#20a9dc}50%{transform:scale(.88)}72%{transform:scale(1.1)}}
-/* vida baixa: a borda da tela, a barra e o coração batem juntos; --b é a batida, vinda do jogo */
+/* vida baixa: os pontos das laterais e o coração pulsam no mesmo ritmo; as tramas --a e --b vêm do jogo */
 #perigo{position:absolute;inset:0;opacity:0;overflow:hidden}
 #perigo::before,#perigo::after{content:'';position:absolute;inset:0;background:var(--a0) 0 50%/9vw auto repeat-y,var(--a1) 100% 50%/9vw auto repeat-y}
 #perigo::after{background-image:var(--b0),var(--b1);animation:perigo 2s ease-in-out infinite;will-change:opacity}
