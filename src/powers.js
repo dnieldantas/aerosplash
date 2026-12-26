@@ -3,6 +3,7 @@
 export const escolhaDa = w => w % 5 === 0 ? 'boss' : w % 5 === 3 ? 'comum' : '';
 // Para criar um novo: uma linha em POWERS, o número dele em efeitos() e um símbolo #u-<id> em index.html.
 // txt(n): o que o cartão mostra para o nível n (o total, não o acréscimo). boss: só aparece como recompensa de boss; muda o jeito de jogar e traz um limite
+export const SURFA = 12; // segundos de prancha no mar
 export const POWERS = {
   dano: { nome: 'High Pressure', max: 5, cor: 'agua', txt: n => `Shots deal ${15 * n}% more damage` },
   ritmo: { nome: 'Rapid Flow', max: 4, cor: 'agua', txt: n => `Fire ${10 * n}% faster` },
@@ -11,24 +12,24 @@ export const POWERS = {
   bomba: { nome: 'Big Bubble', max: 3, cor: 'agua', txt: n => `Bubble bomb: ${20 * n}% more damage and size, ${15 * n}% less water` },
   custo: { nome: 'Fine Nozzle', max: 3, cor: 'tanque', txt: n => `Shots use ${12 * n}% less water` },
   recarga: { nome: 'Quick Refill', max: 3, cor: 'tanque', txt: n => `Water refills ${30 * n}% faster` },
-  vida: { nome: 'Big Heart', max: 4, cor: 'corpo', txt: n => `${100 + 25 * n} maximum health, and heal 25 now` },
-  gole: { nome: 'Refresher', max: 3, cor: 'corpo', txt: n => `Heal ${5 + 3 * n} for each enemy broken` },
+  vida: { nome: 'Big Heart', max: 3, cor: 'corpo', txt: n => `${100 + 25 * n} maximum health, and heal 25 now` },
+  gole: { nome: 'Refresher', max: 3, cor: 'corpo', txt: n => `Heal ${1 + 2 * n} for each enemy broken, up to ${10 + 15 * n} per wave` },
   escudo: { nome: 'Bubble Shield', max: 3, cor: 'corpo', txt: n => `Blocks one hit every ${ESPERA(n)} seconds` },
   impulso: { nome: 'Extra Dash', max: 2, cor: 'passo', txt: n => `Hold ${2 + n} dashes` },
   passo: { nome: 'Light Feet', max: 3, cor: 'passo', txt: n => `Move ${7 * n}% faster` },
-  prancha: { nome: 'Surfboard', max: 1, cor: 'chefe', boss: 1, txt: () => 'Never sink at sea, but water refills slower there than on land' },
+  prancha: { nome: 'Surfboard', max: 1, cor: 'chefe', boss: 1, txt: () => `Surf for ${SURFA} seconds before you start to sink. Time comes back on land` },
   triplo: { nome: 'Triple Jump', max: 1, cor: 'chefe', boss: 1, txt: () => 'Jump twice more in the air' },
   fura: { nome: 'Piercing Water', max: 1, cor: 'chefe', boss: 1, txt: () => 'Shots go through the first enemy and hit a second for 60% damage' },
   arrasto: { nome: 'Wave Dash', max: 1, cor: 'chefe', boss: 1, txt: () => 'Dashing through enemies deals 45 damage and knocks them back' },
-  folego: { nome: 'Second Wind', max: 1, cor: 'chefe', boss: 1, txt: () => 'Cheat death once, coming back with half your health' },
+  folego: { nome: 'Second Wind', max: 1, cor: 'chefe', boss: 1, txt: () => 'Cheat death once per game, coming back with half your health' },
 };
 const ESPERA = n => 20 - 4 * n;
 export function efeitos(up) {
   const n = id => up[id] || 0;
-  return { dano: 1 + .15 * n('dano'), ritmo: 1 + .1 * n('ritmo'), cabeca: 1.8 + .35 * n('cabeca'), onda: n('onda') && 15 + 15 * n('onda'), bomba: 1 + .2 * n('bomba'), bombaAgua: 35 * (1 - .15 * n('bomba')), custo: 1 - .12 * n('custo'), recarga: 1 + .3 * n('recarga'), vida: 100 + 25 * n('vida'), gole: 5 + 3 * n('gole'), escudo: n('escudo') && ESPERA(n('escudo')), impulsos: 2 + n('impulso'), passo: 1 + .07 * n('passo'), pulos: 1 + n('triplo'), prancha: n('prancha'), fura: n('fura'), arrasto: n('arrasto') && 45 };
+  return { dano: 1 + .15 * n('dano'), ritmo: 1 + .1 * n('ritmo'), cabeca: 1.8 + .35 * n('cabeca'), onda: n('onda') && 15 + 15 * n('onda'), bomba: 1 + .2 * n('bomba'), bombaAgua: 35 * (1 - .15 * n('bomba')), custo: 1 - .12 * n('custo'), recarga: 1 + .3 * n('recarga'), vida: 100 + 25 * n('vida'), gole: n('gole') && 1 + 2 * n('gole'), goleMax: 10 + 15 * n('gole'), escudo: n('escudo') && ESPERA(n('escudo')), impulsos: 2 + n('impulso'), passo: 1 + .07 * n('passo'), pulos: 1 + n('triplo'), prancha: n('prancha'), fura: n('fura'), arrasto: n('arrasto') && 45 };
 }
 // três opções diferentes, sem as que já estão no máximo; se as de boss acabarem, as comuns completam
-export function sortear(up, boss, q = 3) {
-  const l = Object.keys(POWERS).filter(id => (up[id] || 0) < POWERS[id].max && !!POWERS[id].boss === !!boss);
-  for (let i = l.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } const r = l.slice(0, q); return boss && r.length < q ? [...r, ...sortear(up, false, q - r.length)] : r;
+export function sortear(up, boss, q = 3, fora = {}) {
+  const l = Object.keys(POWERS).filter(id => !fora[id] && (up[id] || 0) < POWERS[id].max && !!POWERS[id].boss === !!boss);
+  for (let i = l.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [l[i], l[j]] = [l[j], l[i]]; } const r = l.slice(0, q); return boss && r.length < q ? [...r, ...sortear(up, false, q - r.length, fora)] : r;
 }

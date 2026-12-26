@@ -1,22 +1,23 @@
 /* Tipos de inimigo, armas deles e o diretor das ondas. O que veio de outros jogos de horda: vida cresce em linha reta e
    depois acelera (CoD Zombies), cada fase estreia um tipo (Killing Floor, Gears), chefe em cadência fixa, rodada especial
-   a cada 4 a 6 ondas, limite de vivos com reservas, e pelotões com respiro entre eles (Left 4 Dead). */
+   a cada 3 a 5 ondas, limite de vivos com reservas, e pelotões com respiro entre eles (Left 4 Dead). O orçamento cresce com o
+   quadrado da onda (Cyber Grind) e, quando a fila enche, o que sobra compra elites: a partida infinita muda em vez de só inchar. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { gloss, glass } from './world.js';
 
 // near/far: distância que o atirador procura; custo: peso no orçamento da onda; viva: quantos ao mesmo tempo
 export const TYPES = {
-  runner: { nome: 'Runner', hp: 55, sp: 7.4, glass: 0xa8f0ff, liquid: 0x12b5e8, eye: 0xff7a1a, scale: 1, pts: 100, custo: 1, desde: 1, melee: 11 },
-  mini: { nome: 'Dripling', dica: 'hunts in packs and leaps at you', hp: 16, sp: 9.6, glass: 0xc8ffd8, liquid: 0x2fd66a, eye: 0xffd21c, scale: .62, pts: 50, custo: .5, desde: 2, melee: 6, bando: 3 },
-  shooter: { nome: 'Gunner', dica: 'fires bursts from a distance', hp: 70, sp: 5.6, glass: 0xe6c8ff, liquid: 0x8a5cf0, eye: 0xff2f7a, scale: 1.08, pts: 150, custo: 1.5, desde: 2, gun: 'rifle', near: 12, far: 21, viva: 5 },
-  bomber: { nome: 'Bubbler', dica: 'explodes up close, so pop it from afar', hp: 42, sp: 8.2, glass: 0xffd9b0, liquid: 0xff8a1e, eye: 0xff2a1a, scale: 1.05, pts: 150, custo: 1.5, desde: 3, viva: 4 },
-  flyer: { nome: 'Balloonist', dica: 'pop the balloon to bring it down', hp: 48, sp: 6.2, glass: 0xffc8ec, liquid: 0xf04ab4, eye: 0xff2f7a, scale: .95, pts: 200, custo: 2, desde: 4, gun: 'pods', near: 9, far: 17, viva: 3 },
-  shield: { nome: 'Shieldbearer', dica: 'flank it or break the shield', hp: 95, sp: 4.9, glass: 0xc8dcff, liquid: 0x2a66e8, eye: 0xffb01a, scale: 1.18, pts: 250, custo: 2.5, desde: 6, melee: 16, viva: 3 },
-  sniper: { nome: 'Watcher', dica: 'get out of the red line', hp: 52, sp: 5, glass: 0xf4f0c0, liquid: 0xe8c81a, eye: 0xff1a3a, scale: 1.1, pts: 250, custo: 2.5, desde: 8, gun: 'longa', near: 24, far: 40, viva: 2 },
-  mortar: { nome: 'Mortar', dica: 'leave the circle on the ground', hp: 135, sp: 3.6, glass: 0xc0f4e8, liquid: 0x12a890, eye: 0xff7a1a, scale: 1.34, pts: 300, custo: 3, desde: 9, gun: 'morteiro', near: 16, far: 30, viva: 2 },
-  heavy: { nome: 'Colossus', dica: 'slow to reload, so strike in the pause', hp: 400, sp: 3.7, glass: 0xffc8c0, liquid: 0xe0322a, eye: 0xffd21c, scale: 1.75, pts: 700, custo: 6, desde: 11, gun: 'giratoria', near: 8, far: 18, melee: 18, viva: 1 },
-  boss: { nome: 'Giant', hp: 1100, sp: 5, glass: 0xc6e2ff, liquid: 0x1566e0, eye: 0xff3a1a, scale: 2.8, pts: 2000, custo: 0, desde: 99, gun: 'rifle', near: 9, far: 18, melee: 22 },
+  runner: { nome: 'Runner', hp: 55, sp: 9, glass: 0xa8f0ff, liquid: 0x12b5e8, eye: 0xff7a1a, scale: 1, pts: 100, custo: 1, desde: 1, melee: 13 },
+  mini: { nome: 'Dripling', dica: 'hunts in packs and leaps at you', hp: 16, sp: 11, glass: 0xc8ffd8, liquid: 0x2fd66a, eye: 0xffd21c, scale: .62, pts: 50, custo: .5, desde: 2, melee: 7, bando: 3 },
+  shooter: { nome: 'Gunner', dica: 'fires bursts from a distance', hp: 70, sp: 6.8, glass: 0xe6c8ff, liquid: 0x8a5cf0, eye: 0xff2f7a, scale: 1.08, pts: 150, custo: 1.5, desde: 2, gun: 'rifle', near: 12, far: 21, viva: 5 },
+  bomber: { nome: 'Bubbler', dica: 'explodes up close, so pop it from afar', hp: 42, sp: 9.6, glass: 0xffd9b0, liquid: 0xff8a1e, eye: 0xff2a1a, scale: 1.05, pts: 150, custo: 1.5, desde: 3, viva: 4 },
+  flyer: { nome: 'Balloonist', dica: 'pop the balloon to bring it down', hp: 48, sp: 7.4, glass: 0xffc8ec, liquid: 0xf04ab4, eye: 0xff2f7a, scale: .95, pts: 200, custo: 2, desde: 4, gun: 'pods', near: 9, far: 17, viva: 3 },
+  shield: { nome: 'Shieldbearer', dica: 'flank it or break the shield', hp: 95, sp: 6, glass: 0xc8dcff, liquid: 0x2a66e8, eye: 0xffb01a, scale: 1.18, pts: 250, custo: 2.5, desde: 6, melee: 20, viva: 3 },
+  sniper: { nome: 'Watcher', dica: 'get out of the red line', hp: 52, sp: 5.8, glass: 0xf4f0c0, liquid: 0xe8c81a, eye: 0xff1a3a, scale: 1.1, pts: 250, custo: 2.5, desde: 8, gun: 'longa', near: 24, far: 40, viva: 2 },
+  mortar: { nome: 'Mortar', dica: 'leave the circle on the ground', hp: 135, sp: 4.4, glass: 0xc0f4e8, liquid: 0x12a890, eye: 0xff7a1a, scale: 1.34, pts: 300, custo: 3, desde: 9, gun: 'morteiro', near: 16, far: 30, viva: 2 },
+  heavy: { nome: 'Colossus', dica: 'slow to reload, so strike in the pause', hp: 400, sp: 4.8, glass: 0xffc8c0, liquid: 0xe0322a, eye: 0xffd21c, scale: 1.75, pts: 700, custo: 6, desde: 11, gun: 'giratoria', near: 8, far: 18, melee: 24, viva: 1 },
+  boss: { nome: 'Giant', hp: 1100, sp: 6.4, glass: 0xc6e2ff, liquid: 0x1566e0, eye: 0xff3a1a, scale: 2.8, pts: 2000, custo: 0, desde: 99, gun: 'rifle', near: 9, far: 18, melee: 28 },
 };
 export const CHEFES = [
   { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, hp: 1500, sp: 5.4 }, // a luta está em matilha.js
@@ -25,25 +26,49 @@ export const CHEFES = [
   { nome: 'Storm Giant', glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
 export const chefeDa = w => CHEFES[Math.max(0, Math.ceil(w / 5) - 1) % CHEFES.length];
-const ESPECIAIS = [{ nome: 'Swarm', t: ['mini', 'mini', 'mini', 'flyer'] }, { nome: 'Minefield', t: ['bomber', 'bomber', 'runner'] }, { nome: 'Crossfire', t: ['shooter', 'sniper', 'mortar'] }];
+// elites: um inimigo comum com um anel colorido e uma vantagem. Aparecem quando sobra orçamento, como no diretor de Risk of Rain 2
+export const ELITES = {
+  veloz: { nome: 'Swift', cor: 0xffe02a, vida: 1.25, vel: 1.3 },
+  blindado: { nome: 'Armored', cor: 0x9fdcff, vida: 2.4 },
+  furioso: { nome: 'Fierce', cor: 0xff3a2a, vida: 1.35, dano: 1.4, ritmo: 1.5 },
+};
+const EL = Object.keys(ELITES);
+// rodadas temáticas. elite: todos com aquela vantagem ('*' sorteia); b: quanto do orçamento usa
+const ESPECIAIS = [
+  { nome: 'Swarm', dica: 'packs from every side, so keep moving', t: ['mini', 'mini', 'mini', 'flyer'] },
+  { nome: 'Minefield', dica: 'one blast sets off the next', t: ['bomber', 'bomber', 'runner'] },
+  { nome: 'Crossfire', dica: 'break their line of sight', t: ['shooter', 'sniper', 'mortar'] },
+  { nome: 'Stampede', dica: 'they are all faster than you', t: ['runner', 'runner', 'mini'], elite: 'veloz', b: .8 },
+  { nome: 'Elite Guard', dica: 'few of them, all elite', t: ['shooter', 'shield', 'runner', 'mortar'], elite: '*', b: .75 },
+];
 
-export const vidaDe = w => w < 10 ? 1 + .06 * (w - 1) : 1.48 * Math.pow(1.07, w - 9);
-export const danoDe = w => Math.min(1.6, 1 + .025 * (w - 1));
+// curvas da partida, sem teto na vida: reta no começo, exponencial depois (CoD Zombies)
+export const vidaDe = w => w < 10 ? 1 + .06 * (w - 1) : 1.48 * Math.pow(1.075, w - 9);
+export const danoDe = w => Math.min(2.6, .8 + .05 * (w - 1));
+export const velDe = w => Math.min(1.36, .84 + .035 * (w - 1));
+export const ritmoDe = w => Math.min(1.5, 1 + .02 * (w - 1)); // cadência dos tiros
+const VIVOS = 12, FILA = 36;
+export const vivosDe = w => Math.min(VIVOS, 7 + w);
 export class Diretor {
-  reset() { this.esp = 7; this.ne = 0; }
+  reset() { this.esp = 7; this.ne = Math.random() * ESPECIAIS.length | 0; }
   constructor() { this.reset(); }
-  // monta a onda w: { fila, titulo, dica }
+  // monta a onda w: { fila, titulo, dica }. Cada item da fila é 'tipo' ou 'tipo+elite'
   onda(w) {
-    const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = (3 + 2 * w + .1 * w * w) * (boss ? .5 : 1), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w);
-    const max = k => k === 'heavy' ? 1 + Math.floor((w - 11) / 5) : k === 'runner' || k === 'mini' ? 99 : 1 + Math.ceil((w - TYPES[k].desde + 1) * .6), put = k => { const q = TYPES[k].bando || 1; for (let i = 0; i < q; i++) fila.push(k); n[k] = (n[k] || 0) + 1; b -= TYPES[k].custo * q; };
-    if (boss) { const c = chefeDa(w); titulo = `Wave ${w}: ${c.nome}`; dica = c.dica || ''; if (c.matilha) b *= w < 20 ? 0 : .6; } // na primeira vez, os cães são o reforço
-    else if (novo.length) { const k = novo[novo.length - 1]; for (const t of novo) { put(t); if (TYPES[t].custo < 3) put(t); } titulo = `Wave ${w}`; dica = novo.map(t => TYPES[t].dica ? `${TYPES[t].nome}: ${TYPES[t].dica}` : '').filter(Boolean).join(' · '); }
-    else if (w >= this.esp) { const e = ESPECIAIS[this.ne++ % 3]; pool = e.t.filter(k => TYPES[k].desde <= w); titulo = `Wave ${w}: ${e.nome}`; this.esp = w + 4 + (Math.random() * 3 | 0); b *= 1.1; for (let i = 0; b > .4 && fila.length < 30 && i < 200; i++) put(pool[Math.random() * pool.length | 0]); b = 0; }
-    for (let i = 0; b > .4 && fila.length < 36 && i < 300; i++) { const k = Math.random() < .34 ? 'runner' : pool[Math.random() * pool.length | 0]; if ((n[k] || 0) < max(k) && TYPES[k].custo * (TYPES[k].bando || 1) <= b + .6) put(k); }
-    for (let i = fila.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [fila[i], fila[j]] = [fila[j], fila[i]]; } if (boss) fila.unshift('boss');
+    const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = (3 + 2.2 * w + .12 * w * w) * (boss ? .5 : 1), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w), todos = '';
+    const max = k => k === 'heavy' ? 1 + Math.floor((w - 11) / 4) : k === 'runner' || k === 'mini' ? 99 : 1 + Math.ceil((w - TYPES[k].desde + 1) * .6), put = k => { const q = TYPES[k].bando || 1; for (let i = 0; i < q; i++) fila.push(k); n[k] = (n[k] || 0) + 1; b -= TYPES[k].custo * q; }, sorteia = l => l[Math.random() * l.length | 0];
+    if (boss) { const c = chefeDa(w), q = chefesDe(w); titulo = `Wave ${w}: ${q > 1 ? q + ' Giants' : c.nome}`; dica = c.dica || ''; if (c.matilha) b *= w < 20 ? 0 : .6; } // na primeira vez, os cães são o reforço
+    else if (novo.length) { const k = novo[novo.length - 1]; for (const t of novo) { put(t); if (TYPES[t].custo < 3) put(t); } dica = novo.map(t => TYPES[t].dica ? `${TYPES[t].nome}: ${TYPES[t].dica}` : '').filter(Boolean).join(' · '); }
+    else if (w >= this.esp) { const e = ESPECIAIS[this.ne++ % ESPECIAIS.length]; pool = e.t.filter(k => TYPES[k].desde <= w); titulo = `Wave ${w}: ${e.nome}`; dica = e.dica; todos = e.elite || ''; this.esp = w + 3 + (Math.random() * 2 | 0); b *= e.b || 1.1; for (let i = 0; b > .4 && fila.length < FILA - 6 && i < 200; i++) put(sorteia(pool)); if (todos) b = 0; }
+    else if (pool.length > 5) { const l = []; while (l.length < 4) { const k = sorteia(pool); if (!l.includes(k)) l.push(k); } pool = l; } // elenco da onda: quatro tipos, para uma não parecer a outra
+    if (!titulo.includes(':') || boss) for (let i = 0; b > .4 && fila.length < FILA && i < 300; i++) { const k = Math.random() < .3 ? 'runner' : sorteia(pool); if ((n[k] || 0) < max(k) && TYPES[k].custo * (TYPES[k].bando || 1) <= b + .6) put(k); }
+    for (let i = fila.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [fila[i], fila[j]] = [fila[j], fila[i]]; }
+    // a fila tem limite; o que sobra do orçamento vira elite, até dois terços da onda
+    if (todos) fila.forEach((k, i) => { fila[i] = k + '+' + (todos === '*' ? sorteia(EL) : todos); }); else if (w > 6) { let q = Math.max(1 + ((w - 6) / 3 | 0), 0), teto = fila.length * .66; for (let i = 0; i < fila.length && i < teto && (q > 0 || b > 0); i++) { b -= TYPES[fila[i]].custo * 1.5; q--; fila[i] += '+' + sorteia(EL); } for (let i = fila.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [fila[i], fila[j]] = [fila[j], fila[i]]; } }
+    if (boss) for (let i = 0; i < chefesDe(w); i++) fila.splice(Math.min(fila.length, i * 6), 0, 'boss');
     return { fila, titulo, dica };
   }
 }
+export const chefesDe = w => chefeDa(w).matilha ? 1 : Math.min(3, 1 + Math.max(0, Math.floor((w - 10) / 15))); // dois a partir da 25, três a partir da 40
 
 // ---------- armas dos inimigos: poucas malhas fundidas por material ----------
 const cache = {}, V = (x, y, z) => new THREE.Vector3(x, y, z);
