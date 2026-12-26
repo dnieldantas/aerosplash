@@ -12,9 +12,9 @@ import { WORLD_R, castWorld, groundAt, resolve } from './world.js';
 
 const { clamp } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), RR = (a, b) => a + (b - a) * Math.random(), R = Math.random;
 const v1 = V(), v2 = V(), v3 = V(), l0 = V(), OURO = [1, .72, .15, 1.7], LUZ = { grave: [.25, .8, 1, 1.7], agudo: [1, .5, .1, 1.8], ritmo: [.6, 1, .15, 1.6], coro: [1, .45, .8, 1.6] };
-const TIPOS = { // dist: a que distância do jogador cada um quer ficar
-  grave: { nome: 'Bass', hp: 250, sp: 7.8, dist: 4, pts: 250, cd: [1, 1.7] }, agudo: { nome: 'Treble', hp: 115, sp: 8.6, dist: 15, pts: 250, cd: [1.2, 2] },
-  ritmo: { nome: 'Beat', hp: 180, sp: 10.4, dist: 7, pts: 250, cd: [1, 1.8] }, coro: { nome: 'Choir', hp: 115, sp: 8.2, dist: 19, pts: 300, cd: [1.6, 2.6] },
+const TIPOS = { // dist: a que distância do jogador cada um quer ficar; voz: altura do latido
+  grave: { nome: 'Bass', voz: .78, hp: 160, sp: 7.8, dist: 4, pts: 250, cd: [1, 1.7] }, agudo: { nome: 'Treble', voz: 1.65, hp: 75, sp: 8.6, dist: 15, pts: 250, cd: [1.2, 2] },
+  ritmo: { nome: 'Beat', voz: 1.05, hp: 115, sp: 10.4, dist: 7, pts: 250, cd: [1, 1.8] }, coro: { nome: 'Choir', voz: 1.35, hp: 75, sp: 8.2, dist: 19, pts: 300, cd: [1.6, 2.6] },
 };
 
 class Bicho {
@@ -90,10 +90,16 @@ class Bicho {
 
 export class Cao extends Bicho {
   constructor(g, tipo, x, z, wave) {
-    super(g, 'cao', tipo, TIPOS[tipo], 1.3, x, z, wave); this.hp = this.max = this.T.hp * vidaDe(wave); this.cd = RR(1.6, 2.6);
+    super(g, 'cao', tipo, TIPOS[tipo], 1.3, x, z, wave); this.hp = this.max = this.T.hp * vidaDe(wave); this.cd = RR(1.6, 2.6); this.tLat = RR(.2, 2.5); this.nLat = 0;
     if (tipo === 'agudo') { this.las = laser(); this.las.visible = false; g.scene.add(this.las); this.mira = V(); }
   }
   livre() { if (this.caca > 0) return true; let n = 0, max = 2; for (const e of this.g.enemies) if (e !== this) { if (e.type === 'cao' && e.atacando) n++; else if (e.fase === 2) max = 3; } return n < max; }
+  // latidos de enfeite, só rondando: séries de um a três, um cão por vez, e às vezes outro responde. Não avisam nada, então ficam baixos e calam durante o uivo do chefe
+  tagarela(dt, d) {
+    const g = this.g; this.tLat -= dt; if (this.est !== 'ronda' || this.cai !== undefined || this.tLat > 0) { if (this.est !== 'ronda') this.nLat = 0; return; }
+    if (!this.nLat) { if (g.enemies.some(e => e !== this && (e.nLat > 0 || (e.type === 'boss' && e.som)))) { this.tLat = RR(.3, .9); return; } this.nLat = 1 + (R() * 3 | 0); }
+    g.audio.foe.latido(this.T.voz, clamp(1.15 - d / 45, .2, 1)); this.an.late(.75); if (--this.nLat) this.tLat = RR(.2, .28); else { this.tLat = RR(5, 9); const o = g.enemies.filter(e => e !== this && e.type === 'cao'); for (const e of o) e.tLat = Math.max(e.tLat, RR(2.4, 4)); if (o.length && R() < .3) o[R() * o.length | 0].tLat = RR(.35, .6); }
+  }
   // levou tiro andando: pula de lado, para onde houver espaço
   hit(dmg, p, dir, part) {
     super.hit(dmg, p, dir, part); if (this.dead || this.cai !== undefined || this.est !== 'ronda' || !this.grounded || this.idade < (this.esq || 0)) return; const q = this.pos, m = mapa(this.s), l = Math.hypot(dir.x, dir.z) || 1; let k = this.vez;
@@ -101,7 +107,7 @@ export class Cao extends Bicho {
   }
   fim(cansa = .7) { this.atacando = false; this.cheia = 0; this.cd = RR(...this.T.cd) / this.rt; this.caca = 0; this.vai('cansa', { ofega: 1, cabisbaixo: .35 }); this.t = -cansa * .75; this.las && (this.las.visible = false); }
   update(dt) {
-    const g = this.g, P = g.player, p = this.pos, dx = P.pos.x - p.x, dy = P.pos.y - p.y, dz = P.pos.z - p.z, d = Math.hypot(dx, dz) || .01, ux = dx / d, uz = dz / d, T = this.tipo; this.t += dt; this.idade += dt; this.stun -= dt; const w = l0.set(0, 0, 0).clone(); let k = 1, ac = 6, vira = 5, alvo = 0;
+    const g = this.g, P = g.player, p = this.pos, dx = P.pos.x - p.x, dy = P.pos.y - p.y, dz = P.pos.z - p.z, d = Math.hypot(dx, dz) || .01, ux = dx / d, uz = dz / d, T = this.tipo; this.t += dt; this.idade += dt; this.stun -= dt; const w = l0.set(0, 0, 0).clone(); let k = 1, ac = 6, vira = 5, alvo = 0; this.tagarela(dt, d);
     if (this.cai !== undefined) { k = 0; vira = 0; this.cheia = 0; this.marca?.(); if (this.las) this.las.visible = false; this.an.pose({ cabisbaixo: 1 }); } // o chefe caiu: a matilha desliga junto
     else if (this.stun > 0 && !this.grounded) { if (this.est === 'sobe') this.marca?.(); this.atacando = false; this.cheia = 0; if (this.las) this.las.visible = false; if (this.est !== 'cai') this.vai('cai'); }
     else if (this.est === 'cai') { if (this.grounded) { this.vai('ronda'); } }
