@@ -83,6 +83,11 @@ export class Audio {
   pop() { this.tone(900, 180, .09, .2, 'triangle'); this.noise(2400, .7, .12, .25, 'highpass', 5000); } beep(k) { this.tone(780 * k, 780 * k, .06, .09, 'square'); }
   tick() { this.tone(1250, 1320, .05, .045); } select() { this.tone(880, 880, .12, .1, 'triangle'); this.tone(1320, 1320, .3, .09, 'sine', .07, true); }
   swap() { this.tone(520, 880, .07, .08); this.noise(2600, 2, .05, .1); }
+  // nascente se abrindo: água que sobe borbulhando; k 0 é o ronco grave dos chefes, d a distância até o jogador
+  nasce(k, d = 0) {
+    const v = Math.max(0, 1 - d / 55); if (!v) return; if (!k) { this.noise(90, .7, 1.7, .55, 'lowpass', 420); this.tone(38, 92, 1.6, .4 * v); for (let i = 0; i < 9; i++) this.tone(120 + i * 26, 260 + i * 50, .14, .09 * v, 'sine', .25 + i * .15); return; }
+    this.noise(420 * k, .8, .75, .1 * v, 'lowpass', 1500 * k); for (let i = 0; i < 5; i++) this.tone((230 + i * 85) * k, (400 + i * 130) * k, .1, .075 * v, 'sine', .06 + i * .13);
+  }
   crack() { this.noise(5200, 2, .05, .22, 'highpass'); this.tone(2600 + Math.random() * 1600, 1900, .12, .05, 'triangle'); }
   smash(k = .6) { this.noise(3000, .6, .5, .5 * k, 'highpass', 6500); this.noise(700, .8, .8, .5 * k, 'lowpass', 180); for (let i = 0; i < 12; i++) this.tone(1800 + Math.random() * 4200, 1500 + Math.random() * 3000, .1 + Math.random() * .3, .045 * k, 'sine', Math.random() * .4, true); }
   // morte: tudo afunda num grave enquanto o vidro range; depois estoura e a água escorre

@@ -2,14 +2,15 @@ import * as THREE from 'three';
 import { Rig, makeBlaster } from './rig.js';
 import { addCrack, crackMaterial, setRest } from './glass.js';
 import { TYPES, chefeDa, balloon, bomb, danoDe, foeGun, laser, shieldGeo, shieldRim, vidaDe } from './foes.js';
-import { castWorld, gloss, groundAt, heightAt, resolve } from './world.js';
+import { castWorld, gloss, groundAt, heightAt, resolve, solidAt } from './world.js';
 
 const RR = (a, b) => a + (b - a) * Math.random(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), nv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 export class Enemy {
-  constructor(g, type, x, z, wave) {
-    let T = TYPES[type]; if (type === 'boss') T = { ...T, ...chefeDa(wave) }; this.T = T; this.g = g; this.type = type; this.hp = this.max = T.hp * (type === 'boss' ? 1 + .35 * Math.max(0, wave / 5 - 1) : vidaDe(wave)); this.dm = danoDe(wave); this.s = T.scale; this.sp = T.sp + Math.min(3, wave * .15); this.pos = new THREE.Vector3(x, 0, z); this.pos.y = groundAt(x, z, 60).h + 14; this.vel = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.leaks = []; this.level = 1; this.cd = RR(1, 3); this.hop = RR(1, 3); this.str = Math.random() < .5 ? -1 : 1; this.grounded = false; this.dead = false; this.atk = 0; this.stun = 0; this.ph = 0;
+  constructor(g, type, x, z, wave, y = 60) { // y: procura o chão daí para baixo
+    let T = TYPES[type]; if (type === 'boss') T = { ...T, ...chefeDa(wave) }; this.T = T; this.g = g; this.type = type; this.hp = this.max = T.hp * (type === 'boss' ? 1 + .35 * Math.max(0, wave / 5 - 1) : vidaDe(wave)); this.dm = danoDe(wave); this.s = T.scale; this.sp = T.sp + Math.min(3, wave * .15); this.pos = new THREE.Vector3(x, 0, z); this.pos.y = groundAt(x, z, y).h; this.vel = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.leaks = []; this.level = 1; this.cd = RR(1, 3); this.hop = RR(1, 3); this.str = Math.random() < .5 ? -1 : 1; this.grounded = false; this.dead = false; this.atk = 0; this.stun = 0; this.ph = 0;
     this.rig = new Rig(g.scene, { glass: T.glass, liquid: T.liquid, scale: T.scale, gun: T.gun ? T.gun === 'rifle' ? makeBlaster(0xf0e8ff, T.eye) : foeGun(T.gun) : null }); this.extras(type); const em = this.eye = gloss(T.eye, { emissive: T.eye, emissiveIntensity: 1.6 });
     for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.SphereGeometry(.05, 14, 10).scale(1, 1.5, .6), em); m.position.set(s * .095, .03, -.25); this.rig.parts.head.add(m); }
+    this.nasce = { t: 0, y: this.pos.y, d: type === 'boss' ? 2.7 : type === 'heavy' ? 1.5 : type === 'mini' ? .8 : 1.1 }; this.oculto = true; this.rig.root.visible = false; this.pos.y -= 2.2 * this.s; this.level = .08;
   }
   extras(type) {
     const R = this.rig.root;
@@ -17,6 +18,24 @@ export class Enemy {
     if (type === 'bomber') { this.bomb = bomb(); R.add(this.bomb); }
     if (type === 'shield') { this.sm = crackMaterial(0xbfe6ff, 4); const s = this.sh = new THREE.Group(), m = new THREE.Mesh(setRest(shieldGeo(), new THREE.Vector3()), this.sm); m.renderOrder = 3; m.frustumCulled = false; s.add(m, shieldRim()); R.add(s); this.shp = this.shm = 110 * (this.max / this.T.hp); }
     if (type === 'sniper') { this.las = laser(); this.las.visible = false; this.g.scene.add(this.las); this.aimD = new THREE.Vector3(); }
+  }
+  // sai de uma nascente no chão, enchendo de líquido. Já pode ser atingido assim que aparece
+  nascendo(dt) {
+    const g = this.g, N = this.nasce, p = this.pos, s = this.s, P = g.player.pos, boss = this.type === 'boss', o = N.t; if (!N.f) { N.f = g.entradas.abre({ x: p.x, y: N.y, z: p.z, R: boss ? 4.4 : .5 + s * .95, cor: this.T.liquid, alt: boss ? 13 : 3 + s * 2 }); g.audio.foe.nasce(boss ? 0 : 1.25 - s * .3, p.distanceTo(P)); }
+    N.t += dt; this.vel.set(0, 0, 0); const a = Math.min(1, N.t / N.d), k = Math.max(0, (a - .28) / .72), e = 1 - (1 - k) ** 2.4; this.yaw = Math.atan2(p.x - P.x, p.z - P.z);
+    if (boss) this.cupula(N, o); else { this.oculto = k <= .12; p.y = N.y + (e - 1) * 2.2 * s; if (k > 0 && Math.random() < dt * 34) { const b = Math.random() * 6.283, c = Math.cos(b), n = Math.sin(b); g.fx.drops.add(v1.set(p.x + c * .5 * s, N.y + .1, p.z + n * .5 * s), v2.set(c * RR(.4, 1.6), RR(1.5, 4.5), n * RR(.4, 1.6)), RR(.02, .055), 1.4, N.y); } }
+    this.rig.root.visible = k > 0; this.level = .08 + .9 * Math.min(1, Math.max(0, (a - .35) / .6)); this.rig.update(dt, { pos: p, vel: this.vel, yaw: this.yaw, pitch: 0, grounded: boss && a > .8, normal: UP, groundY: (x, z) => groundAt(x, z, Math.max(p.y, N.y)).h, ready: true }); this.rig.setLevel(this.level); this.dress(dt);
+    if (a < 1) return; this.nasce = null; this.oculto = false; N.f.fecha(); p.y = N.y; if (boss) { this.grounded = true; return; } this.vel.y = 4.2; this.grounded = false; g.fx.splash(v1.copy(p).setY(p.y + .3), 9 * s | 0, 2.6, .05); g.fx.rings.add(p.x, p.y + .12, p.z, 0, 1, 0, 1.6 * s + .6, .5, 1);
+  }
+  // chefe: uma cúpula de água brota da nascente, ele sobe lá dentro e ela desaba em volta dele
+  cupula(N, o) {
+    const g = this.g, t = N.t, p = this.pos, Q = g.cupula, u = Q.u, s = this.s, passou = q => o < q && t >= q, sobe = Math.min(1, Math.max(0, (t - .45) / .8)), k = Math.min(1, Math.max(0, (t - 1.75) / .62)), H = 2.75 * s * (1 - (1 - sobe) ** 2.5) * (1 - k * k);
+    p.y = N.y + (Math.min(1, Math.max(0, (t - .55) / 1.1)) ** .7 - 1) * 2.2 * s; this.oculto = k < .35; const perto = Math.max(0, 1 - p.distanceTo(g.player.pos) / 45), treme = q => { g.player.cam.shake = Math.max(g.player.cam.shake, q * perto); };
+    if (sobe > 0 && k < 1) { Q.mostra(true); u.c.value.set(p.x, N.y - .3, p.z); u.inc.value.set(0, 0); u.R.value = s * (.7 + .55 * sobe) + 2.6 * k ** 1.3; u.H.value = Math.max(.001, H); u.p.value = 2.1 + 1.6 * (1 - k) ** 3; u.k.value = .22 + .78 * k; } else Q.mostra(false);
+    if (t < 1.75) { treme(.16 + .2 * sobe); if (sobe > 0) for (let i = 0; i < 3; i++) { const b = Math.random() * 6.283, c = Math.cos(b), n = Math.sin(b), r = u.R.value; g.fx.drops.add(v1.set(p.x + c * r, N.y + Math.random() * H, p.z + n * r), v2.set(c * RR(1, 3), RR(2, 6), n * RR(1, 3)), RR(.04, .12), 1.6, N.y); } }
+    if (passou(.45)) g.audio.foe.nasce(0, 0);
+    if (passou(1.75)) { treme(.85); g.audio.foe.boom(); g.fx.splash(v1.copy(p).setY(N.y + s), 90, 9, .1); g.fx.bubbles(v1, 26, 7, .2); g.fx.rings.add(p.x, N.y + .15, p.z, 0, 1, 0, 12, .9); g.fx.rings.add(p.x, N.y + s, p.z, 0, 1, 0, 8, .7, 1); g.world.lawn.stamp(p.x, p.z, 7, .6, 0, 0, 10); }
+    if (k > 0 && k < 1 && g.fx.fluid.inside(Math.floor(p.x / g.fx.fluid.C), Math.floor(p.z / g.fx.fluid.C))) g.fx.fluid.jorra(p.x, p.z, 7 * (t - o) / .62, u.R.value * .9, 4); // perto do jogador, a água corre de verdade
   }
   // posição das peças extras, no espaço do corpo
   dress(dt) {
@@ -28,6 +47,7 @@ export class Enemy {
   popBalloon(dir) { if (!this.bal) return; this.bal.removeFromParent(); this.bal.getWorldPosition(v1); this.bal = null; this.g.fx.bubbles(v1, 26, 5); this.g.fx.splash(v1, 24, 4, .06); this.g.audio.foe.pop(); this.cd = 9; }
   breakShield(dir) { if (!this.sh) return; this.sh.getWorldPosition(v1); this.burst(v1.clone(), 40, .7, dir, 1); this.sh.removeFromParent(); this.sh = null; this.g.audio.foe.smash(.7); this.stun = 1; this.sp *= 1.35; }
   hitTest(p, r) { // devolve a parte de vidro mais próxima
+    if (this.oculto) return null;
     if (this.sh) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw), S = this.s, x = p.x - this.pos.x, y = p.y - this.pos.y - 1.02 * S, z = p.z - this.pos.z, f = -(x * s + z * c), l = x * c - z * s; if (f > .3 * S && f < .95 * S + r && Math.abs(l) < .74 * S + r && Math.abs(y) < .78 * S + r) return 'shield'; }
     if (this.bal) { v1.copy(this.pos); v1.y += 2.95 * this.s; if (v1.distanceTo(p) < .68 * this.s + r) return 'balloon'; }
     if (this.bomb) { v1.copy(this.bomb.position).multiplyScalar(this.s).add(this.pos); if (v1.distanceTo(p) < .38 * this.s + r) return 'torso'; }
@@ -36,7 +56,7 @@ export class Enemy {
     return best;
   }
   hit(dmg, p, dir, part) {
-    if (this.dead) return; this.g.stats.hit = 1;
+    if (this.dead || this.oculto) return; this.g.stats.hit = 1;
     if (part === 'shield') { this.shp -= dmg; this.shk = 1; const q = this.sh.worldToLocal(v1.copy(p)); q.z = 0; addCrack(this.sm, q, .16 + (1 - this.shp / this.shm) * .4); this.g.audio.foe.crack(); this.g.fx.splash(p, 8, 3, .04, v2.copy(dir).multiplyScalar(-1.4)); if (this.shp <= 0) this.breakShield(dir); return; }
     if (part === 'balloon') { this.bhp -= dmg; this.g.stats.hit = 2; this.g.fx.splash(p, 6, 2, .04); if (this.bhp <= 0) this.popBalloon(dir); return; }
     const m = this.rig.parts[part]; if (part === 'head') dmg *= this.g.player.k.cabeca; this.hp -= dmg; this.g.stats.hit = part === 'head' ? 2 : 1; this.g.audio.foe.crack();
@@ -46,7 +66,7 @@ export class Enemy {
     this.vel.addScaledVector(dir, 1.6 / this.s ** 2); if (this.hp <= 0) this.die(dir);
   }
   die(dir) {
-    if (this.dead) return; this.dead = true; this.las?.removeFromParent(); this.popBalloon(dir); this.rig.gm.uniforms.flash.value = 0; const g = this.g, s = this.s, big = this.type === 'boss' ? 2.2 : 1; this.rig.root.updateMatrixWorld(true);
+    if (this.dead) return; this.dead = true; if (this.nasce) { this.nasce.f?.fecha(); if (this.type === 'boss') this.g.cupula.mostra(false); } this.las?.removeFromParent(); this.popBalloon(dir); this.rig.gm.uniforms.flash.value = 0; const g = this.g, s = this.s, big = this.type === 'boss' ? 2.2 : 1; this.rig.root.updateMatrixWorld(true);
     for (const k in this.rig.parts) {
       const m = this.rig.parts[k]; m.getWorldPosition(v1);
       if (k === 'torso') this.burst(v1.setY(v1.y + (.3 * s)), 34 * big, .28 * s, dir, s);
@@ -58,6 +78,7 @@ export class Enemy {
   }
   burst(p, n, r, dir, s) { for (let i = 0; i < n; i++) { v3.set(RR(-1, 1), RR(-1, 1), RR(-1, 1)).normalize(); this.g.fx.shards.add(v2.copy(p).addScaledVector(v3, r), v3.multiplyScalar(RR(1, 4)).addScaledVector(dir, 2).setY(RR(0, 4)), RR(.1, .26) * s); } }
   update(dt) {
+    if (this.nasce) return this.nascendo(dt);
     const g = this.g, P = g.player, p = this.pos, v = this.vel, boss = this.type === 'boss'; v1.subVectors(P.pos, p); const dy = v1.y, dist = Math.hypot(v1.x, v1.z) || .01, dx = v1.x / dist, dz = v1.z / dist; this.cd -= dt; this.hop -= dt; this.atk -= dt; this.stun -= dt;
     let wx = dx, wz = dz, k = 1; if (this.T.gun) { const near = this.T.near, far = this.T.far, f = dist > far ? 1 : dist < near ? -1 : 0; wx = dx * f - dz * this.str * .8; wz = dz * f + dx * this.str * .8; if (Math.random() < dt * .35) this.str *= -1; } else if (this.fuse > 0) k = .25; else if (dist < 1.3 * Math.min(1.2, this.s)) k = 0; else { const w = Math.sin(performance.now() * .0013 + this.sp * 9) * .5; wx += -dz * w; wz += dx * w; }
     for (const o of g.enemies) if (o !== this) { const ex = p.x - o.pos.x, ez = p.z - o.pos.z, d = Math.hypot(ex, ez), m = 1.1 * (this.s + o.s); if (d < m && d > .01) { wx += ex / d * (1 - d / m) * 2.4; wz += ez / d * (1 - d / m) * 2.4; } }
@@ -111,4 +132,6 @@ Object.assign(Enemy.prototype, {
 export function updateFalling(g, dt) {
   g.falling = g.falling.filter(f => { f.v.y -= 22 * dt; f.m.position.addScaledVector(f.v, dt); f.m.rotateOnWorldAxis(f.w, f.r * dt); const h = groundAt(f.m.position.x, f.m.position.z, f.m.position.y + .3).h; if (f.m.position.y > h + .12 * f.s) return true; f.e.burst(f.m.position, f.b, .1 * f.s, v3.set(0, 0, 0).clone(), f.s); g.fx.splash(f.m.position, 6, 2, .05 * f.s); g.audio.foe.crack(); f.m.removeFromParent(); return false; });
 }
-export function spawnPoint(P, dMin = 18, dMax = 38) { for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, d = RR(dMin, dMax), x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; if (heightAt(x, z) > .5) return [x, z]; } const a = Math.random() * 6.283; return [Math.cos(a) * 30, Math.sin(a) * 30]; }
+// lugar limpo para uma nascente de raio r: chão firme, sem degrau e sem nada em cima
+const limpo = (x, z, r) => { const h = groundAt(x, z, 60).h; if (h > heightAt(x, z) + 1) return false; for (let i = 0; i < 6; i++) if (Math.abs(groundAt(x + Math.cos(i * 1.047) * r, z + Math.sin(i * 1.047) * r, 60).h - h) > .3 + r * .35) return false; return !solidAt(x, h + r + .3, z, r); };
+export function spawnPoint(P, dMin = 18, dMax = 38, r = 1.4) { for (let i = 0; i < 80; i++) { const a = Math.random() * 6.283, d = RR(dMin, dMax), x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; if (heightAt(x, z) > .5 && (i > 60 || limpo(x, z, r))) return [x, z]; } const a = Math.random() * 6.283; return [Math.cos(a) * 30, Math.sin(a) * 30]; }

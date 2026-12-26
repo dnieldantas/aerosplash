@@ -16,21 +16,23 @@ const TIPOS = { // dist: a que distância do jogador cada um quer ficar
 
 class Bicho {
   constructor(g, type, tipo, T, s, x, z, wave) {
-    const y = groundAt(x, z, g.player.pos.y + 2).h, teto = groundAt(x, z, 80).h > y + 1; // sob um disco suspenso, cai de baixo dele e não de cima
-    Object.assign(this, { g, type, tipo, T, s, sp: T.sp, dm: danoDe(wave), pos: V(x, y + (teto ? 1.5 : type === 'boss' ? 16 : 7), z), vel: V(), yaw: 0, stun: 0, dead: false, grounded: false, cd: RR(1.2, 2), est: 'cai', t: 0, giro: 5, vez: R() < .5 ? -1 : 1, atacando: false, aberto: false, idade: 0, cor: null, cheia: 0 });
+    const y = groundAt(x, z, g.player.pos.y + 2).h;
+    Object.assign(this, { g, type, tipo, T, s, sp: T.sp, dm: danoDe(wave), pos: V(x, y, z), vel: V(), yaw: 0, stun: 0, dead: false, grounded: false, cd: RR(1.2, 2), est: 'cai', t: 0, giro: 5, vez: R() < .5 ? -1 : 1, atacando: false, aberto: false, idade: 0, cor: null, cheia: 0 });
     const m = this.m = makeDog(tipo); g.scene.add(m); this.an = new Canino(m, s); this.rig = { root: m, feet: this.an.feet, dispose: () => { this.som?.(); m.removeFromParent(); m.dispose(); } }; m.position.copy(this.pos); this.acesas = m.nLuzes;
     this.an.pisou = (i, u) => { if (type === 'boss') { g.audio.foe.step('piso', Math.min(1, u * .5)); if (u > 1.2) g.player.cam.shake = Math.max(g.player.cam.shake, .16 * clamp(1 - this.pos.distanceTo(g.player.pos) / 22, 0, 1)); } };
   }
+  // salta de dentro do círculo de som aberto no chão de altura y, até h acima dele
+  salta(y, h) { const f = 2.2 * this.s; this.brota = y; this.pos.y = y - f; this.vel.set(0, Math.sqrt(48 * (f + h)), 0); this.grounded = false; this.m.visible = true; this.oculto = false; }
   vai(est, pose = {}) { this.est = est; this.t = 0; this.n = 0; this.an.pose(pose); }
   cabeca(o) { this.m.updateWorldMatrix(true, false); this.m.cabeca.updateWorldMatrix(false, false); return o.set(0, -.2, -.3).applyMatrix4(this.m.cabeca.matrixWorld); }
   hitTest(p, r) {
-    if (this.dead || this.est === 'morre') return null; const s = this.s, c = Math.cos(this.yaw), n = Math.sin(this.yaw), x = p.x - this.pos.x, y = p.y - this.pos.y, z = p.z - this.pos.z; if (x * x + z * z > (1.25 * s + r) ** 2 || y < -r || y > 2.1 * s + r) return null;
+    if (this.dead || this.oculto || this.est === 'morre') return null; const s = this.s, c = Math.cos(this.yaw), n = Math.sin(this.yaw), x = p.x - this.pos.x, y = p.y - this.pos.y, z = p.z - this.pos.z; if (x * x + z * z > (1.25 * s + r) ** 2 || y < -r || y > 2.1 * s + r) return null;
     l0.set(x * c - z * n, y, x * n + z * c).divideScalar(s); const q = r / s, H = this.m.cabeca.position, dx = l0.x - H.x, dy = l0.y - H.y, dz = l0.z - H.z; if (Math.abs(dx) < .4 + q && Math.abs(dy) < .47 + q && Math.abs(dz) < .26 + q) return 'head';
     v3.copy(l0).sub(this.m.corpo.position); const e = this.m.corpo.rotation.x, yy = v3.y * Math.cos(e) + v3.z * Math.sin(e), zz = v3.z * Math.cos(e) - v3.y * Math.sin(e); if (((v3.x) / (.29 + q)) ** 2 + ((yy - .58) / (.28 + q)) ** 2 + ((zz - .12) / (.47 + q)) ** 2 < 1) return 'torso';
     return Math.abs(Math.abs(l0.x) - .33) < .14 + q && l0.y < .62 && Math.abs(l0.z - .08) < .5 + q ? 'legL' : null;
   }
   hit(dmg, p, dir, part) {
-    if (this.dead || this.est === 'morre') return; const g = this.g, boss = this.type === 'boss', critico = part === 'head' && (!boss || this.aberto); if (critico) dmg *= g.player.k.cabeca;
+    if (this.dead || this.oculto || this.est === 'morre') return; const g = this.g, boss = this.type === 'boss', critico = part === 'head' && (!boss || this.aberto); if (critico) dmg *= g.player.k.cabeca;
     this.hp -= dmg; this.dor = (this.dor || 0) + dmg; g.stats.hit = critico ? 2 : 1; this.m.plastico.emissiveIntensity = critico ? .5 : .22; g.audio.foe.crack(); g.fx.splash(p, critico ? 9 : 5, 2.6, .045 * Math.min(2, this.s), v2.copy(dir).multiplyScalar(-.9)); if (critico) g.fx.bubbles(p, 3, 2.4, .1);
     const c = Math.cos(this.yaw), n = Math.sin(this.yaw); this.an.tranco((dir.x * c - dir.z * n) * -1.1 / this.s, (dir.x * n + dir.z * c) * 1.1 / this.s, clamp(dmg / 14, .3, 2)); this.vel.addScaledVector(dir, 1.2 / this.s ** 2);
     const a = Math.max(0, Math.ceil(this.hp / this.max * this.m.nLuzes)); if (a < this.acesas) { this.acesas = a; this.cabeca(v1); g.fx.bubbles(v1, 6, 3, .1 * this.s); this.cacos(v1, 5, .3 * this.s, dir, this.s * .6); g.audio.foe.pop(); }
@@ -47,6 +49,8 @@ class Bicho {
   }
   // corpo no mundo: acelera para (wx, wz), cai, encosta nas coisas. Devolve a força da batida contra uma parede
   anda(dt, wx, wz, k, ac = 6) {
+    if (this.est === 'nasce') { this.vel.set(0, 0, 0); return 0; }
+    if (this.brota !== undefined) { this.vel.y -= 24 * dt; this.pos.y += this.vel.y * dt; this.pousou = this.grounded = false; if (this.pos.y > this.brota) this.brota = undefined; return 0; } // ainda atravessa o chão
     const p = this.pos, v = this.vel, s = this.s, l = Math.max(1, Math.hypot(wx, wz)); if (this.av > 0) { this.av -= dt; const t = wx; wx = wx * .2 - wz * this.as; wz = wz * .2 + t * this.as; }
     if (this.grounded) { const a = 1 - Math.exp(-ac * dt); v.x += (wx / l * this.sp * k - v.x) * a; v.z += (wz / l * this.sp * k - v.z) * a; } v.y -= 24 * dt; const oy = p.y, vh = Math.hypot(v.x, v.z); p.addScaledVector(v, dt); const r0 = Math.hypot(p.x, p.z); if (r0 > WORLD_R - 6) { p.x *= (WORLD_R - 6) / r0; p.z *= (WORLD_R - 6) / r0; }
     const bx = p.x, bz = p.z; resolve(p, v, .4 * s, 1.35 * s); const bateu = Math.hypot(p.x - bx, p.z - bz) > .02 ? vh - Math.hypot(v.x, v.z) : 0, was = this.grounded, gr = groundAt(p.x, p.z, Math.max(p.y, oy)).h; if (bateu > .5 && was && !(this.av > 0)) { this.av = RR(.6, 1.1); this.as = R() < .5 ? 1 : -1; }
@@ -114,7 +118,7 @@ export class Cao extends Bicho {
 
 const ORDEM = ['ritmo', 'grave', 'coro', 'agudo'];
 export class Chefe extends Bicho {
-  constructor(g, x, z, wave, T) { super(g, 'boss', 'chefe', T, 3.2, x, z, wave); this.hp = this.max = T.hp * (1 + .35 * Math.max(0, wave / 5 - 1)); this.chamou = R() * 4 | 0; this.tUivo = 0; this.fase = 1; this.ult = ''; g.audio.foe.tone(320, 60, 1.1, .1); }
+  constructor(g, x, z, wave, T) { super(g, 'boss', 'chefe', T, 3.2, x, z, wave); this.hp = this.max = T.hp * (1 + .35 * Math.max(0, wave / 5 - 1)); this.chamou = R() * 4 | 0; this.tUivo = 0; this.fase = 1; this.ult = ''; this.portais = []; this.oculto = true; this.m.visible = false; this.vai('nasce'); }
   get caes() { return this.g.enemies.filter(e => e.type === 'cao' && !e.dead); }
   cansa(t) { this.atacando = false; this.cheia = 0; this.cor = null; this.aberto = true; this.vai('cansa', { ofega: 1, cabisbaixo: .55 }); this.t = -t; }
   tonto(t) { this.atacando = false; this.cheia = 0; this.cor = null; this.aberto = true; this.vai('tonto', { cabisbaixo: 1 }); this.t = -t; }
@@ -122,15 +126,24 @@ export class Chefe extends Bicho {
   die(dir) { // as luzes se apagam cambaleando; só depois ele desmonta, e a matilha cai junto
     if (this.est === 'morre') return; const g = this.g; this.hp = 0; this.acesas = this.m.nLuzes; this.dirM = dir.clone(); this.cor = null; this.cheia = 0; this.aberto = false; this.calaUivo(); this.vai('morre', { cabisbaixo: 1 }); g.audio.foe.uivo(.55, 1.5); g.player.cam.shake = .6; this.caes.forEach((c, i) => { c.stun = 9; c.cai = .5 + i * .3; });
   }
-  calaUivo() { this.som?.(); this.som = null; }
-  uiva() { const fora = ORDEM.filter(t => !this.caes.some(c => c.tipo === t)); this.fila = []; const n = Math.min(this.fase, (this.fase === 1 ? 2 : 3) - this.caes.length); for (let i = 0; i < 4 && this.fila.length < n; i++) { const t = ORDEM[this.chamou++ % 4]; if (fora.includes(t)) this.fila.push(t); } if (!this.fila.length) this.fila.push(fora[0]); this.aberto = true; this.dor = 0; this.vai('uiva', { uiva: 1, senta: 1 }); this.som = this.g.audio.foe.uivo(.8, 2.6); }
+  calaUivo() { this.som?.(); this.som = null; for (const o of this.portais) o.luz.fecha(); this.portais = []; }
+  uiva() { const fora = ORDEM.filter(t => !this.caes.some(c => c.tipo === t)); this.fila = []; const n = Math.min(this.fase, (this.fase === 1 ? 2 : 3) - this.caes.length); for (let i = 0; i < 4 && this.fila.length < n; i++) { const t = ORDEM[this.chamou++ % 4]; if (fora.includes(t)) this.fila.push(t); } if (!this.fila.length) this.fila.push(fora[0]); this.aberto = true; this.dor = 0; this.vai('uiva', { uiva: 1, senta: 1 }); this.som = this.g.audio.foe.uivo(.8, 2.6);
+    // cada cão convocado ganha um círculo de som na cor dele: mostra de onde ele vai saltar, e some se o uivo for interrompido
+    this.portais = this.fila.map((t, i) => { const p = this.pos, a = this.yaw + (i - (this.fila.length - 1) / 2) * 1.8 + 1.57 * this.vez, x = p.x - Math.sin(a) * 6, z = p.z - Math.cos(a) * 6, y = groundAt(x, z, p.y + 2).h; return { t, x, y, z, luz: this.g.entradas.abre({ x, y, z, R: 2.1, cor: CAES[t].cor, som: 1, alt: 7 }) }; }); }
+  // a chegada: três batidas graves no chão, cada uma mais forte, e ele salta de dentro
+  chega() {
+    const g = this.g, p = this.pos, A = g.audio.foe, perto = clamp(1.2 - p.distanceTo(g.player.pos) / 45, 0, 1), cam = g.player.cam; if (!this.palco) { this.chao = p.y; this.palco = g.entradas.abre({ x: p.x, y: p.y, z: p.z, R: 4.6, cor: 0xffb52a, som: 1, alt: 14 }); A.tone(40, 95, 1.7, .3); }
+    if (this.n < 3 && this.t > .4 + this.n * .45) { const k = ++this.n; A.tone(150, 38, .4, .4 + k * .1); A.noise(140, .8, .25, .35 + k * .1, 'lowpass', 50); cam.shake = Math.max(cam.shake, (.15 + k * .16) * perto); g.fx.rings.add(p.x, this.chao + .15, p.z, 0, 1, 0, 5 + k * 3, .7); g.fx.bubbles(v1.set(p.x, this.chao + .4, p.z), 6 + k * 5, 3 + k, .16); g.world.lawn.stamp(p.x, p.z, 4 + k, .6, 0, 0, 6); }
+    if (this.t < 1.8) return; this.salta(this.chao, 5); this.vai('cai'); A.boom(); A.late(.45, 1); cam.shake = Math.max(cam.shake, .6 * perto); g.fx.splash(v1.set(p.x, this.chao + .5, p.z), 60, 9, .1); g.fx.rings.add(p.x, this.chao + 1.5, p.z, 0, 1, 0, 9, .7, 1);
+  }
   escolhe(d, dy) {
     const alto = dy > 3, l = [['late', d < 24 ? 3 : 1], ['bote', d > 5 ? 3 : 1.5], ['investe', d > 7 && Math.abs(dy) < 2.5 ? 2.6 : 0]].map(([n, k]) => [n, n === this.ult ? k * .25 : alto && n === 'bote' ? k * 3 : k]); let r = R() * l.reduce((a, b) => a + b[1], 0); const n = (l.find(a => (r -= a[1]) < 0) || l[0])[0]; this.ult = n; this.atacando = true; const A = this.g.audio.foe;
     if (n === 'late') { this.vai('late', { encara: 1 }); A.tone(120, 260, .5, .12, 'sawtooth'); } else if (n === 'bote') { this.vai('arma', { agacha: 1 }); this.pulos = this.fase; A.late(.45, .7); } else { this.vai('cava', { cava: 1, agacha: .5 }); A.late(.5, .8); A.noise(300, .8, .7, .2, 'lowpass', 120); }
   }
   update(dt) {
     const g = this.g, P = g.player, p = this.pos, dx = P.pos.x - p.x, dy = P.pos.y - p.y, dz = P.pos.z - p.z, d = Math.hypot(dx, dz) || .01, ux = dx / d, uz = dz / d, w = V(); let k = 1, vira = 3.4, ac = 4; this.t += dt; this.idade += dt; this.stun -= dt; this.tUivo -= dt;
-    if (this.est === 'cai') { k = 0; if (this.grounded) { this.tremor(0, 1, 0, OURO, 5, 0); this.vai('entra', { sacode: 1 }); g.audio.foe.late(.5, 1); } }
+    if (this.est === 'nasce') { k = 0; this.chega(); }
+    else if (this.est === 'cai') { k = 0; if (this.grounded) { this.palco?.fecha(); this.palco = null; this.tremor(0, 1, 0, OURO, 5, 0); this.vai('entra', { sacode: 1 }); g.audio.foe.late(.5, 1); } }
     else if (this.est === 'entra') { k = 0; if (this.t > .7) this.an.pose({ encara: 1 }); if (this.t > 1.2) this.uiva(); }
     else if (this.est === 'cansa' || this.est === 'tonto') { k = 0; vira = this.est === 'tonto' ? 0 : 1; if (this.t > 0) { if (this.fase === 1 && this.hp < this.max * .5) this.furia(); else this.volta(); } }
     else if (this.est === 'furia') { k = 0; this.cor = 0xff3a2a; this.cheia = 1; if (this.n < 3 && this.t > .5 + this.n * .3) { this.n++; this.an.late(1.3); g.audio.foe.late(.5 - this.n * .03, 1); this.cabeca(v1); g.fx.rings.add(p.x, p.y + .5 + this.n, p.z, 0, 1, 0, 9, .6, 1); P.cam.shake = Math.max(P.cam.shake, .4); } if (this.t > 1.7) { this.volta(); this.cd = .3; this.tUivo = 0; } }
@@ -142,7 +155,7 @@ export class Chefe extends Bicho {
     else if (this.est === 'uiva') {
       k = 0; vira = 0; const i = Math.min(this.fila.length - 1, this.t / 2.6 * this.fila.length | 0); this.cor = CAES[this.fila[i]].cor; this.cheia = clamp(this.t / 2.6, .15, 1); if ((this.t * 2.5 | 0) !== ((this.t - dt) * 2.5 | 0)) { this.cabeca(v1); g.fx.rings.add(v1.x, v1.y + .5, v1.z, 0, 1, 0, 5, .8, 1); }
       if (this.dor > this.max * .15 && this.t > .8) { this.calaUivo(); g.audio.foe.late(1.1, 1); g.audio.foe.smash(.4); this.an.tranco(1.5, 1, 1.5); this.tUivo = 9; g.score += 150; g.aviso?.('Howl interrupted'); this.tonto(2.2); }
-      else if (this.t > 2.6) { this.fila.forEach((t, i) => { const a = this.yaw + (i - (this.fila.length - 1) / 2) * 1.8 + 1.57 * this.vez, x = p.x - Math.sin(a) * 6, z = p.z - Math.cos(a) * 6, c = new Cao(g, t, x, z, g.wave); g.enemies.push(c); g.fx.bubbles(c.pos, 18, 4, .16); g.fx.rings.add(x, groundAt(x, z, 60).h + .15, z, 0, 1, 0, 3, .8); }); this.som = null; g.audio.foe.chime([392, 523, 659]); this.tUivo = 11; this.cansa(.7); }
+      else if (this.t > 2.6) { for (const o of this.portais) { const c = new Cao(g, o.t, o.x, o.z, g.wave); c.salta(o.y, 2.2); g.enemies.push(c); g.fx.bubbles(v1.set(o.x, o.y + .5, o.z), 18, 4, .16); g.fx.splash(v1, 16, 5, .06); g.fx.rings.add(o.x, o.y + .15, o.z, 0, 1, 0, 3.4, .8); o.luz.fecha(); } this.portais = []; this.som = null; g.audio.foe.chime([392, 523, 659]); this.tUivo = 11; this.cansa(.7); }
     }
     // latidos: três leques de som; o segundo passa pelos vãos do primeiro
     else if (this.est === 'late') {
