@@ -89,7 +89,9 @@ Alguns inimigos também soltam bolhas com efeitos temporários, como dano em dob
 | Watcher | Saia da linha vermelha |
 | Mortar | Saia do círculo no chão |
 | Colossus | Demora para recarregar; ataque na pausa |
-| Giants | Os chefes, a cada 5 ondas |
+| Pack Leader | Chefe da onda 5: bata forte enquanto uiva, para parar a matilha |
+| Crystal Dolphin | Chefe da onda 10: atire na esfera de cristal até ela voltar e encalhá-lo |
+| Giants | Os chefes seguintes, a cada 5 ondas |
 
 A partir da onda 7 aparecem os **elites**, com um anel colorido sobre a cabeça: amarelo é mais rápido, azul aguenta mais e vermelho bate mais forte. Eles valem o dobro de pontos.
 
@@ -143,6 +145,8 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/caminho.js` | caminho dos inimigos em volta dos obstáculos |
 | `src/shots.js` | aparência dos tiros de cada arma |
 | `src/matilha.js` | luta da matilha: cão-chefe e os quatro cães |
+| `src/golfinho.js` | luta do golfinho: saltos, sonar, esfera, onda e filhotes |
+| `src/delfim.js` | modelos do golfinho e da esfera de cristal |
 | `src/canino.js` | movimento dos cães: marchas, poses e molas |
 | `src/dogs.js` | modelos dos cães |
 | `src/foes.js` | tipos de inimigo, armas deles e montagem das ondas |

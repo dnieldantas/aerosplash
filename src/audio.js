@@ -88,6 +88,20 @@ export class Audio {
     const v = Math.max(0, 1 - d / 55); if (!v) return; if (!k) { this.noise(90, .7, 1.7, .55, 'lowpass', 420); this.tone(38, 92, 1.6, .4 * v); for (let i = 0; i < 9; i++) this.tone(120 + i * 26, 260 + i * 50, .14, .09 * v, 'sine', .25 + i * .15); return; }
     this.noise(420 * k, .8, .75, .1 * v, 'lowpass', 1500 * k); for (let i = 0; i < 5; i++) this.tone((230 + i * 85) * k, (400 + i * 130) * k, .1, .075 * v, 'sine', .06 + i * .13);
   }
+  // golfinho. Assobio: um tom puro que sobe, treme e cai, com um sopro de oitava; k é a altura, d a duração
+  assobio(k = 1, d = .7, v = 1) {
+    if (!this.c) return; const c = this.c, n = c.currentTime, b = this.bus(.15 * v, 1.4, .5), N = 48, f = new Float32Array(N), g = new Float32Array(N), f0 = 1500 * k, a = Math.random() * 6; for (let i = 0; i < N; i++) { const x = i / (N - 1); f[i] = f0 * (1 + .85 * Math.sin(x * 2.6) ** 2 + .05 * Math.sin(x * d * 62 + a) * Math.sin(3.14 * x) - .2 * x); g[i] = Math.min(1, x * 9) * (1 - x) ** .7 * (.75 + .25 * Math.sin(x * d * 38)); }
+    for (const [m, q] of [[1, .8], [2, .13]]) { const o = c.createOscillator(), G = c.createGain(); o.frequency.setValueCurveAtTime(f.map(x => x * m), n, d); G.gain.value = 0; G.gain.setValueCurveAtTime(g.map(x => x * q), n, d); o.connect(G).connect(b); o.start(n); o.stop(n + d + .02); } this.air(b, 'bandpass', f0 * 2, f0 * 1.4, 6, d * .8, .16);
+  }
+  // estalidos do sonar: aceleram até virar um rangido, como quem mira
+  estalos(d = .7, v = 1) { if (!this.c) return; const b = this.bus(.2 * v, 2, .25); for (let t = 0, i = 0; t < d && i < 40; i++) { const x = t / d; this.air(b, 'bandpass', 2600 + x * 2200, 1900, 5, .016, .5 + x * .7, t); this.osc(b, 1700 + x * 900, 700, .014, .3, { at: t }); t += .085 * (1 - x) ** 1.3 + .014; } }
+  // pulso do sonar: um "pim" redondo que se afasta
+  sonar(k = 1) { if (!this.c) return; const b = this.bus(.34, 1.6, .7); this.osc(b, 940 * k, 900 * k, .75, .7, { a: .004 }); this.osc(b, 1880 * k, 1790 * k, .4, .16, { a: .004 }); this.osc(b, 160, 52, .22, .9); }
+  // corpo grande caindo na água
+  mergulho(k = 1) { if (!this.c) return; const b = this.bus(.42 * k, 2.2, .3); this.osc(b, 120, 34, .42, 1.3); this.air(b, 'lowpass', 2200, 200, .7, .6, 1.2, .01, .012); this.air(b, 'bandpass', 1500, 3400, .5, .85, .55, .06, .08); for (let i = 0; i < 9; i++) { const f = 300 + Math.random() * 700; this.osc(b, f, f * 1.8, .06, .09, { at: .3 + Math.random() * .7, a: .008 }); } }
+  // onda gigante chegando: ronco que cresce por d segundos, passa e se desfaz
+  onda(d = 3) { if (!this.c) return; const b = this.bus(.42, 1.8, .2); this.air(b, 'lowpass', 160, 900, .6, d * .7, 1.1, 0, d * .75); this.air(b, 'bandpass', 900, 2600, .5, d * .6, .3, d * .15, d * .7); this.osc(b, 44, 62, d * .6, .6, { a: d * .5 }); }
+  cristal(k = 1, v = 1) { [1568, 2349, 3136].forEach((f, i) => this.tone(f * k, f * k * .998, .5 - i * .1, .07 * v, 'sine', i * .012, true)); }
   crack() { this.noise(5200, 2, .05, .22, 'highpass'); this.tone(2600 + Math.random() * 1600, 1900, .12, .05, 'triangle'); }
   smash(k = .6) { this.noise(3000, .6, .5, .5 * k, 'highpass', 6500); this.noise(700, .8, .8, .5 * k, 'lowpass', 180); for (let i = 0; i < 12; i++) this.tone(1800 + Math.random() * 4200, 1500 + Math.random() * 3000, .1 + Math.random() * .3, .045 * k, 'sine', Math.random() * .4, true); }
   // morte: tudo afunda num grave enquanto o vidro range; depois estoura e a água escorre
