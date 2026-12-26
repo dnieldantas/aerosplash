@@ -63,6 +63,9 @@ b{font-weight:400;font-variant-numeric:tabular-nums}
 #msg.entra small{animation:pilula .6s calc(var(--n)*.038s + .38s) both}@keyframes pilula{0%{opacity:0;transform:translateY(-.8rem) scale(.3,.6)}45%{opacity:1;transform:translateY(.25rem) scale(1.08,.95)}70%{transform:translateY(-.08rem) scale(.975,1.03)}100%{opacity:1;transform:none}}
 #msg.sai i{animation:voa .38s calc(var(--i)*.016s) ease-in both}@keyframes voa{0%{opacity:1;transform:none}30%{transform:translateY(.16em) scale(1.08,.9)}100%{opacity:0;transform:translateY(-1.3em) scale(.6,1.2)}}#msg.sai small{animation:some .3s ease-in both}@keyframes some{0%{opacity:1;transform:none}100%{opacity:0;transform:scale(.7,.5)}}
 #info .pula b{display:inline-block;animation:pulo .7s cubic-bezier(.3,0,.3,1)}@keyframes pulo{0%,100%{transform:none}25%{transform:scale(1.9);color:#20a9dc}50%{transform:scale(.88)}72%{transform:scale(1.1)}}
+/* vida baixa: a borda da tela, a barra e o coração batem juntos; --b é a batida, vinda do jogo */
+#perigo{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,#f0102800 46%,#ee102c70 72%,#d00020f0)}
+#vitals.perigo .green span{background:linear-gradient(#ffc0c0,#ff5a5a 46%,#e01f35 52%,#ff6f6f)}#vitals.perigo .green{outline-color:#ff4a5c;box-shadow:0 0 calc(.3rem + var(--b,0)*.9rem) calc(var(--b,0)*.25rem) #ff4a5c}#vitals.perigo .row:first-child .ic{color:#f0283e;scale:calc(1 + var(--b,0)*.45)}#vitals.perigo #hpn{color:#d8142e}
 #hurt{position:absolute;inset:0;opacity:0;background:radial-gradient(transparent 50%,#e0305099)}
 #ganho{position:absolute;left:.8rem;bottom:calc(100% + .5rem);white-space:nowrap;font-size:.92rem;color:#fff;opacity:0;text-shadow:0 1px 6px #003a60,0 0 3px #003a60}
 #ganho.sobe{animation:sobe 1.5s ease-out}@keyframes sobe{0%{opacity:0;transform:translateY(14px) scale(.7)}15%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
