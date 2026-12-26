@@ -1,7 +1,8 @@
 /* A luta da matilha. O chefe cerca, ataca com aviso e uiva para chamar os cães; quem interrompe o uivo impede a invocação.
    Depois de cada ataque grande ele cansa com as luzes acesas: é a hora de acertar a cabeça. As luzes também são a vida: apagam uma a uma.
-   Os cães seguem duas regras de alcateia: chegar até uma distância e abrir espaço dos outros. Atacam um por vez (dois na fúria),
-   até o chefe mandar caçar: aí vão todos, um logo atrás do outro. */
+   Os cães seguem duas regras de alcateia: chegar até uma distância e abrir espaço dos outros. Atacam dois por vez (três na fúria),
+   até o chefe mandar caçar: aí vão todos, um logo atrás do outro. Cada um atrapalha de um jeito: o Bass fica na frente do chefe,
+   o Beat derruba sua água, o Treble acerta de longe e o Choir cura a matilha. */
 import * as THREE from 'three';
 import { Canino } from './canino.js';
 import { CAES, makeDog } from './dogs.js';
@@ -12,8 +13,8 @@ import { WORLD_R, castWorld, groundAt, resolve } from './world.js';
 const { clamp } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), RR = (a, b) => a + (b - a) * Math.random(), R = Math.random;
 const v1 = V(), v2 = V(), v3 = V(), l0 = V(), OURO = [1, .72, .15, 1.7], LUZ = { grave: [.25, .8, 1, 1.7], agudo: [1, .5, .1, 1.8], ritmo: [.6, 1, .15, 1.6], coro: [1, .45, .8, 1.6] };
 const TIPOS = { // dist: a que distância do jogador cada um quer ficar
-  grave: { nome: 'Bass', hp: 130, sp: 7.4, dist: 4, pts: 250, cd: [1.2, 2] }, agudo: { nome: 'Treble', hp: 78, sp: 8.4, dist: 15, pts: 250, cd: [1.5, 2.5] },
-  ritmo: { nome: 'Beat', hp: 92, sp: 10.2, dist: 7, pts: 250, cd: [1.2, 2.2] }, coro: { nome: 'Choir', hp: 78, sp: 8, dist: 19, pts: 300, cd: [2, 3] },
+  grave: { nome: 'Bass', hp: 250, sp: 7.8, dist: 4, pts: 250, cd: [1, 1.7] }, agudo: { nome: 'Treble', hp: 115, sp: 8.6, dist: 15, pts: 250, cd: [1.2, 2] },
+  ritmo: { nome: 'Beat', hp: 180, sp: 10.4, dist: 7, pts: 250, cd: [1, 1.8] }, coro: { nome: 'Choir', hp: 115, sp: 8.2, dist: 19, pts: 300, cd: [1.6, 2.6] },
 };
 
 class Bicho {
@@ -92,7 +93,12 @@ export class Cao extends Bicho {
     super(g, 'cao', tipo, TIPOS[tipo], 1.3, x, z, wave); this.hp = this.max = this.T.hp * vidaDe(wave); this.cd = RR(1.6, 2.6);
     if (tipo === 'agudo') { this.las = laser(); this.las.visible = false; g.scene.add(this.las); this.mira = V(); }
   }
-  livre() { if (this.caca > 0) return true; let n = 0, max = 1; for (const e of this.g.enemies) if (e !== this) { if (e.type === 'cao' && e.atacando) n++; else if (e.fase === 2) max = 2; } return n < max; }
+  livre() { if (this.caca > 0) return true; let n = 0, max = 2; for (const e of this.g.enemies) if (e !== this) { if (e.type === 'cao' && e.atacando) n++; else if (e.fase === 2) max = 3; } return n < max; }
+  // levou tiro andando: pula de lado, para onde houver espaço
+  hit(dmg, p, dir, part) {
+    super.hit(dmg, p, dir, part); if (this.dead || this.cai !== undefined || this.est !== 'ronda' || !this.grounded || this.idade < (this.esq || 0)) return; const q = this.pos, m = mapa(this.s), l = Math.hypot(dir.x, dir.z) || 1; let k = this.vez;
+    for (let i = 0; i < 2; i++, k = -k) { const x = -dir.z / l * k, z = dir.x / l * k; if (!m.reto(q.x, q.z, q.x + x * 5, q.z + z * 5)) continue; this.esq = this.idade + RR(1.5, 2.4); this.vel.set(x * 10, 5, z * 10); this.grounded = false; this.vai('salta'); return; }
+  }
   fim(cansa = .7) { this.atacando = false; this.cheia = 0; this.cd = RR(...this.T.cd) / this.rt; this.caca = 0; this.vai('cansa', { ofega: 1, cabisbaixo: .35 }); this.t = -cansa * .75; this.las && (this.las.visible = false); }
   update(dt) {
     const g = this.g, P = g.player, p = this.pos, dx = P.pos.x - p.x, dy = P.pos.y - p.y, dz = P.pos.z - p.z, d = Math.hypot(dx, dz) || .01, ux = dx / d, uz = dz / d, T = this.tipo; this.t += dt; this.idade += dt; this.stun -= dt; const w = l0.set(0, 0, 0).clone(); let k = 1, ac = 6, vira = 5, alvo = 0;
@@ -102,37 +108,38 @@ export class Cao extends Bicho {
     else if (this.est === 'cansa') { k = 0; if (this.t > 0) this.vai('ronda'); }
     else if (this.est === 'ronda') {
       this.cd -= dt; if (this.caca > 0) { this.caca -= dt; this.cor = 0xffb52a; this.cheia = 1; } else this.cor = null; const chefe = g.enemies.find(e => e.type === 'boss'), D = this.T.dist, f = clamp((d - D) / 2.5, -1, 1), lado = Math.abs(f) < .6 ? .55 : .3; if (R() < dt * .25) this.vez *= -1; w.set(ux * f - uz * this.vez * lado, 0, uz * f + ux * this.vez * lado);
+      if (T === 'grave' && chefe && !(this.caca > 0) && chefe.est !== 'morre') { const x = chefe.pos.x - P.pos.x, z = chefe.pos.z - P.pos.z, l = Math.hypot(x, z) || 1, r = Math.min(5, l * .5), gx = P.pos.x + x / l * r - p.x, gz = P.pos.z + z / l * r - p.z, c = Math.hypot(gx, gz); w.set(gx, 0, gz).multiplyScalar(c > 1 ? 1 / c : 0); } // guarda-costas: entre você e o chefe
       if (T === 'coro' && chefe) { const cx = chefe.pos.x + (chefe.pos.x - P.pos.x) * .5 - p.x, cz = chefe.pos.z + (chefe.pos.z - P.pos.z) * .5 - p.z, c = Math.hypot(cx, cz); w.set(cx, 0, cz).multiplyScalar(c > 2.5 ? 1 / c : 0); } // fica atrás do chefe
       if (T !== 'coro') this.contorna(dt, w); this.separa(w); if (w.length() < .4) k = 0; else k = clamp(w.length(), .35, 1); if (Math.abs(f) < 1 && k < .7) k = Math.min(k, .5); this.an.quer.danca = k < .1 ? 1 : 0;
-      if (T === 'grave' && this.caca > 0 && this.cd < 0 && this.grounded && d > 7 && d < 26) { this.pula(P.pos.x + P.vel.x * .4 - ux * 2.5, groundAt(P.pos.x, P.pos.z, P.pos.y + 1).h + .3, P.pos.z + P.vel.z * .4 - uz * 2.5, clamp(d / 15, .7, 1.2)); this.vai('salta'); g.audio.foe.late(.9, .8); } // na caçada, o Bass chega voando
+      if (T === 'grave' && this.cd < 0 && this.grounded && d > 7 && d < (this.caca > 0 ? 26 : 17) && this.livre()) { this.pula(P.pos.x + P.vel.x * .4 - ux * 2.5, groundAt(P.pos.x, P.pos.z, P.pos.y + 1).h + .3, P.pos.z + P.vel.z * .4 - uz * 2.5, clamp(d / 15, .7, 1.2)); this.vai('salta'); g.audio.foe.late(.9, .8); } // o Bass deixa a guarda voando e pisa ao lado de você; na caçada, vem de mais longe
       else if (this.grounded && dy > 2.5 && d < 20 && P.grounded && this.cd < 1 && T !== 'coro' && T !== 'agudo') { this.pula(P.pos.x - ux * 2, P.pos.y + .4, P.pos.z - uz * 2, clamp(Math.sqrt(dy / 5), .9, 1.7)); this.cd = 1.2; this.vai('salta'); g.audio.foe.late(1.5, .5); }
       else if (this.cd < 0 && this.grounded) {
         if (T === 'coro') { if (g.enemies.some(e => e !== this && e.est !== 'morre' && e.hp < e.max * .97 && e.pos.distanceTo(p) < 26 && e.m)) { this.dor = 0; this.vai('canta', { uiva: 1, senta: 1 }); g.audio.foe.uivo(1.9, 1.3); } else this.cd = 1; }
-        else if (this.livre() && d < { grave: 7.5, ritmo: 13, agudo: 32 }[T] && Math.abs(dy) < (T === 'agudo' ? 30 : 3)) { this.atacando = true; if (T === 'grave') { this.vai('sobe', { empina: 1 }); g.audio.foe.late(.85, .8); this.vel.set(0, 0, 0); this.marca = g.marks.add(p.x, p.y, p.z, 3.2, .85); } else if (T === 'ritmo') { this.vai('mira', { agacha: 1 }); g.audio.foe.beep(1.2); } else { this.vai('foca', { encara: 1, agacha: .4 }); g.audio.foe.tone(700, 2100, 1.05, .035); } } else if (this.livre()) this.cd = .25; else this.cd = .5;
+        else if (this.livre() && d < { grave: 7.5, ritmo: 13, agudo: 32 }[T] && Math.abs(dy) < (T === 'agudo' ? 30 : 3) && (T !== 'agudo' || castWorld(this.cabeca(v1), v3.copy(P.pos).setY(P.pos.y + 1).sub(v1).normalize(), d, 0, .6) > d - 1.5)) { this.atacando = true; if (T === 'grave') { this.vai('sobe', { empina: 1 }); g.audio.foe.late(.85, .8); this.vel.set(0, 0, 0); this.marca = g.marks.add(p.x, p.y, p.z, 3.2, .85); } else if (T === 'ritmo') { this.vai('mira', { agacha: 1 }); g.audio.foe.beep(1.2); } else { this.vai('foca', { encara: 1, agacha: .4 }); g.audio.foe.tone(700, 2100, 1.05, .035); } } else if (this.livre()) this.cd = .25; else this.cd = .5;
       }
     }
     else if (this.est === 'salta') { k = 0; if (this.grounded) this.vai('ronda'); }
     // Bass: empina e pisa com tudo
     else if (this.est === 'sobe') { k = 0; this.vel.x = this.vel.z = 0; this.cheia = this.t / .8; if (this.t > .72) { this.an.quer.empina = 0; } if (this.t > .85) { this.an.p.empina = 0; this.an.pousa(1.5); this.tremor(18, 13, 11, LUZ.grave, 3.2, 17); this.fim(1.3); } }
     // Beat: três investidas no compasso, remirando entre elas
-    else if (this.est === 'mira') { k = 0; vira = 12; const T0 = this.n ? .3 : .55; this.cheia = clamp(this.t / T0, 0, 1); if (this.t > T0) { const n = this.n; this.vai('corre', { ofega: 1 }); this.n = n; this.dir = V(ux, 0, uz); this.tocou = false; g.audio.foe.late(1.55 + n * .16, .7); g.fx.rings.add(p.x, p.y + .6, p.z, ux, 0, uz, 1.5, .35, 1); } }
-    else if (this.est === 'corre') { vira = 0; this.vel.x = this.dir.x * 20; this.vel.z = this.dir.z * 20; w.copy(this.dir); k = 20 / this.sp; if (!this.tocou && this.encosta(1.4, 12, 8)) this.tocou = true; if (this.t > .36) { const n = this.n + 1; this.vel.multiplyScalar(.35); if (n < 3) { this.vai('mira', { agacha: 1 }); this.n = n; g.audio.foe.beep(1.2 + n * .2); } else this.fim(1.2); } }
-    // Treble: a linha segue você, trava um instante e então vem o feixe
+    else if (this.est === 'mira') { k = 0; vira = 12; const T0 = this.n ? .3 : .55; this.cheia = clamp(this.t / T0, 0, 1); if (this.t > T0) { const n = this.n; this.vai('corre', { ofega: 1 }); this.n = n; this.dir = V(dx + P.vel.x * d / 26, 0, dz + P.vel.z * d / 26).normalize(); this.tocou = false; g.audio.foe.late(1.55 + n * .16, .7); g.fx.rings.add(p.x, p.y + .6, p.z, ux, 0, uz, 1.5, .35, 1); } }
+    else if (this.est === 'corre') { vira = 0; this.vel.x = this.dir.x * 20; this.vel.z = this.dir.z * 20; w.copy(this.dir); k = 20 / this.sp; if (!this.tocou && this.encosta(1.5, 13, 9)) { this.tocou = true; const a = Math.min(P.water, 18); P.water -= a; if (a > 1) { g.fx.splash(v1.copy(P.pos).setY(P.pos.y + 1), 16, 4, .07); g.audio.foe.pop(); } } /* a trombada derrama sua água */ if (this.t > .36) { const n = this.n + 1; this.vel.multiplyScalar(.35); if (n < 3) { this.vai('mira', { agacha: 1 }); this.n = n; g.audio.foe.beep(1.2 + n * .2); } else this.fim(1.2); } }
+    // Treble: a linha segue o ponto para onde você vai, trava um instante e então vem o feixe
     else if (this.est === 'foca') {
-      k = 0; vira = 9; const o = this.cabeca(v1.clone()), trava = this.t > .95; this.cheia = this.t / 1.3; if (!trava) this.mira.copy(P.pos).setY(P.pos.y + 1).sub(o).normalize(); else vira = 0; const l = castWorld(o, this.mira, 60, 0, .5), L = this.las, e = trava ? .04 : .013; L.visible = true; L.position.copy(o); L.lookAt(v3.copy(o).add(this.mira)); L.scale.set(e, e, l); L.material.opacity = trava ? .5 + .5 * Math.sin(this.t * 90) : .4;
-      if (this.t > 1.3) { for (let i = 0; i < 3; i++) g.enemyShot(v2.copy(o).addScaledVector(this.mira, -i * 1.1), this.mira, 75, 17 * this.dm, .22, { c: LUZ.agudo, t: 1.1 }); g.fx.rings.add(o.x, o.y, o.z, this.mira.x, this.mira.y, this.mira.z, 1.3, .3, 1); g.audio.foe.shoot(1.6, 5); g.audio.foe.late(2, .8); this.an.late(1.2); this.fim(1); }
+      k = 0; vira = 9; const o = this.cabeca(v1.clone()), trava = this.t > .85; this.cheia = this.t / 1.12; if (!trava) { const q = .27 + d / 80, y = P.grounded ? P.pos.y : Math.max(groundAt(P.pos.x, P.pos.z, P.pos.y).h, P.pos.y + P.vel.y * q - 12 * q * q); this.mira.copy(P.pos).addScaledVector(P.vel, q).setY(y + 1).sub(o).normalize(); } else vira = 0; const l = castWorld(o, this.mira, 60, 0, .5), L = this.las, e = trava ? .04 : .013; L.visible = true; L.position.copy(o); L.lookAt(v3.copy(o).add(this.mira)); L.scale.set(e, e, l); L.material.opacity = trava ? .5 + .5 * Math.sin(this.t * 90) : .4;
+      if (this.t > 1.12) { for (let i = 0; i < 3; i++) g.enemyShot(v2.copy(o).addScaledVector(this.mira, -i * 1.1), this.mira, 80, 17 * this.dm, .34, { c: LUZ.agudo, t: 1.1 }); g.fx.rings.add(o.x, o.y, o.z, this.mira.x, this.mira.y, this.mira.z, 1.3, .3, 1); g.audio.foe.shoot(1.6, 5); g.audio.foe.late(2, .8); this.an.late(1.2); this.fim(1); }
     }
     // Choir: canta e cura quem está perto; doeu, parou
     else if (this.est === 'canta') {
-      k = 0; vira = 2; this.cheia = this.t / 1.3; if (this.dor > 14) { g.audio.foe.late(2.1, .7); this.an.late(1); this.fim(1.2); this.cd = 4.5; }
-      else if (this.t > 1.3) { for (const e of g.enemies) if (e !== this && e.m && e.est !== 'morre' && e.pos.distanceTo(p) < 26) { e.hp = Math.min(e.max, e.hp + e.max * (e.type === 'boss' ? .02 : .2)); e.acesas = Math.ceil(e.hp / e.max * e.m.nLuzes); g.fx.rings.add(e.pos.x, e.pos.y + .2, e.pos.z, 0, 1, 0, 1.6 * e.s, .8, 1); g.fx.bubbles(v1.copy(e.pos).setY(e.pos.y + e.s * .7), 9, 2, .1 * e.s); } g.fx.rings.add(p.x, p.y + .9, p.z, 0, 1, 0, 6, .9, 1); g.audio.foe.chime([784, 988, 1175]); this.fim(.4); this.cd = RR(4.5, 6); }
+      k = 0; vira = 2; this.cheia = this.t / 1.3; if (this.dor > 32) { g.audio.foe.late(2.1, .7); this.an.late(1); this.fim(1.2); this.cd = 4.5; }
+      else if (this.t > 1.3) { for (const e of g.enemies) if (e !== this && e.m && e.est !== 'morre' && e.pos.distanceTo(p) < 26) { e.hp = Math.min(e.max, e.hp + e.max * (e.type === 'boss' ? .035 : .3)); e.acesas = Math.ceil(e.hp / e.max * e.m.nLuzes); g.fx.rings.add(e.pos.x, e.pos.y + .2, e.pos.z, 0, 1, 0, 1.6 * e.s, .8, 1); g.fx.bubbles(v1.copy(e.pos).setY(e.pos.y + e.s * .7), 9, 2, .1 * e.s); } g.fx.rings.add(p.x, p.y + .9, p.z, 0, 1, 0, 6, .9, 1); g.audio.foe.chime([784, 988, 1175]); this.fim(.4); this.cd = RR(4.5, 6); }
     }
     if (vira) { if (this.est === 'ronda' && this.vel.length() > 5) this.olha(dt, this.vel.x, this.vel.z, 7); else this.olha(dt, dx, dz, vira); const a = Math.atan2(-dx, -dz) - this.yaw; alvo = Math.atan2(Math.sin(a), Math.cos(a)); }
     this.anda(dt, w.x, w.z, k, ac); if (this.dead) return; this.an.update(dt, { pos: p, vel: this.vel, yaw: this.yaw, grounded: this.grounded, alvo }); this.luzes(dt);
   }
 }
 
-const ORDEM = ['ritmo', 'grave', 'coro', 'agudo'];
+const ORDEM = ['ritmo', 'coro', 'grave', 'agudo']; // toda dupla seguida tem um que vai para cima de você
 export class Chefe extends Bicho {
   constructor(g, x, z, wave, T) { super(g, 'boss', 'chefe', T, 3.2, x, z, wave); this.hp = this.max = T.hp * (1 + .2 * Math.max(0, wave / 5 - 1)); this.chamou = R() * 4 | 0; this.tUivo = 0; this.fase = 1; this.ult = ''; this.tCaca = 0; this.portais = []; this.oculto = true; this.m.visible = false; this.vai('nasce'); }
   get caes() { return this.g.enemies.filter(e => e.type === 'cao' && !e.dead); }
