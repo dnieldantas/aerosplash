@@ -154,7 +154,7 @@ export class Chefe extends Bicho {
   uiva() {
     const l = this.caes.map(c => c.tipo), n = Math.min(this.fase + 2, 2 + this.fase * 2 - l.length); this.fila = [];
     for (let i = 0; i < 12 && this.fila.length < n; i++) { const t = ORDEM[this.chamou++ % 4]; if ([...l, ...this.fila].filter(o => o === t).length < (t === 'coro' ? 1 : this.fase)) this.fila.push(t); }
-    this.aberto = true; this.dor = 0; this.vai('uiva', { uiva: 1, senta: 1 }); this.som = this.g.audio.foe.uivo(.8, 2.6);
+    this.aberto = true; this.dor = 0; this.vai('uiva', { uiva: 1, senta: 1 }); this.som = this.g.audio.foe.uivo(.8, 2.6, this.fila.length);
     // cada cão convocado ganha um círculo de som na cor dele: mostra de onde ele vai saltar, e some se o uivo for interrompido
     this.portais = this.fila.map((t, i) => { const p = this.pos, a = this.yaw + (i - (this.fila.length - 1) / 2) * 1.5 + (this.fila.length < 3 ? 1.57 * this.vez : 0), x = p.x - Math.sin(a) * 6, z = p.z - Math.cos(a) * 6, y = groundAt(x, z, p.y + 2).h; return { t, x, y, z, luz: this.g.entradas.abre({ x, y, z, R: 2.1, cor: CAES[t].cor, som: 1, alt: 7 }) }; }); }
   // a chegada: três batidas graves no chão, cada uma mais forte, e ele salta de dentro
