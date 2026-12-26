@@ -48,7 +48,7 @@ const ESPECIAIS = [
 const RECUO = 2, ESCADA = { // valor na onda 1, aumento por degrau e limite
   vida: [1.08, .07], dano: [.62, .07, 2.4], vel: [.76, .04, 1.3], ritmo: [1, .025, 1.5], quantidade: [4.7, .24], vivos: [4.6, .11, 12],
   grupo: [3, .1], respiro: [4.9, -.09, 1.2], intervalo: [.58, -.08, .2],
-  erro: [.072, -.08, .025], antecipa: [.35, .1, .95], vidaChefe: [1250, .12], escolta: [3.8, .1],
+  erro: [.072, -.08, .025], antecipa: [.35, .1, .95], vidaChefe: [1450, .12], escolta: [4.25, .1],
 };
 export const degrau = w => w - 1 - RECUO * Math.floor((w - 1) / 5);
 const sobe = (k, w) => { const [v, p, fim] = ESCADA[k], n = v * (1 + p) ** degrau(w); return fim === undefined ? n : p < 0 ? Math.max(fim, n) : Math.min(fim, n); };
