@@ -150,9 +150,13 @@ export class Chefe extends Bicho {
     if (this.est === 'morre') return; const g = this.g; this.hp = 0; this.marca?.(); this.acesas = this.m.nLuzes; this.dirM = dir.clone(); this.cor = null; this.cheia = 0; this.aberto = false; this.calaUivo(); this.vai('morre', { cabisbaixo: 1 }); g.audio.foe.uivo(.55, 1.5); g.player.cam.shake = .6; this.caes.forEach((c, i) => { c.stun = 9; c.cai = .5 + i * .3; });
   }
   calaUivo() { this.som?.(); this.som = null; for (const o of this.portais) o.luz.fecha(); this.portais = []; }
-  uiva() { const fora = ORDEM.filter(t => !this.caes.some(c => c.tipo === t)); this.fila = []; const n = Math.min(this.fase, (this.fase === 1 ? 2 : 4) - this.caes.length); for (let i = 0; i < 4 && this.fila.length < n; i++) { const t = ORDEM[this.chamou++ % 4]; if (fora.includes(t)) this.fila.push(t); } if (!this.fila.length) this.fila.push(fora[0]); this.aberto = true; this.dor = 0; this.vai('uiva', { uiva: 1, senta: 1 }); this.som = this.g.audio.foe.uivo(.8, 2.6);
+  // chama um grupo: três de uma vez, quatro na fúria, até quatro ou seis em campo. Só um Choir por vez; os outros podem repetir na fúria
+  uiva() {
+    const l = this.caes.map(c => c.tipo), n = Math.min(this.fase + 2, 2 + this.fase * 2 - l.length); this.fila = [];
+    for (let i = 0; i < 12 && this.fila.length < n; i++) { const t = ORDEM[this.chamou++ % 4]; if ([...l, ...this.fila].filter(o => o === t).length < (t === 'coro' ? 1 : this.fase)) this.fila.push(t); }
+    this.aberto = true; this.dor = 0; this.vai('uiva', { uiva: 1, senta: 1 }); this.som = this.g.audio.foe.uivo(.8, 2.6);
     // cada cão convocado ganha um círculo de som na cor dele: mostra de onde ele vai saltar, e some se o uivo for interrompido
-    this.portais = this.fila.map((t, i) => { const p = this.pos, a = this.yaw + (i - (this.fila.length - 1) / 2) * 1.8 + 1.57 * this.vez, x = p.x - Math.sin(a) * 6, z = p.z - Math.cos(a) * 6, y = groundAt(x, z, p.y + 2).h; return { t, x, y, z, luz: this.g.entradas.abre({ x, y, z, R: 2.1, cor: CAES[t].cor, som: 1, alt: 7 }) }; }); }
+    this.portais = this.fila.map((t, i) => { const p = this.pos, a = this.yaw + (i - (this.fila.length - 1) / 2) * 1.5 + (this.fila.length < 3 ? 1.57 * this.vez : 0), x = p.x - Math.sin(a) * 6, z = p.z - Math.cos(a) * 6, y = groundAt(x, z, p.y + 2).h; return { t, x, y, z, luz: this.g.entradas.abre({ x, y, z, R: 2.1, cor: CAES[t].cor, som: 1, alt: 7 }) }; }); }
   // a chegada: três batidas graves no chão, cada uma mais forte, e ele salta de dentro
   chega() {
     const g = this.g, p = this.pos, A = g.audio.foe, perto = clamp(1.2 - p.distanceTo(g.player.pos) / 45, 0, 1), cam = g.player.cam; if (!this.palco) { this.chao = p.y; this.palco = g.entradas.abre({ x: p.x, y: p.y, z: p.z, R: 4.6, cor: 0xffb52a, som: 1, alt: 14 }); A.tone(40, 95, 1.7, .3); }
@@ -174,13 +178,13 @@ export class Chefe extends Bicho {
     else if (this.est === 'furia') { k = 0; this.cor = 0xff3a2a; this.cheia = 1; if (this.n < 3 && this.t > .5 + this.n * .3) { this.n++; this.an.late(1.3); g.audio.foe.late(.5 - this.n * .03, 1); this.cabeca(v1); g.fx.rings.add(p.x, p.y + .5 + this.n, p.z, 0, 1, 0, 9, .6, 1); P.cam.shake = Math.max(P.cam.shake, .4); } if (this.t > 1.7) { this.volta(); this.cd = .3; this.tUivo = 0; } }
     else if (this.est === 'ronda') {
       this.cd -= dt; const f = d > 17 ? 1 : d < 8 ? -.8 : (d - 12) * .06; if (R() < dt * .2) this.vez *= -1; w.set(ux * f - uz * this.vez * .85, 0, uz * f + ux * this.vez * .85); this.contorna(dt, w); this.separa(w); k = this.nav || d > 20 ? 1.9 : 1;
-      if (this.cd < 0 && this.grounded) { if (this.fase === 1 && this.hp < this.max * .5) this.furia(); else if (this.tUivo < 0 && this.caes.length < (this.fase === 1 ? 2 : 4) - (this.fase === 2 ? 1 : 0)) this.uiva(); else this.escolhe(d, dy); }
+      if (this.cd < 0 && this.grounded) { if (this.fase === 1 && this.hp < this.max * .5) this.furia(); else if (this.tUivo < 0 && this.caes.length <= this.fase) this.uiva(); else this.escolhe(d, dy); }
     }
     // uivo: parado, aberto e com as luzes na cor de quem vem. Bastante dano cala o uivo
     else if (this.est === 'uiva') {
       k = 0; vira = 0; const i = Math.min(this.fila.length - 1, this.t / 2.6 * this.fila.length | 0); this.cor = CAES[this.fila[i]].cor; this.cheia = clamp(this.t / 2.6, .15, 1); if ((this.t * 2.5 | 0) !== ((this.t - dt) * 2.5 | 0)) { this.cabeca(v1); g.fx.rings.add(v1.x, v1.y + .5, v1.z, 0, 1, 0, 5, .8, 1); }
       if (this.dor > this.max * .1 && this.t > .8) { this.calaUivo(); g.audio.foe.late(1.1, 1); g.audio.foe.smash(.4); this.an.tranco(1.5, 1, 1.5); this.tUivo = 8; g.score += 150; g.aviso?.('Howl interrupted'); this.tonto(2.2); }
-      else if (this.t > 2.6) { for (const o of this.portais) { const c = new Cao(g, o.t, o.x, o.z, g.wave); c.salta(o.y, 2.2); g.enemies.push(c); g.fx.bubbles(v1.set(o.x, o.y + .5, o.z), 18, 4, .16); g.fx.splash(v1, 16, 5, .06); g.fx.rings.add(o.x, o.y + .15, o.z, 0, 1, 0, 3.4, .8); o.luz.fecha(); } this.portais = []; this.som = null; g.audio.foe.chime([392, 523, 659]); this.tUivo = 8; this.cansa(.6); }
+      else if (this.t > 2.6) { for (const o of this.portais) { const c = new Cao(g, o.t, o.x, o.z, g.wave); c.salta(o.y, 2.2); g.enemies.push(c); g.fx.bubbles(v1.set(o.x, o.y + .5, o.z), 18, 4, .16); g.fx.splash(v1, 16, 5, .06); g.fx.rings.add(o.x, o.y + .15, o.z, 0, 1, 0, 3.4, .8); o.luz.fecha(); } this.portais = []; this.som = null; g.audio.foe.chime([392, 523, 659]); this.tUivo = 10; this.cansa(.6); }
     }
     // latidos: três leques de som, quatro na fúria, para onde você está indo; cada um passa pelos vãos do anterior
     else if (this.est === 'late') {
