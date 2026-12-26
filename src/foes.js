@@ -44,11 +44,11 @@ const ESPECIAIS = [
 
 /* A escada: toda a dificuldade sai daqui. Cada onda sobe um degrau, e um degrau vale sempre a mesma porcentagem em cada
    estatística. Vencido um chefe, o jogo volta RECUO degraus e recomeça a subir. Dá uma serra que cresce em exponencial:
-   a onda 6 tem a força da 4, a 7 a do primeiro chefe, e a 8 já passa dele. Para mudar o ritmo do jogo, mexa só nesta tabela */
+   a onda 6 tem a força da 4, a 7 a do primeiro chefe, e a 8 já passa dele. Para mudar o ritmo do jogo, mexa só nesta tabela: o valor da onda 1 sobe ou desce a curva inteira; o aumento muda a inclinação */
 const RECUO = 2, ESCADA = { // valor na onda 1, aumento por degrau e limite
-  vida: [1, .07], dano: [.55, .07, 2.4], vel: [.76, .04, 1.3], ritmo: [1, .025, 1.5], quantidade: [4.2, .24], vivos: [4.2, .11, 12],
+  vida: [1.08, .07], dano: [.62, .07, 2.4], vel: [.76, .04, 1.3], ritmo: [1, .025, 1.5], quantidade: [4.7, .24], vivos: [4.6, .11, 12],
   grupo: [3, .1], respiro: [4.9, -.09, 1.2], intervalo: [.58, -.08, .2],
-  erro: [.08, -.08, .025], antecipa: [.35, .1, .95], vidaChefe: [1160, .12], escolta: [3.55, .1],
+  erro: [.072, -.08, .025], antecipa: [.35, .1, .95], vidaChefe: [1250, .12], escolta: [3.8, .1],
 };
 export const degrau = w => w - 1 - RECUO * Math.floor((w - 1) / 5);
 const sobe = (k, w) => { const [v, p, fim] = ESCADA[k], n = v * (1 + p) ** degrau(w); return fim === undefined ? n : p < 0 ? Math.max(fim, n) : Math.min(fim, n); };
