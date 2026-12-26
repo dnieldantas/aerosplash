@@ -1,6 +1,6 @@
 // Todo o som é sintetizado: nenhum arquivo de áudio.
 // Canais de volume: cada som passa pelo canal do seu método; o que não está na lista vai para "efeitos"
-const CANAL = { music: 'musica', fire: 'armas', jet: 'armas', empty: 'armas', swap: 'armas', boom: 'armas', shoot: 'inimigos', beep: 'inimigos', step: 'passos', land: 'passos', sink: 'mar', surf: 'mar', splash: 'mar' };
+const CANAL = { music: 'musica', fire: 'armas', jet: 'armas', empty: 'armas', swap: 'armas', boom: 'armas', shoot: 'inimigos', beep: 'inimigos', late: 'inimigos', uivo: 'inimigos', step: 'passos', land: 'passos', sink: 'mar', surf: 'mar', splash: 'mar' };
 export class Audio {
   constructor() {
     this.vol = { geral: .6, musica: 1, armas: 1, inimigos: 1, passos: 1, mar: 1, efeitos: 1 };
@@ -95,6 +95,43 @@ export class Audio {
   shatter() { if (!this.c) return; const b = this.bus(.8, 2.6, .5); this.air(b, 'highpass', 2600, 6500, .6, .6, .9); this.osc(b, 130, 30, .6, 1.3); this.air(b, 'lowpass', 2600, 260, .8, 1.7, .9, .04, .06); this.smash(.8); for (let i = 0; i < 14; i++) this.tone(260 + Math.random() * 500, 600 + Math.random() * 800, .08, .07, 'sine', .3 + i * .1 + Math.random() * .06, true); [784, 622, 523, 392].forEach((f, i) => this.tone(f, f, 1.3, .07, 'sine', .9 + i * .28, true)); }
   // afundando: borbulho grave
   sink() { if (!this.c) return; this.noise(420, .8, .3, .22, 'lowpass', 160); for (let i = 0; i < 5; i++) { const f = 150 + Math.random() * 160; this.tone(f, f * 1.8, .09, .13, 'sine', i * .06 + Math.random() * .03); } }
+  // latido de brinquedo: um "au" curto com duas ressonâncias de garganta que abrem e fecham; k é a altura (chefe perto de .5, cães acima de 1)
+  late(k = 1, v = 1) {
+    if (!this.c) return; const b = this.bus(.34 * v, 2.4, .22), r = k * (.95 + Math.random() * .1), c = this.c, n = c.currentTime, t = .1 + .07 / k; for (const [f0, f1, q, g] of [[520, 980, 4, 1.5], [1250, 2100, 6, .8]]) { const F = c.createBiquadFilter(), G = c.createGain(); F.type = 'bandpass'; F.Q.value = q; const e = .7 + r * .3; F.frequency.setValueAtTime(f0 * e, n); F.frequency.linearRampToValueAtTime(f1 * e, n + t * .4); F.frequency.exponentialRampToValueAtTime(f0 * e * .8, n + t); G.gain.value = g; F.connect(G).connect(b); this.osc(F, 330 * r, 150 * r, t, 1.1, { type: 'sawtooth', a: .008 }); this.air(F, 'bandpass', 1500, 700, .7, t * .7, .7); }
+    this.osc(b, 210 * r, 85 * r, t, .7, { a: .004 }); if (k < .8) this.osc(b, 90, 38, .3, .9);
+  }
+  /* Uivo, a partir de medidas de lobos (Palacios 2007, Hennelly 2017): uma voz só, de 150 a 1.000 Hz, que entra grave, quebra para
+     cima num salto, ondula sem ficar parada e cai no fim. A garganta é de vogal, do "a" aberto ao "u" fechado, com ar misturado.
+     Por cima, a metade robô: a mesma melodia em degraus de meio tom, com timbre metálico, e bipes ao ligar e ao desligar.
+     k: altura; d: duração; coro: vozes que respondem depois. Devolve a função que cala tudo no meio */
+  uivo(k = 1, d = 2.4, coro = 0) {
+    if (!this.c) return; const c = this.c, n = c.currentTime, corta = c.createGain(), eco = c.createGain(); corta.connect(this.out); eco.gain.value = .3; corta.connect(eco).connect(this.echo);
+    this.voz(corta, k, d, .2, n); for (let i = 0; i < coro; i++) this.voz(corta, 1.15 + i * .33 + Math.random() * .12, d * (.68 + Math.random() * .14), .075, n + d * .36 + i * .24 + Math.random() * .12);
+    return () => corta.gain.setTargetAtTime(0, c.currentTime, .035);
+  }
+  voz(dest, k, d, v, n) {
+    const c = this.c, R = (a, b) => a + (b - a) * Math.random(), N = Math.max(48, d * 90 | 0), pico = 500 * Math.pow(k, .8) * R(.96, 1.04), tq = Math.min(.1, .16 / d) * R(.8, 1.2), fases = [R(0, 6), R(0, 6), R(0, 6)];
+    // altura ao longo do uivo, em fração do pico; entre tq e tq + um quadro está a quebra
+    const P = [[0, .5], [tq, .62], [tq + .012, .85], [R(.2, .28), 1], [.42, .95], [.58, .985], [.78, .88], [.92, .7], [1, .48]], curva = x => { let i = 1; while (P[i][0] < x) i++; const [a, u] = P[i - 1], [b, w] = P[i], q = (x - a) / (b - a); return u + (w - u) * (.5 - .5 * Math.cos(Math.PI * q)); };
+    const f = new Float32Array(N), g = new Float32Array(N); let tr = 0;
+    for (let i = 0; i < N; i++) { const x = i / (N - 1), t = x * d, m = Math.sin(Math.PI * x); tr = tr * .8 + R(-1, 1) * .2; f[i] = pico * curva(x) * (1 + .012 * Math.sin(t * 7.5 + fases[0]) + .007 * Math.sin(t * 13 + fases[1]) + .011 * m * x * Math.sin(t * 31 + fases[2]) + .008 * tr); g[i] = Math.min(1, x / .09) ** 1.4 * Math.min(1, (1 - x) / .3) ** 1.3 * (.86 + .1 * Math.sin(t * 4.1 + fases[1]) + .08 * tr); }
+    f[N - 1] = f[N - 2]; g[N - 1] = 0;
+    // harmônicos que caem depressa: a nota principal domina, como na gravação de um uivo
+    const w = this.gar ||= c.createPeriodicWave(new Float32Array(15), Float32Array.from({ length: 15 }, (_, i) => i && [1, .52, .3, .2, .12, .085, .06, .042, .03, .022, .016, .012, .009, .007][i - 1]));
+    const o = c.createOscillator(), a = c.createGain(), ar = this.src(n), ag = c.createGain(), fim = c.createGain(), t = .55 + .45 / Math.pow(k, .35); o.setPeriodicWave(w); o.frequency.setValueCurveAtTime(f, n, d); a.gain.setValueAtTime(0, c.currentTime); a.gain.setValueCurveAtTime(g, n, d); fim.gain.value = v; ar.loop = true; ag.gain.value = .07; ar.connect(ag).connect(a); const vivo = c.createGain(); vivo.gain.value = .72; o.connect(vivo).connect(a);
+    this.robo(a, f, n, d, pico);
+    const direto = c.createBiquadFilter(), dg = c.createGain(); direto.type = 'lowpass'; direto.frequency.value = pico * 1.5; direto.Q.value = .5; dg.gain.value = .5; a.connect(direto).connect(dg).connect(fim); // o corpo da nota passa sem depender da vogal
+    for (const [f0, f1, q, z] of [[680, 390, 2.2, 1.1], [1150, 960, 4, .85], [2500, 2300, 6, .22]]) { const F = c.createBiquadFilter(), G = c.createGain(); F.type = 'bandpass'; F.Q.value = q; F.frequency.setValueAtTime(f0 * t, n); F.frequency.setTargetAtTime(f1 * t, n + d * .12, d * .16); F.frequency.setTargetAtTime(f1 * .82 * t, n + d * .75, d * .12); G.gain.value = z; a.connect(F).connect(G).connect(fim); }
+    fim.connect(dest); o.start(n); o.stop(n + d + .02); ar.stop(n + d + .02);
+  }
+  // metade robô do uivo: altura presa aos meios tons, trocada 15 vezes por segundo; tremor elétrico e um tubo curto dão o metal
+  robo(dest, f, n, d, pico) {
+    const c = this.c, w = this.lata ||= c.createPeriodicWave(new Float32Array(16), Float32Array.from({ length: 16 }, (_, i) => i % 2 ? 1 / i ** .8 : i ? .12 / i : 0)), o = c.createOscillator(), am = c.createGain(), l = c.createOscillator(), lg = c.createGain(), tubo = c.createDelay(.05), volta = c.createGain(), g = c.createGain();
+    o.setPeriodicWave(w); const q = d * 15 | 0; for (let i = 0; i < q; i++) o.frequency.setValueAtTime(55 * 2 ** (Math.round(12 * Math.log2(f[i / q * (f.length - 1) | 0] / 55)) / 12), n + i / 15);
+    am.gain.value = .62; l.type = 'square'; l.frequency.value = 47; lg.gain.value = .3; l.connect(lg).connect(am.gain); tubo.delayTime.value = .0052; volta.gain.value = .55; g.gain.value = .34; o.connect(am); am.connect(g); am.connect(tubo); tubo.connect(volta).connect(tubo); tubo.connect(g); g.connect(dest);
+    for (const x of [o, l]) { x.start(n); x.stop(n + d + .02); }
+    for (let i = 0; i < 3; i++) for (const [t, m] of [[.02 + i * .055, [1, 1.5, 2][i]], [d * .9 + i * .06, [1.5, 1, .75][i]]]) { const b = c.createOscillator(), v = c.createGain(); b.type = 'square'; b.frequency.value = pico * 2 * m; v.gain.setValueAtTime(0, n); v.gain.setValueAtTime(.16, n + t); v.gain.setTargetAtTime(0, n + t + .025, .008); b.connect(v).connect(dest); b.start(n + t); b.stop(n + t + .09); }
+  }
   // tanque se refazendo: vidro que canta subindo, depois água enchendo num tom que sobe
   regrow(up) { if (!this.c) return; const b = this.bus(.3, 1.4, .5), d = up ? .6 : 0; if (up) { this.osc(b, 320, 1240, .7, .2, { a: .1 }); this.osc(b, 643, 2490, .7, .08, { a: .1 }); this.air(b, 'highpass', 3000, 8000, .7, .5, .18, 0, .2); } this.air(b, 'bandpass', 380, 1500, 1.6, 1.5, .55, d, .25); for (let i = 0; i < 9; i++) this.osc(b, 230 + i * 45, 420 + i * 85, .09, .14, { at: d + .1 + i * .15 + Math.random() * .05, a: .01 }); }
   ping() { this.tone(1175, 1175, .6, .06, 'sine', 0, true); this.tone(1760, 1760, .8, .05, 'sine', .07, true); }

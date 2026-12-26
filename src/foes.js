@@ -20,10 +20,12 @@ export const TYPES = {
   boss: { nome: 'Giant', hp: 1100, sp: 6.4, glass: 0xc6e2ff, liquid: 0x1566e0, eye: 0xff3a1a, scale: 2.8, pts: 2000, custo: 0, desde: 99, gun: 'rifle', near: 9, far: 18, melee: 28 },
 };
 export const CHEFES = [
+  { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, hp: 2400, sp: 5.4 }, // a luta está em matilha.js
   { nome: 'Glass Giant', glass: 0xc6e2ff, liquid: 0x1566e0 },
   { nome: 'Tidal Giant', glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
   { nome: 'Storm Giant', glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
+export const chefeDa = w => CHEFES[Math.max(0, Math.ceil(w / 5) - 1) % CHEFES.length];
 // elites: um inimigo comum com um anel colorido e uma vantagem. Aparecem quando sobra orçamento, como no diretor de Risk of Rain 2
 export const ELITES = {
   veloz: { nome: 'Swift', cor: 0xffe02a, vida: 1.25, vel: 1.3 },
@@ -54,7 +56,7 @@ export class Diretor {
   onda(w) {
     const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = (3 + 2.2 * w + .12 * w * w) * (boss ? .5 : 1), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w), todos = '';
     const max = k => k === 'heavy' ? 1 + Math.floor((w - 11) / 4) : k === 'runner' || k === 'mini' ? 99 : 1 + Math.ceil((w - TYPES[k].desde + 1) * .6), put = k => { const q = TYPES[k].bando || 1; for (let i = 0; i < q; i++) fila.push(k); n[k] = (n[k] || 0) + 1; b -= TYPES[k].custo * q; }, sorteia = l => l[Math.random() * l.length | 0];
-    if (boss) { const c = CHEFES[(w / 5 - 1) % 3], q = chefesDe(w); titulo = `Wave ${w}: ${q > 1 ? q + ' Giants' : c.nome}`; }
+    if (boss) { const c = chefeDa(w), q = chefesDe(w); titulo = `Wave ${w}: ${q > 1 ? q + ' Giants' : c.nome}`; dica = c.dica || ''; if (c.matilha) b *= w < 20 ? 0 : .6; } // na primeira vez, os cães são o reforço
     else if (novo.length) { const k = novo[novo.length - 1]; for (const t of novo) { put(t); if (TYPES[t].custo < 3) put(t); } dica = novo.map(t => TYPES[t].dica ? `${TYPES[t].nome}: ${TYPES[t].dica}` : '').filter(Boolean).join(' · '); }
     else if (w >= this.esp) { const e = ESPECIAIS[this.ne++ % ESPECIAIS.length]; pool = e.t.filter(k => TYPES[k].desde <= w); titulo = `Wave ${w}: ${e.nome}`; dica = e.dica; todos = e.elite || ''; this.esp = w + 3 + (Math.random() * 2 | 0); b *= e.b || 1.1; for (let i = 0; b > .4 && fila.length < FILA - 6 && i < 200; i++) put(sorteia(pool)); if (todos) b = 0; }
     else if (pool.length > 5) { const l = []; while (l.length < 4) { const k = sorteia(pool); if (!l.includes(k)) l.push(k); } pool = l; } // elenco da onda: quatro tipos, para uma não parecer a outra
@@ -66,7 +68,7 @@ export class Diretor {
     return { fila, titulo, dica };
   }
 }
-export const chefesDe = w => Math.min(3, 1 + Math.max(0, Math.floor((w - 10) / 15))); // dois a partir da 25, três a partir da 40
+export const chefesDe = w => chefeDa(w).matilha ? 1 : Math.min(3, 1 + Math.max(0, Math.floor((w - 10) / 15))); // dois a partir da 25, três a partir da 40
 
 // ---------- armas dos inimigos: poucas malhas fundidas por material ----------
 const cache = {}, V = (x, y, z) => new THREE.Vector3(x, y, z);

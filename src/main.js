@@ -15,7 +15,7 @@ import { RETICLES } from './reticles.js';
 import { UI } from './ui/ui.js'; import { Shots } from './shots.js';
 import { WEAPONS, gunIcons, makeGun, updateGun } from './weapons.js';
 import { SUN, colliders, buildWorld, bubbleMaterial, liveEnv, castWorld, groundAt, heightAt, solidAt } from './world.js';
-import { FX, addCrack, crackMaterial, liquidMaterial } from './glass.js'; import { Player } from './player.js'; import { Enemy, spawnPoint, updateFalling } from './enemies.js'; import { Diretor, TYPES, vivosDe } from './foes.js'; import { Entradas } from './entrada.js'; import { prepara } from './caminho.js'; import { Queda } from './fluid.js'; import { Audio } from './audio.js';
+import { FX, addCrack, crackMaterial, liquidMaterial } from './glass.js'; import { Player } from './player.js'; import { Enemy, spawnPoint, updateFalling } from './enemies.js'; import { Diretor, TYPES, chefeDa, vivosDe } from './foes.js'; import { Entradas } from './entrada.js'; import { prepara } from './caminho.js'; import { Queda } from './fluid.js'; import { Cao, Chefe, aquece } from './matilha.js'; import { Audio } from './audio.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), powerPreference: 'high-performance' }); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -117,7 +117,7 @@ g.foeBoom = (p0, R, dmg, dmgE = 0) => {
 g.summon = (t, n, p) => { for (let i = 0; i < n && g.enemies.length < 12; i++) { const a = Math.random() * 6.283, e = new Enemy(g, t, p.x + Math.cos(a) * 3.5, p.z + Math.sin(a) * 3.5, g.wave, p.y + 1); g.enemies.push(e); } };
 // alvo no chão: o disco enche até a hora do impacto
 g.marks = (() => { const N = 14, m = [], geo = new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2); for (let i = 0; i < N; i++) { const o = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, uniforms: { k: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; uniform float k; void main(){ float d=length(u),r=smoothstep(.06,.02,abs(d-.93)),f=step(d,k*.93)*.34,a=atan(u.y,u.x),t=smoothstep(.03,.0,abs(d-.78))*step(.5,fract(a*1.91+k*2.)); gl_FragColor=vec4(mix(vec3(1.,.5,.08),vec3(1.,.95,.7),r*.5),max(max(r*.95,f),t*.7)); }' })); o.visible = false; o.renderOrder = 4; o.layers.set(1); scene.add(o); m.push({ o, t: 0, d: 1 }); } let i = 0; const n = V();
-  return { add(x, y, z, r, d) { const q = m[i = (i + 1) % N]; q.t = q.d = d; n.set(heightAt(x - .8, z) - heightAt(x + .8, z), 1.6, heightAt(x, z - .8) - heightAt(x, z + .8)).normalize(); if (Math.abs(y - heightAt(x, z)) > .3) n.set(0, 1, 0); q.o.quaternion.setFromUnitVectors(V(0, 1, 0), n); q.o.position.set(x, y + .14, z); q.o.scale.setScalar(r); q.o.visible = true; }, update(dt) { for (const q of m) if (q.o.visible) { q.t -= dt; q.o.material.uniforms.k.value = 1 - q.t / q.d; if (q.t < -.05) q.o.visible = false; } }, clear() { for (const q of m) q.o.visible = false; } }; })();
+  return { add(x, y, z, r, d) { const q = m[i = (i + 1) % N]; q.t = q.d = d; n.set(heightAt(x - .8, z) - heightAt(x + .8, z), 1.6, heightAt(x, z - .8) - heightAt(x, z + .8)).normalize(); if (Math.abs(y - heightAt(x, z)) > .3) n.set(0, 1, 0); q.o.quaternion.setFromUnitVectors(V(0, 1, 0), n); q.o.position.set(x, y + .14, z); q.o.scale.setScalar(r); q.o.visible = true; const c = q.c = {}; return () => { if (q.c === c) q.o.visible = false; }; /* apaga a marca de um golpe cancelado */ }, update(dt) { for (const q of m) if (q.o.visible) { q.t -= dt; q.o.material.uniforms.k.value = 1 - q.t / q.d; if (q.t < -.05) q.o.visible = false; } }, clear() { for (const q of m) q.o.visible = false; } }; })();
 // direção do dano: cada golpe acende um arco do lado de onde veio; ele gira junto com a câmera e some sozinho
 const golpes = (() => {
   const arc = (r, a, w) => { const p = (R, t) => `${(Math.sin(t) * R).toFixed(2)} ${(-Math.cos(t) * R).toFixed(2)}`; return `M${p(r, -a)}A${r} ${r} 0 0 1 ${p(r, a)}A${r * 1.02} ${r * 1.02} 0 0 0 ${p(r + w, 0)}A${r * 1.02} ${r * 1.02} 0 0 0 ${p(r, -a)}Z`; }; // meia-lua: cheia no meio, fina nas pontas
@@ -221,7 +221,7 @@ function waves(dt) {
     g.spawnT -= dt; const live = g.enemies.length; if (g.lull && live <= 2) g.spawnT = Math.min(g.spawnT, .6);
     if (g.spawnT < 0 && live < vivosDe(g.wave)) {
       const c = {}; for (const e of g.enemies) c[e.type] = (c[e.type] || 0) + 1; const i = g.queue.findIndex(q => { const k = q.split('+')[0]; return (c[k] || 0) < (TYPES[k].viva || 99) + Math.floor(g.wave / 12); }); if (i < 0) return; const k = g.queue.splice(i, 1)[0], far = TYPES[k.split('+')[0]].near > 20;
-      const [x, z] = far ? spawnPoint(P.pos, 28, 40) : k === 'boss' ? spawnPoint(P.pos, 16, 26, 4.4) : spawnPoint(P.pos); g.enemies.push(new Enemy(g, k, x, z, g.wave)); g.lull = --g.squad <= 0; if (g.lull) { g.squad = 3 + Math.floor(g.wave / 3); g.spawnT = Math.max(1.2, 5 - g.wave * .25) * (P.hp < 35 && g.wave < 10 ? 1.4 : 1); } else g.spawnT = Math.max(.2, .6 - g.wave * .03);
+      const [x, z] = far ? spawnPoint(P.pos, 28, 40) : k === 'boss' ? spawnPoint(P.pos, 16, 26, 4.4) : spawnPoint(P.pos); g.enemies.push(k === 'boss' && chefeDa(g.wave).matilha ? new Chefe(g, x, z, g.wave, { ...TYPES.boss, ...chefeDa(g.wave) }) : new Enemy(g, k, x, z, g.wave)); g.lull = --g.squad <= 0; if (g.lull) { g.squad = 3 + Math.floor(g.wave / 3); g.spawnT = Math.max(1.2, 5 - g.wave * .25) * (P.hp < 35 && g.wave < 10 ? 1.4 : 1); } else g.spawnT = Math.max(.2, .6 - g.wave * .03);
     }
   }
   else if (!g.enemies.length) { if (!g.pause) { g.pause = 3.5; if (g.wave) { { const q = escolhaDa(g.wave); if (q) guardadas.push({ q }); g.offer = guardadas.length > 0; } say('Wave clear'); mend(true); g.score += 200 * g.wave; g.audio.chime([784, 1047, 1318, 1568]); } } if (!escolha.on) g.pause -= dt; if (g.offer && g.pause < 2.6) { g.offer = false; offer(); } else if (g.pause <= 0) { g.pause = 0; nextWave(); } }
@@ -240,6 +240,7 @@ const say = (t, d = '') => {
   for (const [k, s] of [['t', a], ['nome', b]]) if (s) { const l = document.createElement('div'); l.className = k; l.setAttribute('aria-label', s); for (const w of s.split(' ')) { const g = document.createElement('span'); g.className = 'pal'; for (const c of w) { const i = document.createElement('i'); i.textContent = c; i.style.setProperty('--i', n++); g.append(i); } l.append(g); n++; } m.append(l); }
   if (d) { const e = document.createElement('small'); e.textContent = d; m.append(e); } m.style.setProperty('--n', n); void m.offsetWidth; m.className = 'entra' + (b ? ' forte' : ''); if (b && g.state === 'play') P.cam.shake = Math.max(P.cam.shake, .45); sayT = d ? 4.8 : b ? 3.4 : 2.4;
 };
+g.aviso = say;
 const cache = {}, set = (id, prop, v) => { if (cache[id + prop] !== v) { cache[id + prop] = v; prop === 't' ? $(id).textContent = v : prop[0] === '-' ? $(id).style.setProperty(prop, v) : $(id).style[prop] = v; } };
 function hud(dt) {
   golpes.update(dt); sayT -= dt; hurtA = Math.max(0, hurtA - dt * 2); if (g.stats.hit) { hitA = 1; set('hit', 'borderColor', g.stats.hit > 1 ? '#ffb02e' : '#baff4a'); g.stats.hit = 0; } hitA = Math.max(0, hitA - dt * 6);
@@ -315,7 +316,7 @@ function aim(I, dt) {
 }
 // aviso de ganho: a barra acende e o valor sobe ao lado
 function gain(bar, text) { const b = $(bar).parentElement, e = $('ganho'); b.classList.remove('brilha'); void b.offsetWidth; b.classList.add('brilha'); e.textContent = text; e.className = ''; void e.offsetWidth; e.className = 'sobe ' + bar; }
-prepara(Object.values(TYPES).map(t => t.scale), P.pos); const cures = new Pickups(scene); let drunk = 100, sipT = 0, sips = 0;
+prepara([...Object.values(TYPES).map(t => t.scale), 1.3, 3.2], P.pos); const cures = new Pickups(scene); let drunk = 100, sipT = 0, sips = 0;
 function refill(dt) {
   const up = (P.water - drunk) / dt; drunk = P.water; sipT -= dt; $('wt').parentElement.classList.toggle('bebe', up > 25);
   if (up > 45) { if (sipT < 0) { sipT = .115; sips++; g.audio.gulp(P.water / 100); } } else if (P.water >= 100 && sips > 2) { sips = 0; g.audio.full(); gain('wt', 'Water full'); } else if (sipT < -.6) sips = 0;
@@ -340,12 +341,12 @@ function step(dt, over = null) {
   else if (g.state !== 'pause') { menuT += dt; if (g.state === 'menu') { lobbyView(dt); ui.logo.update(dt); g.audio.music('menu'); } else { const a = menuT * .06 + .9; camera.position.set(Math.sin(a) * 40, 15 + Math.sin(menuT * .1) * 3, Math.cos(a) * 40); camera.lookAt(0, 10, 0); if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } } g.fx.update(dt, P.pos); updateFalling(g, dt); g.world.update(dt, P.pos, camera.position); }
 }
 let resize = false; // trocar o tamanho apaga o canvas: só pode acontecer antes de desenhar, senão pisca um quadro vazio
-const ft = []; let last = performance.now(), warm = 0, good = 0, cap = 9; const maxS = scale;
+let canil = aquece(scene); const ft = []; let last = performance.now(), warm = 0, good = 0, cap = 9; const maxS = scale;
 function frame(now) {
-  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (resize) { resize = false; size(); } step(clamp(raw, .001, .05)); if (g.state !== 'pause' || g.drawn !== 'pause' || import.meta.env.DEV) { if (!g.warm) { tiros.warm(); tiros2.warm(); liveReflect(12); } else if (tick & 1) liveReflect(); mixReflect(); if (!g.warm) { armHud(); requestAnimationFrame(() => ui.flash()); } g.warm = true; mirrors(); sunOnScreen(); motionBlur(raw); renderer.shadowMap.needsUpdate = !!(tick & 1) || !g.drawn; composer.render(); } g.drawn = g.state;
+  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (resize) { resize = false; size(); } step(clamp(raw, .001, .05)); if (g.state !== 'pause' || g.drawn !== 'pause' || import.meta.env.DEV) { if (!g.warm) { tiros.warm(); tiros2.warm(); liveReflect(12); } else if (tick & 1) liveReflect(); mixReflect(); if (!g.warm) { armHud(); requestAnimationFrame(() => ui.flash()); } g.warm = true; mirrors(); sunOnScreen(); motionBlur(raw); renderer.shadowMap.needsUpdate = !!(tick & 1) || !g.drawn; composer.render(); canil?.(); canil = null; } g.drawn = g.state;
   // resolução adaptativa para manter a fluidez
 // ignora os segundos de carregamento e engasgos soltos (média sem os 5% piores); abaixo de 72% o ganho não compensa a perda de nitidez
 if (raw < .25 && (g.state === 'play' || g.state === 'menu')) { ft.push(raw); if (ft.length >= 90) { const f = 85 / ft.sort((a, b) => a - b).slice(0, 85).reduce((q, x) => q + x, 0); ft.length = 0; cap += .004; if (warm++ < 2) return; if (f < 55 && scale > .72) { cap = scale * .97; scale = Math.max(.72, scale * .92); good = 0; resize = true; } else { if (f > 57 && ++good >= 5 && scale * 1.06 <= Math.min(maxS, cap)) { scale *= 1.06; good = 0; resize = true; } } } }
 }
 size(); requestAnimationFrame(frame);
-if (import.meta.env.DEV) window.__g = { refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, cures, drops, escolha, Diretor, TYPES, dir, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };
+if (import.meta.env.DEV) window.__g = { refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, cures, drops, escolha, Diretor, TYPES, Cao, Chefe, dir, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };
