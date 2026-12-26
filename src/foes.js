@@ -19,10 +19,10 @@ export const TYPES = {
   heavy: { nome: 'Colossus', dica: 'slow to reload, so strike in the pause', hp: 400, sp: 4.8, glass: 0xffc8c0, liquid: 0xe0322a, eye: 0xffd21c, scale: 1.75, pts: 700, custo: 6, desde: 11, gun: 'giratoria', near: 8, far: 18, melee: 24, viva: 1 },
   boss: { nome: 'Giant', hp: 2400, sp: 6.4, glass: 0xc6e2ff, liquid: 0x1566e0, eye: 0xff3a1a, scale: 2.8, pts: 2000, custo: 0, desde: 99, gun: 'rifle', near: 9, far: 18, melee: 28 },
 };
-// A força de um chefe vem da onda, não de quem ele é: vida, dano, velocidade e cadência saem das curvas abaixo. corpo só compensa o jeito de cada luta, para qualquer um poder cair em qualquer onda com a mesma dificuldade. Chefe novo: ajuste o corpo medindo na onda 5
+// A força de um chefe vem da onda, não de quem ele é: vida, dano, velocidade e cadência saem das curvas abaixo. corpo (vida) e forca (dano) só compensam o jeito de cada luta, para qualquer um poder cair em qualquer onda com a mesma dificuldade. Chefe novo: ajuste os dois medindo na onda 5
 export const CHEFES = [
   { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, corpo: 1, sp: 5.4 }, // a luta está em matilha.js
-  { nome: 'Glass Giant', corpo: .78, glass: 0xc6e2ff, liquid: 0x1566e0 },
+  { nome: 'Glass Giant', corpo: .78, forca: .75, glass: 0xc6e2ff, liquid: 0x1566e0 },
   { nome: 'Tidal Giant', corpo: .84, glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
   { nome: 'Storm Giant', corpo: .75, glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
@@ -60,7 +60,7 @@ export class Diretor {
   constructor() { this.reset(); }
   // monta a onda w: { fila, titulo, dica }. Cada item da fila é 'tipo' ou 'tipo+elite'
   onda(w) {
-    const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = boss ? 6 + .35 * w : (3 + 2 * w + .035 * w * w) * (w > 5 && w % 5 === 1 ? .75 : 1) * (1 - .28 * folga(w)), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w), todos = '';
+    const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = boss ? (6 + .35 * w) * (1 - .55 * folga(w)) : (3 + 2 * w + .035 * w * w) * (w > 5 && w % 5 === 1 ? .75 : 1) * (1 - .28 * folga(w)), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w), todos = '';
     const max = k => k === 'heavy' ? 1 + Math.floor((w - 11) / 4) : k === 'runner' || k === 'mini' ? 99 : 1 + Math.ceil((w - TYPES[k].desde + 1) * .6), put = k => { const q = TYPES[k].bando || 1; for (let i = 0; i < q; i++) fila.push(k); n[k] = (n[k] || 0) + 1; b -= TYPES[k].custo * q; }, sorteia = l => l[Math.random() * l.length | 0], elite = k => sorteia(k === 'shield' ? ['veloz', 'furioso'] : EL); /* escudo e blindagem juntos viravam um muro */
     if (boss) { const c = chefeDa(w), q = chefesDe(w); titulo = `Wave ${w}: ${q > 1 ? q + ' Giants' : c.nome}`; dica = c.dica || ''; if (c.matilha) b *= w < 20 ? 0 : .6; pool = pool.filter(k => k !== 'heavy'); } // na primeira vez, os cães são o reforço
     else if (novo.length) { const k = novo[novo.length - 1]; for (const t of novo) { put(t); if (TYPES[t].custo < 2.5 && (w > 2 || !TYPES[t].bando)) put(t); } dica = novo.map(t => TYPES[t].dica ? `${TYPES[t].nome}: ${TYPES[t].dica}` : '').filter(Boolean).join(' · '); }
