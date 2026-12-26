@@ -5,14 +5,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { colliders, glass, gloss, groundAt, heightAt, pads, rel, solidAt } from './world.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-export const CURA = 35, VOLTA = 25;
+export const CURA = 25, VOLTA = 30, ATIVAS = 3; // quanto cura; segundos até outra aparecer; quantas ao mesmo tempo
 export class Pickups {
   constructor(scene, N = 11) {
     let sd = 4177; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; this.l = [];
     for (let t = 0; t < 6000 && this.l.length < N; t++) {
       const a = rnd() * 6.283, d = 17 + rnd() * 46, x = Math.cos(a) * d, z = Math.sin(a) * d, y = heightAt(x, z); if (y < 1 || solidAt(x, y + 1, z, .9) || groundAt(x, z, y + 1).h > y + .05) continue;
       if (Math.abs(heightAt(x + 1, z) - heightAt(x - 1, z)) + Math.abs(heightAt(x, z + 1) - heightAt(x, z - 1)) > .8 || this.l.some(o => Math.hypot(o.x - x, o.z - z) < 17) || pads.some(o => Math.hypot(o.x - x, o.z - z) < 5)) continue;
-      if (colliders.some(c => c.w && (o => Math.hypot(o.dx, o.dz) < 2)(rel(c, x, z)))) continue; this.l.push({ x, y, z, t: 0, k: 1 });
+      if (colliders.some(c => c.w && (o => Math.hypot(o.dx, o.dz) < 2)(rel(c, x, z)))) continue; this.l.push({ x, y, z, on: false, k: 1 });
     }
     const n = this.l.length, inst = (g, m, o = 0) => { const i = new THREE.InstancedMesh(g, m, n); i.frustumCulled = false; i.renderOrder = o; scene.add(i); return i; }, green = gloss(0x2fae08, { roughness: .16, emissive: 0x1f9a00, emissiveIntensity: .6 });
     this.cross = inst(mergeGeometries([new RoundedBoxGeometry(.2, .6, .2, 4, .07), new RoundedBoxGeometry(.6, .2, .2, 4, .07)]), green); this.cross.castShadow = true;
@@ -20,13 +20,15 @@ export class Pickups {
     this.beam = inst(new THREE.CylinderGeometry(.34, .5, 9, 24, 1, true).translate(0, 4.5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: .3 } }, vertexShader: 'varying float h; varying vec3 n,v; void main(){ h=uv.y; vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); n=normalize(mat3(modelMatrix)*normal); v=normalize(cameraPosition-w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: 'varying float h; varying vec3 n,v; uniform float k; void main(){ gl_FragColor=vec4(vec3(.45,1.,.3)*pow(1.-h,1.6)*pow(abs(dot(normalize(n),normalize(v))),1.5)*k,1.); }' }), 4); this.beam.layers.set(1); this.time = 0;
     this.l.forEach((o, i) => { this.base.setMatrixAt(i, M.makeTranslation(o.x, o.y + .06, o.z)); this.trim.setMatrixAt(i, M.makeTranslation(o.x, o.y + .13, o.z)); }); this.reset();
   }
-  reset() { for (const o of this.l) o.t = 0; }
+  // só algumas bases têm cruz; a apanhada volta em outra, para não valer a pena ficar rodando no mesmo lugar
+  reset() { this.volta = []; for (const o of this.l) o.on = false; for (let i = 0; i < ATIVAS; i++) this.acende(); }
+  acende(fora) { const l = this.l.filter(o => !o.on && o !== fora); if (l.length) l[Math.random() * l.length | 0].on = true; }
   // devolve o item apanhado neste quadro
   update(dt, pos, hp) {
-    this.time += dt; let got = null; this.beam.material.uniforms.k.value += ((hp < 45 ? .75 + Math.sin(this.time * 5) * .25 : .26) - this.beam.material.uniforms.k.value) * Math.min(1, dt * 5);
+    this.time += dt; let got = null; this.volta = this.volta.filter(q => (q.t -= dt) > 0 || (this.acende(q.o), false)); this.beam.material.uniforms.k.value += ((hp < 45 ? .75 + Math.sin(this.time * 5) * .25 : .26) - this.beam.material.uniforms.k.value) * Math.min(1, dt * 5);
     this.l.forEach((o, i) => {
-      o.t = Math.max(0, o.t - dt); if (!o.t && hp < 100 && !got && Math.hypot(pos.x - o.x, pos.z - o.z) < 1.25 && pos.y - o.y < 1.7 && pos.y - o.y > -1) { got = o; o.t = VOLTA; }
-      o.k += ((o.t ? 0 : 1) - o.k) * Math.min(1, dt * (o.t ? 16 : 5)); const y = o.y + 1.05 + Math.sin(this.time * 1.8 + i) * .09, s = Math.max(.0001, o.k);
+      if (o.on && hp < 100 && !got && Math.hypot(pos.x - o.x, pos.z - o.z) < 1.25 && pos.y - o.y < 1.7 && pos.y - o.y > -1) { got = o; o.on = false; this.volta.push({ o, t: VOLTA }); }
+      o.k += ((o.on ? 1 : 0) - o.k) * Math.min(1, dt * (o.on ? 5 : 16)); const y = o.y + 1.05 + Math.sin(this.time * 1.8 + i) * .09, s = Math.max(.0001, o.k);
       Q.setFromAxisAngle(UP, this.time * 1.4 + i); this.cross.setMatrixAt(i, M.compose(P.set(o.x, y, o.z), Q, S.setScalar(s))); this.orb.setMatrixAt(i, M.compose(P, Q, S.setScalar(s))); this.beam.setMatrixAt(i, M.compose(P.set(o.x, o.y + .15, o.z), Q.identity(), S.set(s, s, s)));
     });
     this.cross.instanceMatrix.needsUpdate = this.orb.instanceMatrix.needsUpdate = this.beam.instanceMatrix.needsUpdate = true; return got;
