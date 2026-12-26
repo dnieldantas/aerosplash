@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { colliders, glass, gloss, groundAt, heightAt, pads, rel, solidAt } from './world.js';
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-export const CURA = 25, ATIVAS = 3; // quanto cura; quantas por onda
+export const CURA = 25, ATIVAS = 3, FOLEGO = 15; // quanto cura; quantas por onda; o mínimo que volta ao fim de cada onda
 export class Pickups {
   constructor(scene, N = 11) {
     let sd = 4177; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; this.l = [];

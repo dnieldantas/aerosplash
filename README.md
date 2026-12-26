@@ -30,7 +30,7 @@ O jogo é pesado para a placa de vídeo. Se estiver lento, feche outros programa
 
 1. Quebre todos os inimigos da onda para chamar a próxima.
 2. **A água é a sua munição.** Ela volta sozinha quando você para de atirar, e mais rápido no mar. Mas cuidado: no mar você afunda aos poucos e pode se afogar.
-3. **Procure as cruzes verdes** para recuperar vida. São no máximo três por onda, e o facho de luz mostra onde elas estão.
+3. **Procure as cruzes verdes** para recuperar vida. São no máximo três por onda, e o facho de luz mostra onde elas estão. Terminar uma onda também devolve metade da vida que falta.
 4. **Mire na cabeça** para causar mais dano.
 5. **Quebre os tanques** de vidro: a água se espalha pelo chão, recarrega você e empurra quem estiver nela.
 

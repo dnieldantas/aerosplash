@@ -10,7 +10,7 @@ import { Choice } from './choice.js';
 import { BOLHAS, DURA, Drops } from './drops.js';
 import { Gear } from './gear.js';
 import { POWERS, efeitos, escolhaDa, sortear } from './powers.js';
-import { CURA, Pickups } from './pickups.js';
+import { CURA, FOLEGO, Pickups } from './pickups.js';
 import { RETICLES } from './reticles.js';
 import { UI } from './ui/ui.js'; import { Shots } from './shots.js';
 import { WEAPONS, gunIcons, makeGun, updateGun } from './weapons.js';
@@ -211,6 +211,8 @@ function updateShots(dt) {
 const dir = new Diretor();
 // fim da wave: um pulso sai do jogador e refaz os tanques por onde passa, do mais perto ao mais longe
 function mend(pulse = false) { const l = g.fx.tanks.map(t => [t, Math.hypot(t.x - P.pos.x, t.z - P.pos.z)]).sort((a, b) => a[1] - b[1]); let n = 0; for (const [t, d] of l) if (t.regrow(d / 42 + .15, d < 60 && n < 3)) n++; if (pulse) for (let i = 0; i < 3; i++) g.fx.rings.add(P.pos.x, P.pos.y + .15 + i * .05, P.pos.z, 0, 1, 0, 5 + i * 6, .6 + i * .3, 1); }
+// fim de cada onda: volta metade da vida que falta, e no mínimo FOLEGO. Ajuda mais quem terminou mal, sem encher a barra; as cruzes e os power-ups somam por cima
+function recupera() { const falta = P.k.vida - P.hp, h = Math.min(falta, Math.max(FOLEGO, Math.ceil(falta / 2))); if (P.dead || h <= 0) return; P.hp += h; g.audio.heal(); gain('hp', `+${Math.ceil(h)} health`); g.fx.bubbles(V(P.pos.x, P.pos.y + 1, P.pos.z), 14, 3); }
 function nextWave() {
   const w = ++g.wave, o = dir.onda(w); P.bebeu = 0; cures.repoe(); g.queue = o.fila; if (w > 1) mend();
   say(o.titulo, o.dica); g.audio.chime(); g.spawnT = 1.2; g.squad = 3 + Math.floor(w / 3);
@@ -224,7 +226,7 @@ function waves(dt) {
       const [x, z] = far ? spawnPoint(P.pos, 28, 40) : k === 'boss' ? spawnPoint(P.pos, 16, 26, 4.4) : spawnPoint(P.pos); g.enemies.push(k === 'boss' && chefeDa(g.wave).matilha ? new Chefe(g, x, z, g.wave, { ...TYPES.boss, ...chefeDa(g.wave) }) : new Enemy(g, k, x, z, g.wave)); g.lull = --g.squad <= 0; if (g.lull) { g.squad = 3 + Math.floor(g.wave / 3); g.spawnT = Math.max(1.2, 5 - g.wave * .25) * (P.hp < 35 && g.wave < 10 ? 1.4 : 1); } else g.spawnT = Math.max(.2, .6 - g.wave * .03);
     }
   }
-  else if (!g.enemies.length) { if (!g.pause) { g.pause = 3.5; if (g.wave) { { const q = escolhaDa(g.wave); if (q) guardadas.push({ q }); g.offer = guardadas.length > 0; } say('Wave clear'); mend(true); g.score += 200 * g.wave; g.audio.chime([784, 1047, 1318, 1568]); } } if (!escolha.on) g.pause -= dt; if (g.offer && g.pause < 2.6) { g.offer = false; offer(); } else if (g.pause <= 0) { g.pause = 0; nextWave(); } }
+  else if (!g.enemies.length) { if (!g.pause) { g.pause = 3.5; if (g.wave) { { const q = escolhaDa(g.wave); if (q) guardadas.push({ q }); g.offer = guardadas.length > 0; } say('Wave clear'); mend(true); recupera(); g.score += 200 * g.wave; g.audio.chime([784, 1047, 1318, 1568]); } } if (!escolha.on) g.pause -= dt; if (g.offer && g.pause < 2.6) { g.offer = false; offer(); } else if (g.pause <= 0) { g.pause = 0; nextWave(); } }
 }
 // escolha de power-up, nas waves que dão uma: o jogo segue, e a próxima wave espera por ela
 const guardadas = []; // escolhas ainda não feitas
