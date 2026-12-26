@@ -17,13 +17,14 @@ export const TYPES = {
   sniper: { nome: 'Watcher', dica: 'get out of the red line', hp: 52, sp: 5.8, glass: 0xf4f0c0, liquid: 0xe8c81a, eye: 0xff1a3a, scale: 1.1, pts: 250, custo: 2.5, desde: 8, gun: 'longa', near: 24, far: 40, viva: 2 },
   mortar: { nome: 'Mortar', dica: 'leave the circle on the ground', hp: 135, sp: 4.4, glass: 0xc0f4e8, liquid: 0x12a890, eye: 0xff7a1a, scale: 1.34, pts: 300, custo: 3, desde: 9, gun: 'morteiro', near: 16, far: 30, viva: 2 },
   heavy: { nome: 'Colossus', dica: 'slow to reload, so strike in the pause', hp: 400, sp: 4.8, glass: 0xffc8c0, liquid: 0xe0322a, eye: 0xffd21c, scale: 1.75, pts: 700, custo: 6, desde: 11, gun: 'giratoria', near: 8, far: 18, melee: 24, viva: 1 },
-  boss: { nome: 'Giant', hp: 2000, sp: 6.4, glass: 0xc6e2ff, liquid: 0x1566e0, eye: 0xff3a1a, scale: 2.8, pts: 2000, custo: 0, desde: 99, gun: 'rifle', near: 9, far: 18, melee: 28 },
+  boss: { nome: 'Giant', hp: 2400, sp: 6.4, glass: 0xc6e2ff, liquid: 0x1566e0, eye: 0xff3a1a, scale: 2.8, pts: 2000, custo: 0, desde: 99, gun: 'rifle', near: 9, far: 18, melee: 28 },
 };
+// A força de um chefe vem da onda, não de quem ele é: vida, dano, velocidade e cadência saem das curvas abaixo. corpo só compensa o jeito de cada luta, para qualquer um poder cair em qualquer onda com a mesma dificuldade. Chefe novo: ajuste o corpo medindo na onda 5
 export const CHEFES = [
-  { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, hp: 2400, sp: 5.4 }, // a luta está em matilha.js
-  { nome: 'Glass Giant', hp: 2400, glass: 0xc6e2ff, liquid: 0x1566e0 },
-  { nome: 'Tidal Giant', glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
-  { nome: 'Storm Giant', hp: 1800, glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
+  { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, corpo: 1, sp: 5.4 }, // a luta está em matilha.js
+  { nome: 'Glass Giant', corpo: 1, glass: 0xc6e2ff, liquid: 0x1566e0 },
+  { nome: 'Tidal Giant', corpo: .86, glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
+  { nome: 'Storm Giant', corpo: .8, glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
 export const chefeDa = w => CHEFES[Math.max(0, Math.ceil(w / 5) - 1) % CHEFES.length];
 // elites: um inimigo comum com um anel colorido e uma vantagem. Aparecem quando sobra orçamento, como no diretor de Risk of Rain 2
@@ -44,17 +45,22 @@ const ESPECIAIS = [
 
 // curvas da partida, sem teto na vida: reta no começo, exponencial depois (CoD Zombies)
 export const vidaDe = w => w < 10 ? 1 + .06 * (w - 1) : 1.48 * Math.pow(1.055, w - 9);
-export const danoDe = w => Math.min(2.4, .8 + .035 * (w - 1));
-export const velDe = w => Math.min(1.3, .84 + .03 * (w - 1));
+// folga do começo: 1 na primeira onda, metade no primeiro chefe, nada da nona em diante. Alivia dano, velocidade, quantidade e mira de quem ainda está aprendendo e sem power-ups
+export const folga = w => Math.max(0, Math.min(1, (9 - w) / 8));
+export const danoDe = w => Math.min(2.4, .8 + .035 * (w - 1)) * (1 - .36 * folga(w));
+export const velDe = w => Math.min(1.3, .84 + .03 * (w - 1)) * (1 - .12 * folga(w));
+export const erroDe = w => .03 + .05 * folga(w); // desvio da mira em radianos; .05 dá 80 cm a 16 m
+export const antecipaDe = w => Math.min(.95, .3 + .05 * w); // quanto do seu movimento o atirador prevê: quem não para de correr escapa mais
+export const vidaChefeDe = (T, w) => T.hp * (T.corpo || 1) * (1 + .22 * Math.max(0, w / 5 - 1)) * (1 - .4 * folga(w));
 export const ritmoDe = w => Math.min(1.5, 1 + .02 * (w - 1)); // cadência dos tiros
 const VIVOS = 12, FILA = 36;
-export const vivosDe = w => w % 5 ? Math.min(VIVOS, 6 + Math.ceil(w / 2)) : 5; // com chefe em campo, a escolta entra aos poucos
+export const vivosDe = w => w % 5 ? Math.min(VIVOS, 6 + Math.ceil(w / 2)) - Math.round(3 * folga(w)) : 5; // com chefe em campo, a escolta entra aos poucos
 export class Diretor {
   reset() { this.esp = 7; this.ne = Math.random() * ESPECIAIS.length | 0; }
   constructor() { this.reset(); }
   // monta a onda w: { fila, titulo, dica }. Cada item da fila é 'tipo' ou 'tipo+elite'
   onda(w) {
-    const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = boss ? 6 + .35 * w : (3 + 2 * w + .035 * w * w) * (w > 5 && w % 5 === 1 ? .75 : 1), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w), todos = '';
+    const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = boss ? 6 + .35 * w : (3 + 2 * w + .035 * w * w) * (w > 5 && w % 5 === 1 ? .75 : 1) * (1 - .34 * folga(w)), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w), todos = '';
     const max = k => k === 'heavy' ? 1 + Math.floor((w - 11) / 4) : k === 'runner' || k === 'mini' ? 99 : 1 + Math.ceil((w - TYPES[k].desde + 1) * .6), put = k => { const q = TYPES[k].bando || 1; for (let i = 0; i < q; i++) fila.push(k); n[k] = (n[k] || 0) + 1; b -= TYPES[k].custo * q; }, sorteia = l => l[Math.random() * l.length | 0], elite = k => sorteia(k === 'shield' ? ['veloz', 'furioso'] : EL); /* escudo e blindagem juntos viravam um muro */
     if (boss) { const c = chefeDa(w), q = chefesDe(w); titulo = `Wave ${w}: ${q > 1 ? q + ' Giants' : c.nome}`; dica = c.dica || ''; if (c.matilha) b *= w < 20 ? 0 : .6; pool = pool.filter(k => k !== 'heavy'); } // na primeira vez, os cães são o reforço
     else if (novo.length) { const k = novo[novo.length - 1]; for (const t of novo) { put(t); if (TYPES[t].custo < 2.5) put(t); } dica = novo.map(t => TYPES[t].dica ? `${TYPES[t].nome}: ${TYPES[t].dica}` : '').filter(Boolean).join(' · '); }

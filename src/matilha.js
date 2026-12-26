@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { Canino } from './canino.js';
 import { CAES, makeDog } from './dogs.js';
 import { mapa } from './caminho.js';
-import { danoDe, laser, ritmoDe, velDe, vidaDe } from './foes.js';
+import { danoDe, laser, ritmoDe, velDe, vidaChefeDe, vidaDe } from './foes.js';
 import { WORLD_R, castWorld, groundAt, resolve } from './world.js';
 
 const { clamp } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), RR = (a, b) => a + (b - a) * Math.random(), R = Math.random;
@@ -141,7 +141,7 @@ export class Cao extends Bicho {
 
 const ORDEM = ['ritmo', 'coro', 'grave', 'agudo']; // toda dupla seguida tem um que vai para cima de você
 export class Chefe extends Bicho {
-  constructor(g, x, z, wave, T) { super(g, 'boss', 'chefe', T, 3.2, x, z, wave); this.hp = this.max = T.hp * (1 + .2 * Math.max(0, wave / 5 - 1)); this.chamou = R() * 4 | 0; this.tUivo = 0; this.fase = 1; this.ult = ''; this.tCaca = 0; this.portais = []; this.oculto = true; this.m.visible = false; this.vai('nasce'); }
+  constructor(g, x, z, wave, T) { super(g, 'boss', 'chefe', T, 3.2, x, z, wave); this.hp = this.max = vidaChefeDe(T, wave); this.chamou = R() * 4 | 0; this.tUivo = 0; this.fase = 1; this.ult = ''; this.tCaca = 0; this.portais = []; this.oculto = true; this.m.visible = false; this.vai('nasce'); }
   get caes() { return this.g.enemies.filter(e => e.type === 'cao' && !e.dead); }
   cansa(t) { this.atacando = false; this.cheia = 0; this.cor = null; this.aberto = true; this.vai('cansa', { ofega: 1, cabisbaixo: .55 }); this.t = -t; }
   tonto(t) { this.atacando = false; this.cheia = 0; this.cor = null; this.aberto = true; this.vai('tonto', { cabisbaixo: 1 }); this.t = -t; }
