@@ -10,7 +10,7 @@ import { Choice } from './choice.js';
 import { BOLHAS, DURA, Drops } from './drops.js';
 import { Gear } from './gear.js';
 import { POWERS, efeitos, escolhaDa, sortear } from './powers.js';
-import { CURA, Pickups } from './pickups.js';
+import { CURA, FOLEGO, Pickups } from './pickups.js';
 import { RETICLES } from './reticles.js';
 import { UI } from './ui/ui.js'; import { Shots } from './shots.js';
 import { WEAPONS, gunIcons, makeGun, updateGun } from './weapons.js';
@@ -224,7 +224,7 @@ function waves(dt) {
       const [x, z] = far ? spawnPoint(P.pos, 28, 40) : k === 'boss' ? spawnPoint(P.pos, 16, 26, 4.4) : spawnPoint(P.pos); g.enemies.push(k === 'boss' && chefeDa(g.wave).matilha ? new Chefe(g, x, z, g.wave, { ...TYPES.boss, ...chefeDa(g.wave) }) : new Enemy(g, k, x, z, g.wave)); g.lull = --g.squad <= 0; if (g.lull) { g.squad = 3 + Math.floor(g.wave / 3); g.spawnT = Math.max(1.2, 5 - g.wave * .25) * (P.hp < 35 && g.wave < 10 ? 1.4 : 1); } else g.spawnT = Math.max(.2, .6 - g.wave * .03);
     }
   }
-  else if (!g.enemies.length) { if (!g.pause) { g.pause = 3.5; if (g.wave) { { const q = escolhaDa(g.wave); if (q) guardadas.push({ q }); g.offer = guardadas.length > 0; } say('Wave clear'); mend(true); g.score += 200 * g.wave; g.audio.chime([784, 1047, 1318, 1568]); } } if (!escolha.on) g.pause -= dt; if (g.offer && g.pause < 2.6) { g.offer = false; offer(); } else if (g.pause <= 0) { g.pause = 0; nextWave(); } }
+  else if (!g.enemies.length) { if (!g.pause) { g.pause = 3.5; if (g.wave) { { const q = escolhaDa(g.wave); if (q) guardadas.push({ q }); g.offer = guardadas.length > 0; } say('Wave clear'); mend(true); recupera(); g.score += 200 * g.wave; g.audio.chime([784, 1047, 1318, 1568]); } } if (!escolha.on) g.pause -= dt; if (g.offer && g.pause < 2.6) { g.offer = false; offer(); } else if (g.pause <= 0) { g.pause = 0; nextWave(); } }
 }
 // escolha de power-up, nas waves que dão uma: o jogo segue, e a próxima wave espera por ela
 const guardadas = []; // escolhas ainda não feitas
@@ -233,6 +233,8 @@ function offer() {
   const o = guardadas[0], boss = o.q === 'boss', l = (o.l ||= sortear(P.up, boss, 3, P.gastos)).filter(id => (P.up[id] || 0) < POWERS[id].max); if (!l.length) return void guardadas.shift(); // o sorteio fica guardado: esperar não troca as opções
   g.audio.chime([523, 784]); escolha.open(boss ? 'Boss reward' : 'Choose a power-up', l.map(id => { const u = POWERS[id], n = (P.up[id] || 0) + 1; return { id, nome: u.nome, cor: u.cor, txt: u.txt(n), n, max: u.max }; }), P, id => { P.power(id); upsHud(id); g.audio.chime([659, 988, 1319]); guardadas.shift(); if (guardadas.length) { g.offer = true; g.pause = 2.9; } });
 }
+// fim de cada onda: volta metade da vida que falta, e no mínimo FOLEGO. Ajuda mais quem terminou mal, sem encher a barra; as cruzes e os power-ups somam por cima
+function recupera() { const falta = P.k.vida - P.hp, h = Math.min(falta, Math.max(FOLEGO, Math.ceil(falta / 2))); if (P.dead || h <= 0) return; P.hp += h; g.audio.heal(); gain('hp', `+${Math.ceil(h)} health`); g.fx.bubbles(V(P.pos.x, P.pos.y + 1, P.pos.z), 14, 3); }
 function upsHud(novo) { $('ups').hidden = false; $('ups').innerHTML = Object.entries(P.up).map(([id, n]) => `<i class="${POWERS[id].cor}${id === novo ? ' novo' : ''}" id="up-${id}"><svg><use href="#u-${id}"/></svg>${POWERS[id].max > 1 ? `<b>${n}</b>` : ''}</i>`).join(''); $('temp').style.top = Object.keys(P.up).length > 6 ? '7.200rem' : ''; }
 const PERIGO = .3; let perigo = 0; // alarme de vida baixa: abaixo de 30%, uma vinheta vermelha cerca a tela e respira devagar até a vida voltar (a animação está no CSS)
 let sayT = 0, hurtA = 0, hitA = 0; // aviso de wave: cada letra bate na tela, passa do ponto e assenta; na saída elas sobem em fila
