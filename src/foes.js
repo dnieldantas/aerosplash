@@ -9,7 +9,7 @@ import { gloss, glass } from './world.js';
 // near/far: distância que o atirador procura; custo: peso no orçamento da onda; viva: quantos ao mesmo tempo
 export const TYPES = {
   runner: { nome: 'Runner', hp: 55, sp: 9, glass: 0xa8f0ff, liquid: 0x12b5e8, eye: 0xff7a1a, scale: 1, pts: 100, custo: 1, desde: 1, melee: 13 },
-  mini: { nome: 'Dripling', dica: 'hunts in packs and leaps at you', hp: 16, sp: 11, glass: 0xc8ffd8, liquid: 0x2fd66a, eye: 0xffd21c, scale: .62, pts: 50, custo: .5, desde: 2, melee: 7, bando: 3 },
+  mini: { nome: 'Dripling', dica: 'hunts in packs and leaps at you', hp: 16, sp: 11, glass: 0xc8ffd8, liquid: 0x2fd66a, eye: 0xffd21c, scale: .62, pts: 50, custo: .5, desde: 2, melee: 7, bando: 3, viva: 5 },
   shooter: { nome: 'Gunner', dica: 'fires bursts from a distance', hp: 70, sp: 6.8, glass: 0xe6c8ff, liquid: 0x8a5cf0, eye: 0xff2f7a, scale: 1.08, pts: 150, custo: 1.5, desde: 2, gun: 'rifle', near: 12, far: 21, viva: 5 },
   bomber: { nome: 'Bubbler', dica: 'explodes up close, so pop it from afar', hp: 42, sp: 9.6, glass: 0xffd9b0, liquid: 0xff8a1e, eye: 0xff2a1a, scale: 1.05, pts: 150, custo: 1.5, desde: 3, viva: 4 },
   flyer: { nome: 'Balloonist', dica: 'pop the balloon to bring it down', hp: 48, sp: 7.4, glass: 0xffc8ec, liquid: 0xf04ab4, eye: 0xff2f7a, scale: .95, pts: 200, custo: 2, desde: 4, gun: 'pods', near: 9, far: 17, viva: 3 },
@@ -22,7 +22,7 @@ export const TYPES = {
 export const CHEFES = [
   { nome: 'Glass Giant', hp: 2400, glass: 0xc6e2ff, liquid: 0x1566e0 },
   { nome: 'Tidal Giant', glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
-  { nome: 'Storm Giant', glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
+  { nome: 'Storm Giant', hp: 1800, glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
 // elites: um inimigo comum com um anel colorido e uma vantagem. Aparecem quando sobra orçamento, como no diretor de Risk of Rain 2
 export const ELITES = {
@@ -31,13 +31,13 @@ export const ELITES = {
   furioso: { nome: 'Fierce', cor: 0xff3a2a, vida: 1.35, dano: 1.4, ritmo: 1.5 },
 };
 const EL = Object.keys(ELITES);
-// rodadas temáticas. elite: todos com aquela vantagem ('*' sorteia); b: quanto do orçamento usa
+// rodadas temáticas. elite: todos com aquela vantagem ('*' sorteia); b: quanto do orçamento usa; n: tamanho máximo, mais um a cada 4 ondas
 const ESPECIAIS = [
-  { nome: 'Swarm', dica: 'packs from every side, so keep moving', t: ['mini', 'mini', 'mini', 'flyer'], b: .9 },
+  { nome: 'Swarm', dica: 'packs from every side, so keep moving', t: ['mini', 'mini', 'mini', 'flyer'], n: 13 },
   { nome: 'Minefield', dica: 'one blast sets off the next', t: ['bomber', 'bomber', 'runner'] },
   { nome: 'Crossfire', dica: 'break their line of sight', t: ['shooter', 'sniper', 'mortar'] },
-  { nome: 'Stampede', dica: 'they are all faster than you', t: ['runner', 'runner', 'mini'], elite: 'veloz', b: .55 },
-  { nome: 'Elite Guard', dica: 'few of them, all elite', t: ['shooter', 'shield', 'runner', 'mortar'], elite: '*', b: .75 },
+  { nome: 'Stampede', dica: 'they are all faster than you', t: ['runner', 'runner', 'mini'], elite: 'veloz', b: .55, n: 10 },
+  { nome: 'Elite Guard', dica: 'few of them, all elite', t: ['shooter', 'shield', 'runner', 'mortar'], elite: '*', b: .6, n: 7 },
 ];
 
 // curvas da partida, sem teto na vida: reta no começo, exponencial depois (CoD Zombies)
@@ -46,23 +46,24 @@ export const danoDe = w => Math.min(2.4, .8 + .035 * (w - 1));
 export const velDe = w => Math.min(1.3, .84 + .03 * (w - 1));
 export const ritmoDe = w => Math.min(1.5, 1 + .02 * (w - 1)); // cadência dos tiros
 const VIVOS = 12, FILA = 36;
-export const vivosDe = w => Math.min(VIVOS, 6 + Math.ceil(w / 2));
+export const vivosDe = w => w % 5 ? Math.min(VIVOS, 6 + Math.ceil(w / 2)) : 5; // com chefe em campo, a escolta entra aos poucos
 export class Diretor {
   reset() { this.esp = 7; this.ne = Math.random() * ESPECIAIS.length | 0; }
   constructor() { this.reset(); }
   // monta a onda w: { fila, titulo, dica }. Cada item da fila é 'tipo' ou 'tipo+elite'
   onda(w) {
-    const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = (3 + 2 * w + .05 * w * w) * (boss ? .35 : w > 5 && w % 5 === 1 ? .75 : 1), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w), todos = '';
+    const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = boss ? 6 + .35 * w : (3 + 2 * w + .035 * w * w) * (w > 5 && w % 5 === 1 ? .75 : 1), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w), todos = '';
     const max = k => k === 'heavy' ? 1 + Math.floor((w - 11) / 4) : k === 'runner' || k === 'mini' ? 99 : 1 + Math.ceil((w - TYPES[k].desde + 1) * .6), put = k => { const q = TYPES[k].bando || 1; for (let i = 0; i < q; i++) fila.push(k); n[k] = (n[k] || 0) + 1; b -= TYPES[k].custo * q; }, sorteia = l => l[Math.random() * l.length | 0], elite = k => sorteia(k === 'shield' ? ['veloz', 'furioso'] : EL); /* escudo e blindagem juntos viravam um muro */
     if (boss) { const c = CHEFES[(w / 5 - 1) % 3], q = chefesDe(w); titulo = `Wave ${w}: ${q > 1 ? q + ' Giants' : c.nome}`; pool = pool.filter(k => k !== 'heavy'); }
     else if (novo.length) { const k = novo[novo.length - 1]; for (const t of novo) { put(t); if (TYPES[t].custo < 2.5) put(t); } dica = novo.map(t => TYPES[t].dica ? `${TYPES[t].nome}: ${TYPES[t].dica}` : '').filter(Boolean).join(' · '); }
-    else if (w >= this.esp) { let e; do e = ESPECIAIS[this.ne++ % ESPECIAIS.length]; while (e.elite && w < 16); /* as só de elites ficam para depois */ pool = e.t.filter(k => TYPES[k].desde <= w); titulo = `Wave ${w}: ${e.nome}`; dica = e.dica; todos = e.elite || ''; this.esp = w + 3 + (Math.random() * 2 | 0); b *= e.b || 1.1; for (let i = 0; b > .4 && fila.length < FILA - 6 && i < 200; i++) put(sorteia(pool)); if (todos) b = 0; }
+    else if (w >= this.esp && w % 5 !== 1) { /* a onda de respiro nunca é temática */ let e; do e = ESPECIAIS[this.ne++ % ESPECIAIS.length]; while (e.elite && w < 16); /* as só de elites ficam para depois */ pool = e.t.filter(k => TYPES[k].desde <= w); titulo = `Wave ${w}: ${e.nome}`; dica = e.dica; todos = e.elite || ''; this.esp = w + 3 + (Math.random() * 2 | 0); b *= e.b || 1.1; for (let i = 0; b > .4 && fila.length < (e.n ? e.n + w / 4 : FILA - 6) && i < 200; i++) put(sorteia(pool)); b = 0; }
     else if (pool.length > 5) { const l = []; while (l.length < 4) { const k = sorteia(pool); if (!l.includes(k)) l.push(k); } pool = l; } // elenco da onda: quatro tipos, para uma não parecer a outra
     if (!titulo.includes(':') || boss) for (let i = 0; b > .4 && fila.length < FILA && i < 300; i++) { const k = Math.random() < .3 ? 'runner' : sorteia(pool); if ((n[k] || 0) < max(k) && TYPES[k].custo * (TYPES[k].bando || 1) <= b + .6) put(k); }
     for (let i = fila.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [fila[i], fila[j]] = [fila[j], fila[i]]; }
     // a fila tem limite; o que sobra do orçamento vira elite, até dois terços da onda
-    if (todos) fila.forEach((k, i) => { fila[i] = k + '+' + (todos === '*' ? elite(k) : todos); }); else if (w > 6) { let q = Math.max(1 + ((w - 6) / 3 | 0), 0), teto = fila.length * Math.min(.66, .1 + .03 * (w - 6)); for (let i = 0; i < fila.length && i < teto && (q > 0 || b > 0); i++) { b -= TYPES[fila[i]].custo * 1.5; q--; fila[i] += '+' + elite(fila[i]); } for (let i = fila.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [fila[i], fila[j]] = [fila[j], fila[i]]; } }
+    if (todos) fila.forEach((k, i) => { fila[i] = k + '+' + (todos === '*' ? elite(k) : todos); }); else if (w > 6) { let q = Math.max(1 + ((w - 6) / 3 | 0), 0), teto = fila.length * Math.min(.66, .1 + .02 * (w - 6)); for (let i = 0; i < fila.length && i < teto && (q > 0 || b > 0); i++) { b -= TYPES[fila[i]].custo * 1.5; q--; fila[i] += '+' + elite(fila[i]); } for (let i = fila.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [fila[i], fila[j]] = [fila[j], fila[i]]; } }
     if (boss) for (let i = 0; i < chefesDe(w); i++) fila.splice(Math.min(fila.length, i * 6), 0, 'boss');
+    this.vivos = todos ? 6 : vivosDe(w); // elites demais juntos não dão saída
     return { fila, titulo, dica };
   }
 }

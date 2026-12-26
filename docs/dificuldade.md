@@ -5,18 +5,20 @@ A régua é um jogador simulado que mira, desvia, busca cura e usa os power-ups 
 
 | Nível | Vidas perdidas | Onde deve ficar |
 | --- | --- | --- |
-| Leve | até 0,5 | ondas 1 a 4 |
-| Médio | 0,5 a 1,5 | ondas 6 a 9 |
-| Difícil | 1,5 a 3 | chefe da 5, ondas 11 a 13 |
-| Muito difícil | 3 a 6 | chefe da 10, ondas 14 a 19 |
-| Extremo | acima de 6 | chefes a partir da 15 |
+| Leve | até 0,5 | ondas 1 a 4 e 6 |
+| Médio | 0,5 a 1,5 | chefe da 5, ondas 7 e 8 |
+| Difícil | 1,5 a 3 | ondas 9 e 11 a 14 |
+| Muito difícil | 3 a 6 | chefes da 10 e da 15, ondas 16 a 19 |
+| Extremo | acima de 6 | chefe da 20 em diante |
 
 ## Regras da curva
 
 - **Serra, não rampa.** A tensão sobe até o chefe e cai na onda seguinte, que usa 75% do orçamento.
-- **O chefe fica pelo menos um nível acima** da faixa de ondas normais em volta. A dificuldade vem dele, não da escolta (35% do orçamento, sem Colosso).
-- **Gigante em fúria**: na metade da vida, atira 35% mais rápido e anda 15% mais rápido.
-- **Elites aos poucos**: no máximo 13% da onda 7, até 66% a partir da 25. Rodadas só de elites a partir da 16. Escudeiro nunca é blindado.
+- **O chefe fica pelo menos um nível acima** da faixa de ondas normais em volta. A dificuldade vem dele, não da escolta (poucos inimigos, no máximo cinco em campo contando o chefe, sem Colosso).
+- **Gigante em fúria**: na metade da vida, atira 25% mais rápido e anda 15% mais rápido.
+- **Elites aos poucos**: no máximo 12% da onda 7, até 66% a partir da 34. Rodadas só de elites a partir da 17, com até seis em campo. Escudeiro nunca é blindado.
+- **Rodadas temáticas** têm tamanho máximo próprio (`n` em `ESPECIAIS`) e nunca caem na onda de respiro. Eram elas que causavam os picos.
+- **Driplings**: poucos ao mesmo tempo. Dez saltando juntos não deixam saída.
 - **Recurso novo**: se uma onda subir de nível sozinha, corrigir a composição dela antes de mexer nas curvas gerais.
 
 ## Outros jogos de horda
