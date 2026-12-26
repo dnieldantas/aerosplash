@@ -316,7 +316,7 @@ function aim(I, dt) {
 }
 // aviso de ganho: a barra acende e o valor sobe ao lado
 function gain(bar, text) { const b = $(bar).parentElement, e = $('ganho'); b.classList.remove('brilha'); void b.offsetWidth; b.classList.add('brilha'); e.textContent = text; e.className = ''; void e.offsetWidth; e.className = 'sobe ' + bar; }
-prepara(Object.values(TYPES).map(t => t.scale), P.pos); const cures = new Pickups(scene); let drunk = 100, sipT = 0, sips = 0;
+prepara([...Object.values(TYPES).map(t => t.scale), 1.3, 3.2], P.pos); const cures = new Pickups(scene); let drunk = 100, sipT = 0, sips = 0;
 function refill(dt) {
   const up = (P.water - drunk) / dt; drunk = P.water; sipT -= dt; $('wt').parentElement.classList.toggle('bebe', up > 25);
   if (up > 45) { if (sipT < 0) { sipT = .115; sips++; g.audio.gulp(P.water / 100); } } else if (P.water >= 100 && sips > 2) { sips = 0; g.audio.full(); gain('wt', 'Water full'); } else if (sipT < -.6) sips = 0;
