@@ -95,6 +95,11 @@ export class Audio {
   shatter() { if (!this.c) return; const b = this.bus(.8, 2.6, .5); this.air(b, 'highpass', 2600, 6500, .6, .6, .9); this.osc(b, 130, 30, .6, 1.3); this.air(b, 'lowpass', 2600, 260, .8, 1.7, .9, .04, .06); this.smash(.8); for (let i = 0; i < 14; i++) this.tone(260 + Math.random() * 500, 600 + Math.random() * 800, .08, .07, 'sine', .3 + i * .1 + Math.random() * .06, true); [784, 622, 523, 392].forEach((f, i) => this.tone(f, f, 1.3, .07, 'sine', .9 + i * .28, true)); }
   // afundando: borbulho grave
   sink() { if (!this.c) return; this.noise(420, .8, .3, .22, 'lowpass', 160); for (let i = 0; i < 5; i++) { const f = 150 + Math.random() * 160; this.tone(f, f * 1.8, .09, .13, 'sine', i * .06 + Math.random() * .03); } }
+  // alerta de quem afunda: dois bipes que caem, o corpo batendo e água na garganta. k de 0 (começou) a 1 (submerso): mais alto, agudo e urgente. Fica nos efeitos, para avisar mesmo com o mar mudo
+  afunda(k = 0) {
+    if (!this.c) return; const b = this.bus(.2 + k * .1, 1.8, .18), f = 660 * (1 + k * .22), F = this.c.createBiquadFilter(); F.type = 'lowpass'; F.frequency.value = 1900 + k * 1400; F.connect(b); this.osc(F, f, f * .98, .13, .55, { type: 'square', a: .006 }); this.osc(F, f * .707, f * .68, .17, .6, { type: 'square', at: .13, a: .006 });
+    this.osc(b, 105, 46, .2, .9, { a: .004 }); for (let i = 0; i < 4; i++) { const g = 170 + Math.random() * 190; this.osc(b, g, g * 1.9, .07, .32, { at: .04 + i * .065 + Math.random() * .03, a: .01 }); }
+  }
   // latido de brinquedo: um "au" curto com duas ressonâncias de garganta que abrem e fecham; k é a altura (chefe perto de .5, cães acima de 1)
   late(k = 1, v = 1) {
     if (!this.c) return; const b = this.bus(.34 * v, 2.4, .22), r = k * (.95 + Math.random() * .1), c = this.c, n = c.currentTime, t = .1 + .07 / k; for (const [f0, f1, q, g] of [[520, 980, 4, 1.5], [1250, 2100, 6, .8]]) { const F = c.createBiquadFilter(), G = c.createGain(); F.type = 'bandpass'; F.Q.value = q; const e = .7 + r * .3; F.frequency.setValueAtTime(f0 * e, n); F.frequency.linearRampToValueAtTime(f1 * e, n + t * .4); F.frequency.exponentialRampToValueAtTime(f0 * e * .8, n + t); G.gain.value = g; F.connect(G).connect(b); this.osc(F, 330 * r, 150 * r, t, 1.1, { type: 'sawtooth', a: .008 }); this.air(F, 'bandpass', 1500, 700, .7, t * .7, .7); }

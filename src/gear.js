@@ -20,7 +20,7 @@ export class Gear {
     this.pack = new THREE.Group(); const par = f => mergeGeometries([-.13, .13].map(x => f().translate(x, 0, 0))); mesh(par(() => new THREE.CapsuleGeometry(.105, .26, 8, 20)), 0x22c0f4, this.pack); mesh(mergeGeometries([par(() => new THREE.CylinderGeometry(.112, .112, .05, 22)), new THREE.CapsuleGeometry(.05, .2, 6, 14).rotateZ(Math.PI / 2)]), 0xf8fbff, this.pack); mesh(par(() => new THREE.CylinderGeometry(.05, .085, .12, 18).translate(0, -.27, 0)), 0xff8a2a, this.pack); scene.add(this.pack);
     this.foam = new Foam(scene); this.kb = this.kp = 0; this.puff = 0; this.clear(false);
   }
-  clear(hide = true) { this.kb = this.kp = 0; if (hide) this.board.visible = this.pack.visible = false; else { this.board.scale.setScalar(.0001); this.pack.scale.setScalar(.0001); } } // no carregamento desenha invisível, para preparar os materiais
+  clear(hide = true) { this.kb = this.kp = 0; if (hide) { this.board.visible = this.pack.visible = this.foam.anel.visible = false; this.foam.ua.k.value = 0; } else { this.board.scale.setScalar(.0001); this.pack.scale.setScalar(.0001); } } // no carregamento desenha invisível, para preparar os materiais
   update(P, dt, audio) {
     const k = 1 - Math.exp(-12 * dt), show = P.rig.root.visible; this.kb = P.board?.k || 0; this.kp += ((P.fuel > 0 ? 1 : 0) - this.kp) * k;
     this.board.visible = show && this.kb > .02; this.pack.visible = show && this.kp > .02;

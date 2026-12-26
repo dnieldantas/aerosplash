@@ -1,4 +1,4 @@
-// Espuma da prancha: a saia esconde a linha onde o casco entra na água, e o rastro fica no mar, abre e se desfaz.
+// Espuma no mar. De quem afunda: um anel que ferve em volta do corpo. Da prancha: a saia esconde a linha onde o casco entra na água, e o rastro fica no mar, abre e se desfaz.
 import * as THREE from 'three';
 
 const N = 96, PASSO = .42, VIDA = 1.9; // pontos do rastro, metros entre eles e segundos até sumir
@@ -20,13 +20,22 @@ export class Foam {
     for (let i = 0; i < N - 1; i++) { const n = i * 2; ix.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); } f.setIndex(ix); this.fita = new THREE.Mesh(f, mat(u, `attribute vec2 dir; attribute vec3 a; uniform float t; varying vec4 o; varying vec2 w; void main(){ float i=(t-a.x)/${VIDA},s=length(dir); vec2 n=s>0.?dir/s:vec2(0.); float l=.15+sqrt(max(i,0.))*(.5+a.z*.4); vec3 p=position; p.xz+=n*a.y*l; p.y=.012; o=vec4(a.y,i,s,a.z); w=p.xz; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
       `uniform float t; varying vec4 o; varying vec2 w; ${RUIDO} void main(){ if(o.y>1.||o.y<0.||o.z<.02) discard; float x=abs(o.x),n=bolhas(w*3.4+vec2(t*.12,-t*.08)),fim=1.-o.y;
         float meio=smoothstep(1.,.15,x)*fim*fim,borda=smoothstep(.3,.0,abs(x-.8))*fim*(.55+o.w*.4),f=max(meio*.8,borda*.9)*min(1.,o.z); float a=smoothstep(.34,.64,f*.9+(n-.5)*.95)*smoothstep(0.,.15,f)*smoothstep(0.,.06,o.y+.03)*smoothstep(1.,.92,x); gl_FragColor=vec4(mix(vec3(.72,.92,.98),vec3(1.),smoothstep(.35,.7,n)),a*(.2+.5*fim)); }`));
-    for (const m of [this.saia, this.fita]) { m.frustumCulled = false; m.layers.set(1); scene.add(m); }
+    // anel de quem afunda: s é quanto já afundou. O ruído escorre para fora em duas camadas que se revezam, sem emenda; duas ondas se abrem a cada ciclo
+    const a = this.ua = { t: u.t, k: { value: 0 }, s: { value: 0 }, m: { value: new THREE.Vector2() } }; this.anel = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4).rotateX(-Math.PI / 2), mat(a, 'varying vec2 q; void main(){ q=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      `uniform float t,k,s; uniform vec2 m; varying vec2 q; ${RUIDO}
+      float renda(vec2 p){ vec2 i=floor(p),f=fract(p); float a=9.,b=9.; for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 c=vec2(x,y),o=vec2(hs(i+c),hs(i+c+17.3)); float d=length(c+.5+.38*sin(t*.9+6.28*o)-f); if(d<a){ b=a; a=d; } else b=min(b,d); } return b-a; } // distância até a parede entre duas bolhas
+      float veu(vec2 p,float e){ return max(smoothstep(e,e*.25,renda(p*5.)),smoothstep(e*1.1,e*.3,renda(p*11.+4.))*.75); }
+      void main(){ vec2 p=q+m*smoothstep(.2,1.4,length(q)); float r=length(p),A=fract(t*.4),B=fract(t*.4+.5),R=.5+s*.16+(ns(p*4.+t*.6)-.5)*.3,f=smoothstep(R+.5,R-.12,r); for(int i=0;i<2;i++){ float w=fract(t*.5+float(i)*.5); f=max(f,smoothstep(.12,.0,abs(r-.55-w*1.2+(ns(p*3.)-.5)*.2))*(1.-w)*.6); }
+        if(f<.02) discard; float e=.06+.34*f*f,n=mix(veu(p*(1.25-A*.45)+floor(t*.4)*3.1,e),veu(p*(1.25-B*.45)+floor(t*.4+.5)*3.1+9.,e),abs(A*2.-1.)),junto=smoothstep(.75,1.,f)*bolhas(p*9.-t*.3); // junto do corpo ela é mais cheia
+        gl_FragColor=vec4(mix(vec3(.78,.94,1.),vec3(1.),n),min(1.,n*smoothstep(0.,.5,f)*.8+junto*.45)*k*.85); }`)); this.anel.renderOrder = 1; this.anel.position.y = .02;
+    for (const m of [this.anel, this.saia, this.fita]) { m.frustumCulled = false; m.layers.set(1); scene.add(m); }
   }
   // B: a prancha (veja player.js); sp: velocidade. O tempo é próprio, para que em pausa nada ande
   update(dt, P, B, sp) {
     this.t += dt; const u = this.u, on = !!B && B.k > .3 && P.onWater && P.grounded, V = Math.min(1, sp / 14); u.t.value = this.t % 600; if (this.t > 600) { this.t = 0; this.a.array.fill(-99); this.a.needsUpdate = true; }
     u.k.value += ((on ? 1 : 0) - u.k.value) * (1 - Math.exp(-10 * dt)); u.v.value += (V - u.v.value) * (1 - Math.exp(-6 * dt)); this.saia.visible = u.k.value > .02;
     if (this.saia.visible && B) { const s = Math.sin(B.yaw), c = Math.cos(B.yaw); this.saia.position.set(P.pos.x - s * .1, 0, P.pos.z - c * .1); this.saia.rotation.y = B.yaw; u.b.value.set(P.pos.y + .04 + B.y, Math.sin(B.pitch), Math.sin(B.roll)); }
+    { const a = this.ua, sea = P.onWater && P.grounded && P.adrift, q = sea ? Math.min(1, Math.max(0, (P.soak - .12) / .3)) : 0, e = 1 - Math.exp(-(sea ? 5 : 3) * dt); a.k.value += (q - a.k.value) * e; a.s.value += (P.sunk - a.s.value) * e; a.m.value.x += (P.vel.x * .05 - a.m.value.x) * e; a.m.value.y += (P.vel.z * .05 - a.m.value.y) * e; this.anel.visible = a.k.value > .02; if (sea) { this.anel.position.x = P.pos.x; this.anel.position.z = P.pos.z; } }
     // o último ponto anda colado na rabeta; a cada PASSO ele fica no lugar e nasce outro
     if (on) { const s = Math.sin(B.yaw), c = Math.cos(B.yaw), x = P.pos.x + s * .75, z = P.pos.z + c * .75, F = V * V * (3 - 2 * V), novo = !this.last || Math.hypot(x - this.last.x, z - this.last.z) > 4; if (novo) { this.anda(); this.poe(x, z, c, -s, 0, 0); this.last = { x, z }; this.anda(); } if (Math.hypot(x - this.last.x, z - this.last.z) > PASSO) { this.poe(x, z, c, -s, F, Math.min(1, Math.abs(B.roll) * 2)); this.last = { x, z }; this.anda(); } this.poe(x, z, c, -s, F, Math.min(1, Math.abs(B.roll) * 2)); this.vivo = VIDA; }
     else { this.last = null; this.vivo -= dt; } this.fita.visible = this.vivo > 0;
