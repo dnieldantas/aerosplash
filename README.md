@@ -1,14 +1,128 @@
-# AeroSplash
+<p align="center"><img src="assets/logo.png" alt="AeroSplash" width="520"></p>
 
-Shooter em terceira pessoa com estética Frutiger Aero. Three.js + Electron, tudo gerado por código.
+<p align="center">Um jogo de tiro com água em uma ilha brilhante de vidro, grama e céu azul.</p>
+
+![Tela inicial do AeroSplash](docs/menu.jpg)
+
+Você defende uma ilha no estilo **Frutiger Aero** contra ondas de inimigos feitos de vidro e líquido. Corre pelas paredes, dá pulo duplo, escolhe power-ups e enfrenta um chefe a cada 5 ondas. O objetivo é durar o máximo possível e bater o seu recorde.
+
+O jogo está em desenvolvimento, e os textos dentro dele são em inglês.
+
+## Baixar e jogar
+
+O repositório é privado: entre no GitHub com a conta que recebeu o convite antes de abrir os links.
+
+### Windows
+
+1. Abra a página de [**versões**](https://github.com/dnieldantas/aerosplash/releases/latest) e baixe `AeroSplash-Windows.exe`.
+2. Abra o arquivo. O Windows pode mostrar um aviso azul, porque o jogo ainda não tem assinatura digital. Clique em **Mais informações** e depois em **Executar assim mesmo**.
+3. O jogo se instala sozinho e cria um atalho com a logo na área de trabalho. Nas próximas vezes, é só abrir por ele.
+
+Para remover, use **Configurações > Aplicativos**, como em qualquer programa.
+
+### Linux
+
+1. Na mesma página de [**versões**](https://github.com/dnieldantas/aerosplash/releases/latest), baixe `AeroSplash-Linux.AppImage`.
+2. Nas propriedades do arquivo, permita que ele seja executado como programa.
+3. Abra com dois cliques.
+
+O jogo é pesado para a placa de vídeo. Se estiver lento, feche outros programas e, em um notebook, ligue na tomada.
+
+## Como jogar
+
+1. Quebre todos os inimigos da onda para chamar a próxima.
+2. **A água é a sua munição.** Ela volta sozinha quando você para de atirar, e mais rápido no mar. Mas cuidado: no mar você afunda aos poucos e pode se afogar.
+3. **Procure as cruzes verdes** para recuperar vida. O facho de luz mostra onde elas estão.
+4. **Mire na cabeça** para causar mais dano.
+5. **Quebre os tanques** de vidro: a água se espalha pelo chão, recarrega você e empurra quem estiver nela.
+
+![Combate contra inimigos de vidro](docs/combate.jpg)
+
+### Controles
+
+| Tecla | Ação |
+| --- | --- |
+| `W` `A` `S` `D` | Andar |
+| Mouse ou setas | Virar a câmera |
+| Clique ou `Enter` | Atirar |
+| Botão direito ou `X` | Mirar |
+| `Espaço` | Pular; no ar, pula de novo; segurado, plana |
+| `Shift` | Impulso |
+| `C` | Deslizar |
+| `1` a `6` ou roda do mouse | Trocar de arma |
+| `F` | Bomba de bolha |
+| `Q` | Trocar a arma de mão |
+| `Esc` | Pausar |
+| `F11` | Tela cheia |
+
+Para **correr na parede**, pule de lado contra ela. Pule de novo para se lançar para longe. A sensibilidade do mouse e os volumes ficam em **Settings**.
+
+### Armas
+
+Todas já vêm com você.
+
+| | Arma | Como é |
+| --- | --- | --- |
+| `1` | Droplet | Pistola precisa |
+| `2` | Squirt | Jato contínuo, de curto alcance |
+| `3` | Tide | Automática |
+| `4` | Pulse | Rajadas de três tiros |
+| `5` | Hydro | Calibre 12, forte de perto |
+| `6` | Iris | Longo alcance, com luneta; a roda do mouse muda o zoom |
+
+### Power-ups
+
+![Escolha de power-ups](docs/power-ups.jpg)
+
+No meio de cada ciclo de 5 ondas, você escolhe 1 de 3 melhorias. **Segure** `1`, `2` ou `3` para escolher; um toque rápido só troca de arma. Vencer um chefe dá uma recompensa mais forte, como a prancha de surfe, que deixa você andar no mar sem afundar.
+
+Alguns inimigos também soltam bolhas com efeitos temporários, como dano em dobro, água infinita e mochila a jato.
+
+### Inimigos
+
+| Inimigo | Dica |
+| --- | --- |
+| Runner | Corre até você; atire antes que ele chegue |
+| Dripling | Pequeno, ataca em bando e pula em você |
+| Gunner | Atira em rajadas, de longe |
+| Bubbler | Explode de perto; estoure de longe |
+| Balloonist | Fure o balão para derrubá-lo |
+| Shieldbearer | Dê a volta ou quebre o escudo |
+| Watcher | Saia da linha vermelha |
+| Mortar | Saia do círculo no chão |
+| Colossus | Demora para recarregar; ataque na pausa |
+| Giants | Os chefes, a cada 5 ondas |
+
+![Tanque de água se desfazendo](docs/tanque.jpg)
+
+## Achou um problema?
+
+Conte em [Issues](https://github.com/dnieldantas/aerosplash/issues/new): o que aconteceu, em que onda você estava e, se der, um print. Diga também o seu Windows e a sua placa de vídeo.
+
+## Para quem vai mexer no código
+
+Feito com Three.js e Electron. A ilha, os personagens e os efeitos são gerados por código.
+
+Você precisa do [Node.js](https://nodejs.org) 22.12 ou mais novo. Na pasta do projeto, instale as dependências:
+
+```bash
+npm install
+```
+
+Depois, abra o jogo:
+
+```bash
+npm start
+```
 
 - `npm run dev`: desenvolvimento no navegador, com recarga automática
-- `npm start`: compila e abre como aplicativo
-- `npm run app`: gera `release/AeroSplash-<versão>.AppImage`
+- `npm run app`: gera o aplicativo para Linux em `release/`
+- O argumento `--janela` abre o aplicativo em janela, e não em tela cheia
 
 Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 
-`F11` alterna tela cheia. O argumento `--janela` abre em janela.
+<details>
+<summary>O que há em cada arquivo</summary>
 
 | Arquivo | Conteúdo |
 | --- | --- |
@@ -36,3 +150,5 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `electron/main.cjs` | janela do aplicativo |
 | `tools/logo.html` | gera `assets/logo.png`, `assets/logo.glb` e `build/icon.png` do modelo da logo |
 | `tools/ilha.cjs` | fotografa a ilha em 360° (`src/ui/ilha.webp`) para os reflexos da logo |
+
+</details>
