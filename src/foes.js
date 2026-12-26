@@ -24,7 +24,7 @@ export const CHEFES = [
   { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, corpo: 1, sp: 5.4 }, // a luta está em matilha.js
   { nome: 'Glass Giant', corpo: .78, forca: .75, glass: 0xc6e2ff, liquid: 0x1566e0 },
   { nome: 'Tidal Giant', corpo: .84, glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
-  { nome: 'Storm Giant', corpo: .75, forca: .8, glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
+  { nome: 'Storm Giant', corpo: .7, forca: .68, glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
 export const chefeDa = w => CHEFES[Math.max(0, Math.ceil(w / 5) - 1) % CHEFES.length];
 // elites: um inimigo comum com um anel colorido e uma vantagem. Aparecem quando sobra orçamento, como no diretor de Risk of Rain 2
