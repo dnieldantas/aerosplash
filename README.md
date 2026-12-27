@@ -72,7 +72,7 @@ Todas já vêm com você.
 
 ![Escolha de power-ups](docs/power-ups.jpg)
 
-No meio de cada ciclo de 5 ondas, você escolhe 1 de 3 melhorias. **Segure** `1`, `2` ou `3` para escolher; um toque rápido só troca de arma. Vencer um chefe dá uma recompensa mais forte, como a prancha de surfe, que deixa você surfar por 12 segundos antes de começar a afundar.
+No meio de cada ciclo de 5 ondas, você escolhe 1 de 3 melhorias. **Segure** `1`, `2` ou `3` para escolher; um toque rápido só troca de arma. Vencer um chefe dá uma recompensa mais forte, como a prancha de surfe, que deixa você surfar por 15 segundos; depois ela some, e só então começa o tempo normal de afundar.
 
 Alguns inimigos também soltam bolhas com efeitos temporários, como dano em dobro, água infinita e mochila a jato.
 
