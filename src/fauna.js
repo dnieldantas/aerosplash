@@ -9,7 +9,7 @@ const a1 = V(), a2 = V(), a3 = V(), a4 = V(), up = V(), m1 = new THREE.Matrix4()
 const gau = (x, l) => Math.exp(-x * x / (l * l));
 
 // molas com nome: puxa(nome, alvo, rapidez, dt, amortecimento) persegue o alvo; bate(nome, força) dá um tranco
-class Molas {
+export class Molas {
   constructor() { this.m = {}; }
   puxa(k, alvo, w, dt, z = .6) { const m = this.m[k] ||= { x: alvo, v: 0 }; if (!dt) { m.x = alvo; m.v = 0; } else for (let i = 0; i < 2; i++) { const h = dt / 2; m.v += (w * w * (alvo - m.x) - 2 * z * w * m.v) * h; m.x += m.v * h; } return m.x; }
   bate(k, f) { const m = this.m[k]; if (m) m.v = clamp(m.v + f, -14, 14); }

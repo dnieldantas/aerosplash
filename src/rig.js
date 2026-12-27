@@ -14,6 +14,7 @@ const torsoG = lathe([[0, 0], [.27, .005], [.355, .045], [.38, .13], [.36, .28],
 const headG = new THREE.SphereGeometry(.275, 36, 26);
 const legG = () => lathe([[0, 0], [.13, .003], [.168, .03], [.176, .1], [.168, .24], [.14, .4], [.085, .52], [0, .56]]);
 const armG = () => lathe([[0, -ARM / 2], [.09, -.262], [.138, -.19], [.145, -.09], [.13, .06], [.1, .19], [.055, .26], [0, ARM / 2]]);
+export const CORPO = { torso: torsoG, cabeca: headG, perna: legG, braco: armG }; // as mesmas formas vestem os bonecos de gente.js
 const G = { torso: [torsoG, V(0, .64, 0)], head: [headG, V(0, 1.63, 0)], legL: [legG(), V(-.19, 0, 0)], legR: [legG(), V(.19, 0, 0)], armL: [armG(), V(-.5, .95, 0)], armR: [armG(), V(.5, .95, 0)] };
 for (const k in G) setRest(G[k][0], G[k][1]);
 // Gel com luz dinâmica: brilho oval na direção do sol, ciano onde a luz atravessa e sai do outro lado,

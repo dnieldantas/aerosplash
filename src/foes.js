@@ -26,6 +26,7 @@ export const TYPES = {
 export const CHEFES = [
   { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, corpo: 1, sp: 5.4 }, // a luta está em matilha.js
   { nome: 'Crystal Dolphin', dica: 'shoot the crystal ball back to strand it', golfinho: 1, corpo: .6, forca: 1.7, reforco: 2.1, vivos: 7, tropas: ['medusa', 'baiacu', 'siri'] }, // a luta está em golfinho.js
+  { nome: 'John Frutiger', dica: 'you broke his dogs, and now he wants a word', john: 1, sp: 6.2, corpo: .55, forca: 1.4, reforco: 0 }, // luta sozinho, sem tropas; está em john.js
   { nome: 'Tidal Giant', corpo: .84, glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
   { nome: 'Storm Giant', corpo: .7, forca: .68, glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
@@ -83,7 +84,7 @@ export class Diretor {
     return { fila, titulo, dica };
   }
 }
-export const chefesDe = w => chefeDa(w).matilha || chefeDa(w).golfinho ? 1 : Math.min(3, 1 + Math.max(0, Math.floor((w - 10) / 15))); // dois a partir da 25, três a partir da 40
+export const chefesDe = w => chefeDa(w).matilha || chefeDa(w).golfinho || chefeDa(w).john ? 1 : Math.min(3, 1 + Math.max(0, Math.floor((w - 10) / 15))); // dois a partir da 25, três a partir da 40
 
 // ---------- armas dos inimigos: poucas malhas fundidas por material ----------
 const cache = {}, V = (x, y, z) => new THREE.Vector3(x, y, z);
