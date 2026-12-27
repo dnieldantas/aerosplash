@@ -89,8 +89,8 @@ Alguns inimigos também soltam bolhas com efeitos temporários, como dano em dob
 | Watcher | Saia da linha vermelha |
 | Mortar | Saia do círculo no chão |
 | Colossus | Demora para recarregar; ataque na pausa |
-| Pack Leader | Chefe da onda 5: bata forte enquanto uiva, para parar a matilha |
-| Crystal Dolphin | Chefe da onda 10: atire na esfera de cristal até ela voltar e encalhá-lo |
+| AeroDog | Cão-chefe da onda 5: bata forte enquanto uiva, para parar a matilha |
+| Symphony | Golfinho de cristal, chefe da onda 10: atire na esfera de cristal até ela voltar e encalhá-lo |
 | Moon Jelly | Tropa do golfinho: saia do círculo e bata enquanto ela murcha |
 | Puffer | Tropa do golfinho: derrube-o na direção dos outros, porque ele estoura |
 | Crab | Tropa do golfinho: atire quando ele ameaçar com as garras, para virá-lo |
