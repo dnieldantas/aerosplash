@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { Rig, makeBlaster } from './rig.js';
 import { addCrack, crackMaterial, setRest } from './glass.js';
-import { ELITES, TYPES, antecipaDe, balloon, bomb, chefeDa, danoDe, erroDe, foeGun, laser, ritmoDe, shieldGeo, shieldRim, velDe, vidaChefeDe, vidaDe } from './foes.js';
+import { ELITES, TYPES, antecipaDe, balloon, bomb, chefeDa, danoDe, erroDe, foeGun, laser, ritmoDe, shieldGeo, shieldRim, velDe, vidaChefeDe, vidaDe } from './foes.js'; import { pintaAviso } from './perigo.js';
 import { mapa } from './caminho.js';
 import { castWorld, gloss, groundAt, heightAt, resolve, solidAt } from './world.js';
 
 const RR = (a, b) => a + (b - a) * Math.random(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), nv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const AURA = new THREE.TorusGeometry(.32, .055, 10, 36).rotateX(Math.PI / 2), auraM = {}; // auréola dos elites
+export const aura = el => new THREE.Mesh(AURA, auraM[el.cor] ||= gloss(el.cor, { emissive: el.cor, emissiveIntensity: 1.5 }));
 export class Enemy {
   constructor(g, type, x, z, wave, y = 60) { // type: 'tipo' ou 'tipo+elite'; y: procura o chão daí para baixo
     let el; [type, el] = type.split('+'); const E = this.el = ELITES[el]; let T = TYPES[type]; if (type === 'boss') T = { ...T, ...chefeDa(wave) }; this.T = T; this.g = g; this.type = type; this.hp = this.max = (type === 'boss' ? vidaChefeDe(T, wave) : T.hp * vidaDe(wave)) * (E?.vida || 1); this.dm = danoDe(wave) * (E?.dano || 1) * (T.forca || 1); this.rt = ritmoDe(wave) * (E?.ritmo || 1); this.s = T.scale; this.sp = T.sp * velDe(wave) * (E?.vel || 1); this.pos = new THREE.Vector3(x, 0, z); this.pos.y = groundAt(x, z, y).h; this.vel = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.leaks = []; this.level = 1; this.cd = RR(1, 3); this.hop = RR(1, 3); this.str = Math.random() < .5 ? -1 : 1; this.grounded = false; this.dead = false; this.atk = 0; this.stun = 0; this.ph = 0;
@@ -15,7 +16,7 @@ export class Enemy {
     this.nasce = { t: 0, y: this.pos.y, d: type === 'boss' ? 2.7 : type === 'heavy' ? 1.5 : type === 'mini' ? .8 : 1.1 }; this.oculto = true; this.rig.root.visible = false; this.pos.y -= 2.2 * this.s; this.level = .08;
   }
   extras(type, wave) {
-    const R = this.rig.root; if (this.el) { const m = this.aura = new THREE.Mesh(AURA, auraM[this.el.cor] ||= gloss(this.el.cor, { emissive: this.el.cor, emissiveIntensity: 1.5 })); R.add(m); }
+    const R = this.rig.root; if (this.el) { R.add(this.aura = aura(this.el)); }
     if (type === 'flyer') { this.bal = balloon(); R.add(this.bal); this.bhp = 18; this.alt = RR(4.2, 6.2); }
     if (type === 'bomber') { this.bomb = bomb(); R.add(this.bomb); }
     if (type === 'shield') { this.sm = crackMaterial(0xbfe6ff, 4); const s = this.sh = new THREE.Group(), m = new THREE.Mesh(setRest(shieldGeo(), new THREE.Vector3()), this.sm); m.renderOrder = 3; m.frustumCulled = false; s.add(m, shieldRim()); R.add(s); this.shp = this.shm = 110 * vidaDe(wave); }
@@ -130,7 +131,7 @@ Object.assign(Enemy.prototype, {
   // bolha em arco: o anel no chão marca onde e quando ela cai
   lob(P, err) {
     const g = this.g, o = this.rig.muzzle.clone(), a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * err, T = THREE.MathUtils.clamp(o.distanceTo(P.pos) / 13, 1.15, 2.3), x = P.pos.x + P.vel.x * T * .45 + Math.cos(a) * q, z = P.pos.z + P.vel.z * T * .45 + Math.sin(a) * q, y = groundAt(x, z, P.pos.y + 1).h, G = 18;
-    v3.set((x - o.x) / T, (y - o.y) / T + G * T / 2, (z - o.z) / T); const sp = v3.length(); g.enemyShot(o, v3.divideScalar(sp), sp, 24 * this.dm, .34, { grav: G, splash: 3, t: T + 1.5, c: [1, .55, .12, 1.7] }); g.marks.add(x, y, z, 3, T); g.audio.foe.tone(210, 90, .22, .16); g.audio.foe.noise(500, 1, .16, .16, 'lowpass', 120);
+    v3.set((x - o.x) / T, (y - o.y) / T + G * T / 2, (z - o.z) / T); const sp = v3.length(); g.enemyShot(o, v3.divideScalar(sp), sp, 24 * this.dm, .34, { grav: G, splash: 3, t: T + 1.5, c: [1, .55, .12, 1.7] }); g.marks.add(x, y, z, 3, T, 24 * this.dm); g.audio.foe.tone(210, 90, .22, .16); g.audio.foe.noise(500, 1, .16, .16, 'lowpass', 120);
   },
   // metade da vida: o gigante acelera até o fim da luta
   enfurece() { const g = this.g, p = this.pos; this.furia = true; this.rt *= 1.25; this.sp *= 1.15; this.cd = 1; g.audio.foe.boom(); g.fx.splash(v1.copy(p).setY(p.y + this.s), 50, 7, .09); for (let i = 0; i < 3; i++) g.fx.rings.add(p.x, p.y + .15 + i * this.s * .7, p.z, 0, 1, 0, 5 + i * 2, .6 + i * .15, 1); g.player.cam.shake = Math.max(g.player.cam.shake, .6); },
@@ -139,7 +140,7 @@ Object.assign(Enemy.prototype, {
   snipe(dt, dist) {
     const g = this.g, P = g.player, o = this.rig.muzzle, L = this.las; this.locked = false; if (this.aiming === undefined) this.aiming = 0;
     if (this.aiming <= 0) { L.visible = false; if (this.cd < 0 && dist < 65 && this.grounded) { v3.copy(P.pos).setY(P.pos.y + 1).sub(o); const l = v3.length(); if (castWorld(o, v3.divideScalar(l), l, 0, .5) > l - 1.5) { this.aiming = 1.35; g.audio.foe.tone(500, 1500, 1.2, .035); } else this.cd = .6; } return; }
-    this.aiming -= dt; const lock = this.aiming < .32; if (!lock) this.aimD.copy(P.pos).setY(P.pos.y + 1).sub(o).normalize(); this.locked = lock; const l = castWorld(o, this.aimD, 70, 0, .5), w = lock ? .035 : .012; L.visible = true; L.position.copy(o); L.lookAt(v3.copy(o).add(this.aimD)); L.scale.set(w, w, l); L.material.opacity = lock ? .5 + .5 * Math.sin(this.aiming * 90) : .4;
+    this.aiming -= dt; const lock = this.aiming < .32; if (!lock) this.aimD.copy(P.pos).setY(P.pos.y + 1).sub(o).normalize(); this.locked = lock; const l = castWorld(o, this.aimD, 70, 0, .5), w = lock ? .035 : .012; L.visible = true; L.position.copy(o); L.lookAt(v3.copy(o).add(this.aimD)); L.scale.set(w, w, l); pintaAviso(L.material.color, 30 * this.dm); L.material.opacity = lock ? .6 + .4 * Math.sin(this.aiming * 90) : .6;
     if (this.aiming <= 0) { L.visible = false; this.rig.kick = 1.8; g.enemyShot(o, this.aimD, 95, 30 * this.dm, .16, { c: [1, .85, .2, 1.9], t: 1.2 }); g.audio.foe.shoot(.6, 5); this.cd = RR(2.6, 4); }
   },
   // Colosso: gira os canos, despeja a rajada varrendo e depois para para recarregar

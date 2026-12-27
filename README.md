@@ -91,6 +91,9 @@ Alguns inimigos também soltam bolhas com efeitos temporários, como dano em dob
 | Colossus | Demora para recarregar; ataque na pausa |
 | Pack Leader | Chefe da onda 5: bata forte enquanto uiva, para parar a matilha |
 | Crystal Dolphin | Chefe da onda 10: atire na esfera de cristal até ela voltar e encalhá-lo |
+| Moon Jelly | Tropa do golfinho: saia do círculo e bata enquanto ela murcha |
+| Puffer | Tropa do golfinho: derrube-o na direção dos outros, porque ele estoura |
+| Crab | Tropa do golfinho: atire quando ele ameaçar com as garras, para virá-lo |
 | Giants | Os chefes seguintes, a cada 5 ondas |
 
 A partir da onda 7 aparecem os **elites**, com um anel colorido sobre a cabeça: amarelo é mais rápido, azul aguenta mais e vermelho bate mais forte. Eles valem o dobro de pontos.
@@ -148,6 +151,10 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/golfinho.js` | luta do golfinho: saltos, sonar, esfera, onda e filhotes |
 | `src/delfim.js` | modelo articulado do golfinho, expressões e esfera de cristal |
 | `src/onda.js` | física e aparência da onda do golfinho |
+| `src/mar.js` | tropas do golfinho: água-viva, baiacu e caranguejo na luta |
+| `src/fauna.js` | modelos articulados e expressões desses três bichos |
+| `src/perigo.js` | cor dos avisos de ataque, mais vermelha quanto maior o dano |
+| `src/rastro.js` | rastro de arco-íris dos saltos |
 | `src/canino.js` | movimento dos cães: marchas, poses e molas |
 | `src/dogs.js` | modelos dos cães |
 | `src/foes.js` | tipos de inimigo, armas deles e montagem das ondas |
