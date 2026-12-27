@@ -153,7 +153,7 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/onda.js` | física e aparência da onda do golfinho |
 | `src/mar.js` | tropas do golfinho: água-viva, baiacu e caranguejo na luta |
 | `src/fauna.js` | modelos articulados e expressões desses três bichos |
-| `src/perigo.js` | cor dos avisos no chão, mais vermelha quanto maior o dano |
+| `src/perigo.js` | cor dos avisos de ataque, mais vermelha quanto maior o dano |
 | `src/rastro.js` | rastro de arco-íris dos saltos |
 | `src/canino.js` | movimento dos cães: marchas, poses e molas |
 | `src/dogs.js` | modelos dos cães |

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Rig, makeBlaster } from './rig.js';
 import { addCrack, crackMaterial, setRest } from './glass.js';
-import { ELITES, TYPES, antecipaDe, balloon, bomb, chefeDa, danoDe, erroDe, foeGun, laser, ritmoDe, shieldGeo, shieldRim, velDe, vidaChefeDe, vidaDe } from './foes.js';
+import { ELITES, TYPES, antecipaDe, balloon, bomb, chefeDa, danoDe, erroDe, foeGun, laser, ritmoDe, shieldGeo, shieldRim, velDe, vidaChefeDe, vidaDe } from './foes.js'; import { pintaAviso } from './perigo.js';
 import { mapa } from './caminho.js';
 import { castWorld, gloss, groundAt, heightAt, resolve, solidAt } from './world.js';
 
@@ -140,7 +140,7 @@ Object.assign(Enemy.prototype, {
   snipe(dt, dist) {
     const g = this.g, P = g.player, o = this.rig.muzzle, L = this.las; this.locked = false; if (this.aiming === undefined) this.aiming = 0;
     if (this.aiming <= 0) { L.visible = false; if (this.cd < 0 && dist < 65 && this.grounded) { v3.copy(P.pos).setY(P.pos.y + 1).sub(o); const l = v3.length(); if (castWorld(o, v3.divideScalar(l), l, 0, .5) > l - 1.5) { this.aiming = 1.35; g.audio.foe.tone(500, 1500, 1.2, .035); } else this.cd = .6; } return; }
-    this.aiming -= dt; const lock = this.aiming < .32; if (!lock) this.aimD.copy(P.pos).setY(P.pos.y + 1).sub(o).normalize(); this.locked = lock; const l = castWorld(o, this.aimD, 70, 0, .5), w = lock ? .035 : .012; L.visible = true; L.position.copy(o); L.lookAt(v3.copy(o).add(this.aimD)); L.scale.set(w, w, l); L.material.opacity = lock ? .5 + .5 * Math.sin(this.aiming * 90) : .4;
+    this.aiming -= dt; const lock = this.aiming < .32; if (!lock) this.aimD.copy(P.pos).setY(P.pos.y + 1).sub(o).normalize(); this.locked = lock; const l = castWorld(o, this.aimD, 70, 0, .5), w = lock ? .035 : .012; L.visible = true; L.position.copy(o); L.lookAt(v3.copy(o).add(this.aimD)); L.scale.set(w, w, l); pintaAviso(L.material.color, 30 * this.dm); L.material.opacity = lock ? .6 + .4 * Math.sin(this.aiming * 90) : .6;
     if (this.aiming <= 0) { L.visible = false; this.rig.kick = 1.8; g.enemyShot(o, this.aimD, 95, 30 * this.dm, .16, { c: [1, .85, .2, 1.9], t: 1.2 }); g.audio.foe.shoot(.6, 5); this.cd = RR(2.6, 4); }
   },
   // Colosso: gira os canos, despeja a rajada varrendo e depois para para recarregar
