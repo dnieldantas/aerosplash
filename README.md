@@ -94,6 +94,7 @@ Alguns inimigos também soltam bolhas com efeitos temporários, como dano em dob
 | Moon Jelly | Tropa do golfinho: saia do círculo e bata enquanto ela murcha |
 | Puffer | Tropa do golfinho: derrube-o na direção dos outros, porque ele estoura |
 | Crab | Tropa do golfinho: atire quando ele ameaçar com as garras, para virá-lo |
+| John Frutiger | Chefe da onda 15, luta sozinho: acerte-o na recarga, atire na moeda antes dele e pule o escorregão para abrir o paletó |
 | Giants | Os chefes seguintes, a cada 5 ondas |
 
 A partir da onda 7 aparecem os **elites**, com um anel colorido sobre a cabeça: amarelo é mais rápido, azul aguenta mais e vermelho bate mais forte. Eles valem o dobro de pontos.
@@ -153,6 +154,8 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/onda.js` | física e aparência da onda do golfinho |
 | `src/mar.js` | tropas do golfinho: água-viva, baiacu e caranguejo na luta |
 | `src/fauna.js` | modelos articulados e expressões desses três bichos |
+| `src/john.js` | luta do John Frutiger: tiros, escorregão, lápis, moeda, esquivas e o filhote |
+| `src/gente.js` | boneco do John na base do jogador, expressões, pistolas, lápis e moeda |
 | `src/perigo.js` | cor dos avisos de ataque, mais vermelha quanto maior o dano |
 | `src/rastro.js` | rastro de arco-íris dos saltos |
 | `src/canino.js` | movimento dos cães: marchas, poses e molas |
