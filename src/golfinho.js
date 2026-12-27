@@ -4,23 +4,22 @@
    Na segunda metade os filhotes saltam junto. Todo ataque avisa antes, mas uma vez só: o que o corpo já mostra não se repete no chão. */
 import * as THREE from 'three';
 import { Delfim, cristal } from './delfim.js';
-import { Onda } from './onda.js'; import { Rastro } from './rastro.js'; import { limpo, spawnPoint } from './enemies.js';
+import { Onda } from './onda.js'; import { Rastro } from './rastro.js'; import { AVISO, perigoDe } from './perigo.js'; import { limpo, spawnPoint } from './enemies.js';
 import { danoDe, ritmoDe, vidaChefeDe, vidaDe } from './foes.js';
 import { castWorld, chao, groundAt, heightAt, resolve, solidAt } from './world.js';
 
 const { clamp, lerp, smoothstep: ss } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = Math.random, RR = (a, b) => a + (b - a) * R();
 const v1 = V(), v2 = V(), v3 = V(), MAR = 0x18b4ff, RAIO = 1.7;
-export const PERIGO = 0xff9f45, TROPA = 0xb79bff; // cor dos avisos: laranja só para o golfinho, lilás suave para as tropas
 const PASSA = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
 
 /* ---------- avisos e ondas: malhas prontas desde o carregamento, moldadas ao chão ---------- */
 export class Palco {
   constructor(scene) {
-    this.faixas = Array.from({ length: 7 }, () => this.malha(scene, 40, 4, { k: 0, c: 0, f: 1, n: 1, seta: 0, cor: { value: new THREE.Color() } }, `uniform float k,c,f,n,seta; uniform vec3 cor;
+    this.faixas = Array.from({ length: 7 }, () => this.malha(scene, 40, 4, { k: 0, c: 0, f: 1, n: 1, seta: 0, p: 0 }, `uniform float k,c,f,n,seta; ${AVISO}
       float bicho(vec2 p){ float t=p.y,w=.3*sqrt(max(0.,1.-t*t))*mix(.35,1.,smoothstep(-1.,.25,t))*mix(1.,.45,smoothstep(.62,.8,t)); float d=abs(p.x)-w; d=min(d,max(abs(p.x)-.42*smoothstep(-1.02,-.9,t),abs(t+.93+abs(p.x)*.25)-.07)); return min(d,max(abs(p.x)-.52,abs(t-.3+abs(p.x)*.55)-.075)); }
       void main(){ float x=abs(u.x*2.-1.),y=u.y,b=smoothstep(.1/n,.02/n,abs(x-1.+.1/n)),e=step(y,k),q; if(n<2.){ vec2 p=vec2(u.x*2.-1.,(fract(y*c-k*1.6)*2.-1.)*1.12); q=mix(smoothstep(.04,-.02,bicho(p*vec2(1.15,1.))),smoothstep(.2,.14,abs(p.y+abs(p.x)*.7-.2))*step(abs(p.x),.62),seta); }
         else { float s=fract(y*c+.1*sin(u.x*44.)-k*2.4); q=smoothstep(0.,.1,s)*smoothstep(.34,.2,s)*(.6+.4*sin(u.x*44.+1.57)); }
-        gl_FragColor=vec4(mix(cor,vec3(1.,.96,.8),max(b,q)*.62),(b*.85+q*(.55+.35*e)+e*.16+.06)*f*smoothstep(0.,.03,y)*smoothstep(1.,.97,y)); }`));
+        gl_FragColor=vec4(aviso(p,max(b,q)*.62),(b*.85+q*(.55+.35*e)+e*.16+.06)*f*smoothstep(0.,.03,y)*smoothstep(1.,.97,y)); }`));
     this.aneis = Array.from({ length: 8 }, () => this.malha(scene, 112, 4, { f: 1 }, `uniform float f; void main(){ float v=u.y,c=smoothstep(.5,.62,v)*smoothstep(.8,.66,v),h=.5+.5*sin(u.x*6.28318*28.); gl_FragColor=vec4(mix(vec3(.1,.62,1.),vec3(.92,1.,1.),c+h*.18*v),(smoothstep(0.,.55,v)*smoothstep(1.,.75,v)*.62+c*.38)*f); }`));
     this.onda = new Onda(scene); this.rastro = new Rastro(scene);
     this.arco = this.malha(scene, 64, 1, { f: 1 }, `uniform float f; void main(){ float v=u.y; vec3 c=clamp(abs(fract(vec3(.0,.667,.333)+(1.-v)*.78)*6.-3.)-1.,0.,1.); gl_FragColor=vec4(mix(c,vec3(1.),.25),smoothstep(0.,.2,v)*smoothstep(1.,.8,v)*.62*f*smoothstep(0.,.12,u.x)*smoothstep(1.,.88,u.x)); }`);
@@ -34,10 +33,10 @@ export class Palco {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...PASSA, uniforms: u, vertexShader: 'varying vec2 u; varying vec3 w; void main(){ u=uv; w=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; varying vec3 w; ' + frag })); m.frustumCulled = false; m.layers.set(1); m.renderOrder = 4; scene.add(m); return { m, u, A, B, p: g.attributes.position, on: true };
   }
   livre(l) { return l.find(o => !o.on) || l[0]; }
-  // faixa de a até b, com a largura L, que enche em d segundos: por onde um corpo vai passar. seta: setas em vez de golfinhos; tropa: a versão discreta, em lilás
-  faixa(a, b, L, d, alto = false, seta = 0, tropa = false) {
+  // faixa de a até b, com a largura L, que enche em d segundos: por onde um corpo vai passar. dano dá a cor; seta: setas em vez de golfinhos; tropa: a versão discreta
+  faixa(a, b, L, d, dano, alto = false, seta = 0, tropa = false) {
     const o = this.livre(this.faixas), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l; for (let i = 0, q = 0; i <= o.A; i++) for (let j = 0; j <= o.B; j++, q++) { const s = (j / o.B - .5) * L, x = a.x + dx * i / o.A + nx * s, z = a.z + dz * i / o.A + nz * s; o.p.setXYZ(q, x, chao(x, z) + .16, z); const uv = o.m.geometry.attributes.uv; uv.setXY(q, j / o.B, i / o.A); }
-    o.m.geometry.attributes.uv.needsUpdate = o.p.needsUpdate = true; o.u.k.value = 0; o.u.c.value = Math.max(2, Math.round(l / (alto ? 6 : 5.4))); o.u.n.value = alto ? 8 : 1; o.u.seta.value = seta; o.u.f.value = alto ? .38 : tropa ? .62 : 1; o.u.cor.value.set(tropa ? TROPA : PERIGO); o.f0 = o.u.f.value; o.t = 0; o.d = d; o.on = o.m.visible = true; return o;
+    o.m.geometry.attributes.uv.needsUpdate = o.p.needsUpdate = true; o.u.k.value = 0; o.u.c.value = Math.max(2, Math.round(l / (alto ? 6 : 5.4))); o.u.n.value = alto ? 8 : 1; o.u.seta.value = seta; o.u.f.value = alto ? .5 : tropa ? .7 : 1; o.u.p.value = perigoDe(dano); o.f0 = o.u.f.value; o.t = 0; o.d = d; o.on = o.m.visible = true; return o;
   }
   // anel do sonar: corre pelo chão a partir de c; pula-se por cima
   anel(c, sp, dano, ate = 36) { const o = this.livre(this.aneis); Object.assign(o, { x: c.x, z: c.z, y: c.y, r: 1.2, sp, dano, ate, on: true, bateu: false }); o.m.visible = true; return o; }
@@ -153,7 +152,7 @@ export class Golfinho extends Corpo {
   }
   mergulha(depois) { this.vai('mergulha'); this.depois = depois; this.p0 = this.m.position.clone(); }
   diz(k, txt) { if (!this.ja[k]) { this.ja[k] = 1; this.g.aviso?.(txt); } } // só na primeira vez
-  surge(p = this.lugar()) { this.base = p; this.vai('avisa'); this.poca?.fecha(); this.poca = this.agua(p); this.g.audio.foe.nasce(.55, p.distanceTo(this.g.player.pos)); this.marca = this.g.marks.add(p.x, p.y, p.z, 4.2, .8); }
+  surge(p = this.lugar()) { this.base = p; this.vai('avisa'); this.poca?.fecha(); this.poca = this.agua(p); this.g.audio.foe.nasce(.55, p.distanceTo(this.g.player.pos)); this.marca = this.g.marks.add(p.x, p.y, p.z, 4.2, .8, 17 * this.dm); }
   escolhe() {
     const l = this.fase === 1 ? { esfera: 2.6, sonar: 2, salta: 2.2, mare: 1.7 } : { esfera: 2.6, sonar: 1.7, salta: 1.8, mare: 1.7, cardume: 2.8 }; if (this.feitos >= 2) { delete l.sonar; } if (this.semBola >= 3) return 'esfera'; delete l[this.ult]; let r = R() * Object.values(l).reduce((a, b) => a + b, 0); for (const k in l) if ((r -= l[k]) < 0) return k; return 'salta';
   }
@@ -220,15 +219,15 @@ export class Golfinho extends Corpo {
   }
   mira(a) {
     const g = this.g, P = g.player, F = this.fase, w = (F === 1 ? .8 : .62) / this.rt, T = F === 1 ? 1.1 : .98, k = w + T * .5; let x = P.pos.x + P.vel.x * k * .55, z = P.pos.z + P.vel.z * k * .55; const d0 = Math.hypot(x - a.x, z - a.z); if (d0 < 7) { const c = d0 < .5 ? R() * 6.28 : Math.atan2(z - a.z, x - a.x); x = a.x + Math.cos(c) * 7; z = a.z + Math.sin(c) * 7; } else if (d0 > 30) { x = a.x + (x - a.x) * 30 / d0; z = a.z + (z - a.z) * 30 / d0; }
-    const y = groundAt(x, z, P.pos.y + 1).h, b = V(x, y, z), d = Math.hypot(x - a.x, z - a.z); this.ini = a.clone(); this.o = arco(V(a.x, a.y - 4, a.z), V(x, y - 3.5, z), 7 + d * .16, T); this.poca ||= this.agua(a, 5.2); this.w = w; this.base = b; g.marks.add(x, y, z, 4.6, w + this.o.T); g.audio.foe.beep(1.1); this.lad = RR(-.9, .9); this.vai('mira');
+    const y = groundAt(x, z, P.pos.y + 1).h, b = V(x, y, z), d = Math.hypot(x - a.x, z - a.z); this.ini = a.clone(); this.o = arco(V(a.x, a.y - 4, a.z), V(x, y - 3.5, z), 7 + d * .16, T); this.poca ||= this.agua(a, 5.2); this.w = w; this.base = b; g.marks.add(x, y, z, 4.6, w + this.o.T, 25 * this.dm); g.audio.foe.beep(1.1); this.lad = RR(-.9, .9); this.vai('mira');
   }
   preamar() {
-    const g = this.g, P = g.player, a = R() * 6.283, d = V(Math.cos(a), 0, Math.sin(a)), c = V(P.pos.x - d.x * 33, 0, P.pos.z - d.z * 33); this.o = { c, d }; g.palco.faixa(c, V(P.pos.x + d.x * 24, 0, P.pos.z + d.z * 24), 40, 1.45 + 2, true); this.diz('mare', 'Big wave: jump over it'); g.audio.foe.onda(3.6); g.audio.foe.assobio(.8, .9, 1); this.vai('mare');
+    const g = this.g, P = g.player, a = R() * 6.283, d = V(Math.cos(a), 0, Math.sin(a)), c = V(P.pos.x - d.x * 33, 0, P.pos.z - d.z * 33); this.o = { c, d }; g.palco.faixa(c, V(P.pos.x + d.x * 24, 0, P.pos.z + d.z * 24), 40, 1.45 + 2, 25 * this.dm, true); this.diz('mare', 'Big wave: jump over it'); g.audio.foe.onda(3.6); g.audio.foe.assobio(.8, .9, 1); this.vai('mare');
   }
   // filhotes em fila, cada um numa faixa que passa por onde você está indo; o chefe fecha a série
   cardume() {
     const g = this.g, P = g.player, N = 5; let a = R() * 6.283; this.vai('cardume'); this.diz('cardume', 'Young dolphins: stay off the lanes'); this.w = .5 + N * .5 + .5; g.audio.foe.assobio(1.6, .5); g.audio.foe.assobio(2, .4, .6);
-    for (let i = 0; i < N; i++) this.depoisDe(.25 + i * .5, () => { a += 1.1 + R() * .9; const c = Math.cos(a), s = Math.sin(a), k = .55, px = P.pos.x + P.vel.x * k, pz = P.pos.z + P.vel.z * k, h = P.pos.y - chao(px, pz) > 3.5 ? P.pos.y - .5 : null, A = V(px - c * 17, 0, pz - s * 17), B = V(px + c * 17, 0, pz + s * 17); A.y = chao(A.x, A.z); B.y = chao(B.x, B.z); const w = .85; g.palco.faixa(A, B, 1.5, w, false, 0, true); /* some quando ele pula */
+    for (let i = 0; i < N; i++) this.depoisDe(.25 + i * .5, () => { a += 1.1 + R() * .9; const c = Math.cos(a), s = Math.sin(a), k = .55, px = P.pos.x + P.vel.x * k, pz = P.pos.z + P.vel.z * k, h = P.pos.y - chao(px, pz) > 3.5 ? P.pos.y - .5 : null, A = V(px - c * 17, 0, pz - s * 17), B = V(px + c * 17, 0, pz + s * 17); A.y = chao(A.x, A.z); B.y = chao(B.x, B.z); const w = .85; g.palco.faixa(A, B, 1.5, w, 13 * this.dm, false, 0, true); /* some quando ele pula */
       for (const q of [A, B]) if (heightAt(q.x, q.z) > .3) this.agua(q, 2.4, w + 1.5); g.audio.foe.beep(1.3 + i * .08); this.depoisDe(w, () => { const y = (h ?? chao(px, pz) + 1.1), base = (A.y + B.y) / 2 - 1.6, o = { a: A.clone().setY(A.y - 1.6), b: B.clone().setY(B.y - 1.6), H: Math.max(2.4, y - base), T: 1.3 }; g.enemies.push(new Filhote(g, o, 13 * this.dm, this.wave)); g.audio.foe.assobio(RR(1.7, 2.2), .22, .5); g.audio.foe.splash(.4); }); });
   }
 }

@@ -131,7 +131,7 @@ Object.assign(Enemy.prototype, {
   // bolha em arco: o anel no chão marca onde e quando ela cai
   lob(P, err) {
     const g = this.g, o = this.rig.muzzle.clone(), a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * err, T = THREE.MathUtils.clamp(o.distanceTo(P.pos) / 13, 1.15, 2.3), x = P.pos.x + P.vel.x * T * .45 + Math.cos(a) * q, z = P.pos.z + P.vel.z * T * .45 + Math.sin(a) * q, y = groundAt(x, z, P.pos.y + 1).h, G = 18;
-    v3.set((x - o.x) / T, (y - o.y) / T + G * T / 2, (z - o.z) / T); const sp = v3.length(); g.enemyShot(o, v3.divideScalar(sp), sp, 24 * this.dm, .34, { grav: G, splash: 3, t: T + 1.5, c: [1, .55, .12, 1.7] }); g.marks.add(x, y, z, 3, T); g.audio.foe.tone(210, 90, .22, .16); g.audio.foe.noise(500, 1, .16, .16, 'lowpass', 120);
+    v3.set((x - o.x) / T, (y - o.y) / T + G * T / 2, (z - o.z) / T); const sp = v3.length(); g.enemyShot(o, v3.divideScalar(sp), sp, 24 * this.dm, .34, { grav: G, splash: 3, t: T + 1.5, c: [1, .55, .12, 1.7] }); g.marks.add(x, y, z, 3, T, 24 * this.dm); g.audio.foe.tone(210, 90, .22, .16); g.audio.foe.noise(500, 1, .16, .16, 'lowpass', 120);
   },
   // metade da vida: o gigante acelera até o fim da luta
   enfurece() { const g = this.g, p = this.pos; this.furia = true; this.rt *= 1.25; this.sp *= 1.15; this.cd = 1; g.audio.foe.boom(); g.fx.splash(v1.copy(p).setY(p.y + this.s), 50, 7, .09); for (let i = 0; i < 3; i++) g.fx.rings.add(p.x, p.y + .15 + i * this.s * .7, p.z, 0, 1, 0, 5 + i * 2, .6 + i * .15, 1); g.player.cam.shake = Math.max(g.player.cam.shake, .6); },
