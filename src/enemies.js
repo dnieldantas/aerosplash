@@ -7,6 +7,7 @@ import { castWorld, gloss, groundAt, heightAt, resolve, solidAt } from './world.
 
 const RR = (a, b) => a + (b - a) * Math.random(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), nv = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 const AURA = new THREE.TorusGeometry(.32, .055, 10, 36).rotateX(Math.PI / 2), auraM = {}; // auréola dos elites
+export const aura = el => new THREE.Mesh(AURA, auraM[el.cor] ||= gloss(el.cor, { emissive: el.cor, emissiveIntensity: 1.5 }));
 export class Enemy {
   constructor(g, type, x, z, wave, y = 60) { // type: 'tipo' ou 'tipo+elite'; y: procura o chão daí para baixo
     let el; [type, el] = type.split('+'); const E = this.el = ELITES[el]; let T = TYPES[type]; if (type === 'boss') T = { ...T, ...chefeDa(wave) }; this.T = T; this.g = g; this.type = type; this.hp = this.max = (type === 'boss' ? vidaChefeDe(T, wave) : T.hp * vidaDe(wave)) * (E?.vida || 1); this.dm = danoDe(wave) * (E?.dano || 1) * (T.forca || 1); this.rt = ritmoDe(wave) * (E?.ritmo || 1); this.s = T.scale; this.sp = T.sp * velDe(wave) * (E?.vel || 1); this.pos = new THREE.Vector3(x, 0, z); this.pos.y = groundAt(x, z, y).h; this.vel = new THREE.Vector3(); this.yaw = 0; this.pitch = 0; this.leaks = []; this.level = 1; this.cd = RR(1, 3); this.hop = RR(1, 3); this.str = Math.random() < .5 ? -1 : 1; this.grounded = false; this.dead = false; this.atk = 0; this.stun = 0; this.ph = 0;
@@ -15,7 +16,7 @@ export class Enemy {
     this.nasce = { t: 0, y: this.pos.y, d: type === 'boss' ? 2.7 : type === 'heavy' ? 1.5 : type === 'mini' ? .8 : 1.1 }; this.oculto = true; this.rig.root.visible = false; this.pos.y -= 2.2 * this.s; this.level = .08;
   }
   extras(type, wave) {
-    const R = this.rig.root; if (this.el) { const m = this.aura = new THREE.Mesh(AURA, auraM[this.el.cor] ||= gloss(this.el.cor, { emissive: this.el.cor, emissiveIntensity: 1.5 })); R.add(m); }
+    const R = this.rig.root; if (this.el) { R.add(this.aura = aura(this.el)); }
     if (type === 'flyer') { this.bal = balloon(); R.add(this.bal); this.bhp = 18; this.alt = RR(4.2, 6.2); }
     if (type === 'bomber') { this.bomb = bomb(); R.add(this.bomb); }
     if (type === 'shield') { this.sm = crackMaterial(0xbfe6ff, 4); const s = this.sh = new THREE.Group(), m = new THREE.Mesh(setRest(shieldGeo(), new THREE.Vector3()), this.sm); m.renderOrder = 3; m.frustumCulled = false; s.add(m, shieldRim()); R.add(s); this.shp = this.shm = 110 * vidaDe(wave); }

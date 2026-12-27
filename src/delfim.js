@@ -19,7 +19,7 @@ const seccao = (s, a) => {
 };
 
 // nadadeira: folha de seção em gota. ponta, corda e recuo ao longo da envergadura u; cresce em +y, com o corte da frente em -z; a base alarga e se funde no corpo
-const folha = (alt, corda, recuo, esp, cor, NU = 24, NV = 14) => {
+export const folha = (alt, corda, recuo, esp, cor, NU = 24, NV = 14) => {
   const p = [], c = [], fl = [], ix = []; for (const f of [1, -1]) { const b = p.length / 3; for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) { const u = i / NU, v = (1 - Math.cos(j / NV * Math.PI)) / 2, r = Math.exp(-u * 13), C = corda(u) * (1 + r * .22), t = (esp * (1 - u * .72) + r * esp * 1.3) * Math.sqrt(v) * (1 - v) * 2.6 * Math.min(1, C * 9); p.push(f * t, u * alt, recuo(u) + v * C - r * corda(0) * .1); cor(u, v); c.push(tmp.r, tmp.g, tmp.b); fl.push(-1, u, v); if (i < NU && j < NV) { const a = b + i * (NV + 1) + j, d = a + NV + 1; f > 0 ? ix.push(a, d, a + 1, a + 1, d, d + 1) : ix.push(a, a + 1, d, a + 1, d + 1, d); } } }
   return monta(p, c, fl, ix);
 };

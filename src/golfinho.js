@@ -4,28 +4,28 @@
    Na segunda metade os filhotes saltam junto. Todo ataque avisa antes: faixa, círculo, estalidos ou o ronco da onda. */
 import * as THREE from 'three';
 import { Delfim, cristal } from './delfim.js';
-import { Onda } from './onda.js'; import { limpo, spawnPoint } from './enemies.js';
+import { Onda } from './onda.js'; import { Rastro } from './rastro.js'; import { limpo, spawnPoint } from './enemies.js';
 import { danoDe, ritmoDe, vidaChefeDe, vidaDe } from './foes.js';
 import { castWorld, chao, groundAt, heightAt, resolve, solidAt } from './world.js';
 
-const { clamp, lerp, smoothstep: ss } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), R = Math.random, RR = (a, b) => a + (b - a) * R();
+const { clamp, lerp, smoothstep: ss } = THREE.MathUtils, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = Math.random, RR = (a, b) => a + (b - a) * R();
 const v1 = V(), v2 = V(), v3 = V(), MAR = 0x18b4ff, RAIO = 1.7;
 const PASSA = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
 
 /* ---------- avisos e ondas: malhas prontas desde o carregamento, moldadas ao chão ---------- */
 export class Palco {
   constructor(scene) {
-    this.faixas = Array.from({ length: 7 }, () => this.malha(scene, 40, 4, { k: 0, c: 0, f: 1, n: 1 }, `uniform float k,c,f,n;
+    this.faixas = Array.from({ length: 7 }, () => this.malha(scene, 40, 4, { k: 0, c: 0, f: 1, n: 1, seta: 0 }, `uniform float k,c,f,n,seta;
       float bicho(vec2 p){ float t=p.y,w=.3*sqrt(max(0.,1.-t*t))*mix(.35,1.,smoothstep(-1.,.25,t))*mix(1.,.45,smoothstep(.62,.8,t)); float d=abs(p.x)-w; d=min(d,max(abs(p.x)-.42*smoothstep(-1.02,-.9,t),abs(t+.93+abs(p.x)*.25)-.07)); return min(d,max(abs(p.x)-.52,abs(t-.3+abs(p.x)*.55)-.075)); }
-      void main(){ float x=abs(u.x*2.-1.),y=u.y,b=smoothstep(.1/n,.02/n,abs(x-1.+.1/n)),e=step(y,k),q; if(n<2.){ vec2 p=vec2(u.x*2.-1.,(fract(y*c-k*1.6)*2.-1.)*1.12); q=smoothstep(.04,-.02,bicho(p*vec2(1.15,1.))); }
+      void main(){ float x=abs(u.x*2.-1.),y=u.y,b=smoothstep(.1/n,.02/n,abs(x-1.+.1/n)),e=step(y,k),q; if(n<2.){ vec2 p=vec2(u.x*2.-1.,(fract(y*c-k*1.6)*2.-1.)*1.12); q=mix(smoothstep(.04,-.02,bicho(p*vec2(1.15,1.))),smoothstep(.2,.14,abs(p.y+abs(p.x)*.7-.2))*step(abs(p.x),.62),seta); }
         else { float s=fract(y*c+.1*sin(u.x*44.)-k*2.4); q=smoothstep(0.,.1,s)*smoothstep(.34,.2,s)*(.6+.4*sin(u.x*44.+1.57)); }
         gl_FragColor=vec4(mix(vec3(1.,.36,.06),vec3(1.,.96,.8),max(b,q)*.62),(b*.85+q*(.55+.35*e)+e*.16+.06)*f*smoothstep(0.,.03,y)*smoothstep(1.,.97,y)); }`));
     this.aneis = Array.from({ length: 8 }, () => this.malha(scene, 112, 4, { f: 1 }, `uniform float f; void main(){ float v=u.y,c=smoothstep(.5,.62,v)*smoothstep(.8,.66,v),h=.5+.5*sin(u.x*6.28318*28.); gl_FragColor=vec4(mix(vec3(.1,.62,1.),vec3(.92,1.,1.),c+h*.18*v),(smoothstep(0.,.55,v)*smoothstep(1.,.75,v)*.62+c*.38)*f); }`));
-    this.onda = new Onda(scene);
+    this.onda = new Onda(scene); this.rastro = new Rastro(scene);
     this.arco = this.malha(scene, 64, 1, { f: 1 }, `uniform float f; void main(){ float v=u.y; vec3 c=clamp(abs(fract(vec3(.0,.667,.333)+(1.-v)*.78)*6.-3.)-1.,0.,1.); gl_FragColor=vec4(mix(c,vec3(1.),.25),smoothstep(0.,.2,v)*smoothstep(1.,.8,v)*.62*f*smoothstep(0.,.12,u.x)*smoothstep(1.,.88,u.x)); }`);
     this.halo = { m: new THREE.Group(), on: true }; const f = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * .62832 + 1.5708, r = i % 2 ? .19 : .4; f[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } const eg = new THREE.ExtrudeGeometry(f, { depth: .1, bevelSize: .06, bevelThickness: .07, bevelSegments: 5 }).center(), mt = new THREE.MeshPhysicalMaterial({ color: 0xffc21e, emissive: 0xff8a00, emissiveIntensity: .16, roughness: .12, clearcoat: 1, metalness: .25 }); for (let i = 0; i < 5; i++) this.halo.m.add(new THREE.Mesh(eg, mt)); scene.add(this.halo.m);
     const jeito = new THREE.Group(); jeito.add(new Delfim(1, 12, 8), cristal(1)); jeito.scale.setScalar(1e-4); jeito.traverse(o => o.frustumCulled = false); this.halo.m.traverse(o => o.frustumCulled = false); scene.add(jeito); // o golfinho e a esfera também compilam no carregamento
-    this.todas = [...this.faixas, ...this.aneis, this.onda, this.arco, this.halo, { m: jeito }]; this.pronto = () => { this.limpa(); this.pronto = null; }; // desenhadas sem tamanho no carregamento, para compilar antes da luta
+    this.todas = [...this.faixas, ...this.aneis, this.onda, this.arco, this.halo, { m: jeito }]; this.pronto = () => { this.limpa(true); this.pronto = null; }; // desenhadas sem tamanho no carregamento, para compilar antes da luta
   }
   malha(scene, A, B, un, frag) {
     const g = new THREE.BufferGeometry(), n = (A + 1) * (B + 1), uv = new Float32Array(n * 2), ix = []; for (let i = 0, q = 0; i <= A; i++) for (let j = 0; j <= B; j++, q++) { uv[q * 2] = i / A; uv[q * 2 + 1] = j / B; if (i < A && j < B) ix.push(q, q + B + 1, q + 1, q + 1, q + B + 1, q + B + 2); }
@@ -33,10 +33,10 @@ export class Palco {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...PASSA, uniforms: u, vertexShader: 'varying vec2 u; varying vec3 w; void main(){ u=uv; w=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 u; varying vec3 w; ' + frag })); m.frustumCulled = false; m.layers.set(1); m.renderOrder = 4; scene.add(m); return { m, u, A, B, p: g.attributes.position, on: true };
   }
   livre(l) { return l.find(o => !o.on) || l[0]; }
-  // faixa de a até b, com a largura L, que enche em d segundos: por onde um corpo vai passar
-  faixa(a, b, L, d, alto = false) {
+  // faixa de a até b, com a largura L, que enche em d segundos: por onde um corpo vai passar. O desenho é o do golfinho, ou setas
+  faixa(a, b, L, d, alto = false, seta = 0) {
     const o = this.livre(this.faixas), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l; for (let i = 0, q = 0; i <= o.A; i++) for (let j = 0; j <= o.B; j++, q++) { const s = (j / o.B - .5) * L, x = a.x + dx * i / o.A + nx * s, z = a.z + dz * i / o.A + nz * s; o.p.setXYZ(q, x, chao(x, z) + .16, z); const uv = o.m.geometry.attributes.uv; uv.setXY(q, j / o.B, i / o.A); }
-    o.m.geometry.attributes.uv.needsUpdate = o.p.needsUpdate = true; o.u.k.value = 0; o.u.c.value = Math.max(2, Math.round(l / (alto ? 6 : 5.4))); o.u.n.value = alto ? 8 : 1; o.u.f.value = alto ? .9 : 1; o.f0 = o.u.f.value; o.t = 0; o.d = d; o.on = o.m.visible = true; return o;
+    o.m.geometry.attributes.uv.needsUpdate = o.p.needsUpdate = true; o.u.k.value = 0; o.u.c.value = Math.max(2, Math.round(l / (alto ? 6 : 5.4))); o.u.n.value = alto ? 8 : 1; o.u.seta.value = seta; o.u.f.value = alto ? .9 : 1; o.f0 = o.u.f.value; o.t = 0; o.d = d; o.on = o.m.visible = true; return o;
   }
   // anel do sonar: corre pelo chão a partir de c; pula-se por cima
   anel(c, sp, dano, ate = 36) { const o = this.livre(this.aneis); Object.assign(o, { x: c.x, z: c.z, y: c.y, r: 1.2, sp, dano, ate, on: true, bateu: false }); o.m.visible = true; return o; }
@@ -47,14 +47,14 @@ export class Palco {
       for (let i = 0, q = 0; i <= o.A; i++) { const a = i / o.A * 6.28318, c = Math.cos(a), s = Math.sin(a), h = chao(o.x + c * o.r, o.z + s * o.r); for (let j = 0; j <= o.B; j++, q++) { const v = j / o.B, r = o.r - 1 + v * 1.25; o.p.setXYZ(q, o.x + c * r, h + .06 + [0, .35, .8, 1, .04][j] * H, o.z + s * r); } } o.p.needsUpdate = true;
       const x = P.pos.x - o.x, z = P.pos.z - o.z, d = Math.hypot(x, z) || 1; if (!o.bateu && d > r0 - .45 && d < o.r + .45) { const h = P.pos.y - chao(P.pos.x, P.pos.z); if (h < .7 && h > -2) { o.bateu = true; g.hurt(o.dano, v2.set(x / d, .45, z / d), 9); } }
     }
-    if (this.onda.on) this.onda.update(dt, g);
+    if (this.onda.on) this.onda.update(dt, g); this.rastro.update(dt, g.olho);
     const A = this.arco; if (A.on) { A.t += dt; A.u.f.value = Math.min(1, A.t * 2.5) * clamp((A.d - A.t) / .8, 0, 1); if (A.t > A.d) A.on = A.m.visible = false; }
   }
   // estrelas que rodam sobre a cabeça de quem está tonto; k: quanto se veem
   estrelas(c, t, k) { const h = this.halo; h.on = h.m.visible = k > .01; h.m.position.copy(c); h.m.children.forEach((o, i) => { const a = t * 3.4 + i * 1.25664; o.position.set(Math.cos(a) * 1.75, Math.sin(a * 2 + t) * .22, Math.sin(a) * 1.75); o.rotation.set(.2 * Math.sin(t * 3 + i), t * 4 + i, 0); o.scale.setScalar(k * .8 * (.85 + .15 * Math.sin(t * 7 + i * 2))); }); }
   // arco-íris de pé sobre c, atravessado para quem olha de P
   iris(c, P, r, d) { const o = this.arco, a = Math.atan2(P.z - c.z, P.x - c.x) + Math.PI / 2, x = Math.cos(a), z = Math.sin(a); for (let i = 0, q = 0; i <= o.A; i++) { const t = i / o.A * Math.PI; for (let j = 0; j <= o.B; j++, q++) { const k = r * (.8 + .2 * j / o.B); o.p.setXYZ(q, c.x + x * Math.cos(t) * k, c.y - .5 + Math.sin(t) * k, c.z + z * Math.cos(t) * k); } } o.p.needsUpdate = true; o.t = 0; o.d = d; o.on = o.m.visible = true; }
-  limpa() { for (const o of this.todas) o.on = o.m.visible = false; }
+  limpa(tudo) { for (const o of this.todas) o.on = o.m.visible = false; if (tudo) this.rastro.limpa(); }
 }
 
 /* ---------- salto: um arco de a até b que passa por cima do que houver no caminho ---------- */
@@ -63,7 +63,7 @@ const noArco = (o, u, p, q) => { p.lerpVectors(o.a, o.b, u); p.y += 4 * o.H * u 
 // põe um corpo no arco: o rumo segue a velocidade e a espinha curva junto com a trajetória
 const voa = (m, o, u, L) => { noArco(o, u, m.position, v3); const h = Math.hypot(v3.x, v3.z), l = L / Math.max(6, v3.length()) / 2, pt = t => { noArco(o, clamp(t, -.1, 1.1), v1, v2); return Math.atan2(v2.y, Math.hypot(v2.x, v2.z)); }; m.rotation.set(Math.atan2(v3.y, h), Math.atan2(-v3.x, -v3.z), 0, 'YXZ'); m.arco = clamp((pt(u - l) - pt(u + l)) * 1.1, -.4, 1.7); };
 
-class Corpo { // o que o jogo espera de quem está em g.enemies
+export class Corpo { // o que o jogo espera de quem está em g.enemies
   constructor(g, type, T, s, wave) { Object.assign(this, { g, type, T, s, wave, dm: danoDe(wave) * (T.forca || 1), rt: ritmoDe(wave), pos: V(), vel: V(), stun: 0, dead: false, grounded: false, aberto: false, oculto: false, t: 0 }); }
   toca(raio) { const P = this.g.player; for (const h of [.4, 1.2]) if (this.m.toca(v1.copy(P.pos).setY(P.pos.y + h), raio)) return true; return false; }
   segue() { this.pos.copy(this.m.position); this.pos.y = this.oculto ? -60 : this.pos.y - this.s; this.vel.set(0, 0, 0); this.grounded = false; } // empurrões não movem quem está na água
@@ -77,7 +77,7 @@ class Filhote extends Corpo {
   die() { this.some(); }
   some() { this.dead = true; this.rig.dispose(); }
   update(dt) {
-    this.t += dt; const u = this.t / this.o.T, m = this.m, g = this.g; m.fase += dt * 16; voa(m, this.o, u, 4.2); m.giro = Math.sin(u * 3.14) * this.lad; m.molda(this.t > dt ? dt : 0); if (this.t === dt) g.fx.splash(v1.copy(m.position).setY(this.o.a.y + 1.6), 12, 4, .07); this.segue();
+    this.t += dt; const u = this.t / this.o.T, m = this.m, g = this.g; m.fase += dt * 16; voa(m, this.o, u, 4.2); m.giro = Math.sin(u * 3.14) * this.lad; m.molda(this.t > dt ? dt : 0); g.palco.rastro.risca(this, m.ponto(.55, v3), 1.3, 1.3); if (this.t === dt) g.fx.splash(v1.copy(m.position).setY(this.o.a.y + 1.6), 12, 4, .07); this.segue();
     if (!this.bateu && this.toca(.55)) { this.bateu = true; v2.subVectors(this.o.b, this.o.a).setY(0).normalize().setY(.4); g.hurt(this.dano, v2, 9); } if (u >= 1) { g.fx.splash(v1.copy(this.o.b).setY(this.o.b.y + 1.6), 16, 5, .07); g.audio.foe.splash(.5); this.some(); }
   }
 }
@@ -107,6 +107,7 @@ class Esfera extends Corpo {
 
 /* ---------- o chefe ---------- */
 const L = 15, K = L / 10, DE_PE = 1.12, LADO = .85; // comprimento em metros; as alturas abaixo foram acertadas para 10 e crescem com K; inclinação de quem está de pé na poça; rolagem de quem está encalhado
+const NO_AR = new Set(['nasce', 'voa', 'volta', 'tomba', 'mare', 'furia', 'morre']); // quando deixa o rastro de arco-íris
 export class Golfinho extends Corpo {
   constructor(g, x, z, wave, T) {
     super(g, 'boss', T, 3.3, wave); this.hp = this.max = vidaChefeDe(T, wave); const m = this.m = new Delfim(L); m.visible = false; g.scene.add(m); this.rig = { root: m, feet: [], dispose: () => { this.bola?.some(false); this.poca?.fecha(); this.guia?.removeFromParent(); g.palco.limpa(); m.removeFromParent(); m.dispose(); } };
@@ -134,7 +135,7 @@ export class Golfinho extends Corpo {
     if (this.soma > this.max * .045 && !(this.grito > 0)) { this.soma = 0; this.grito = 1.5; this.ai = 1; this.g.audio.foe.assobio(RR(1.5, 1.9), .26, .8); }
   }
   die(dir) { // um último salto, devagar; no alto ele vira água e bolhas
-    if (this.est === 'morre' || this.dead) return; const g = this.g; this.hp = 0; this.aberto = false; this.bola?.some(); this.bola = null; this.guia?.removeFromParent(); this.guia = null; this.agenda = []; g.palco.limpa(); g.marks.clear(); for (const e of g.enemies) if (e.type === 'filhote') e.die(); this.m.visible = true; const p = this.m.position.clone(); if (this.oculto) p.y = chao(p.x, p.z); this.oculto = true; this.vai('morre'); this.a0 = p; this.y0 = this.m.rotation.x; g.audio.foe.assobio(.6, 1.5, 1.2); g.palco.iris(V(p.x, chao(p.x, p.z), p.z), g.player.pos, 17, 3.4);
+    if (this.est === 'morre' || this.dead) return; const g = this.g; this.hp = 0; this.aberto = false; this.bola?.some(); this.bola = null; this.guia?.removeFromParent(); this.guia = null; this.agenda = []; g.palco.limpa(); g.marks.clear(); for (const e of g.enemies) if (e.type === 'filhote') e.die(); else if (e.T.mar) e.parte(); g.queue = g.queue.filter(k => k === 'boss'); /* as tropas vão embora com ele */ this.m.visible = true; const p = this.m.position.clone(); if (this.oculto) p.y = chao(p.x, p.z); this.oculto = true; this.vai('morre'); this.a0 = p; this.y0 = this.m.rotation.x; g.audio.foe.assobio(.6, 1.5, 1.2); g.palco.iris(V(p.x, chao(p.x, p.z), p.z), g.player.pos, 17, 3.4);
   }
   estoura() {
     this.dead = true; const g = this.g, p = this.m.position.clone(); this.poca?.fecha(); for (let i = 0; i <= 12; i++) { this.m.ponto(.05 + i / 12 * .9, v1); g.fx.splash(v1, 16, 6, .1); g.fx.bubbles(v1, 7, 5, .24); } for (let i = 0; i < 30; i++) { v3.set(RR(-1, 1), RR(-1, 1), RR(-1, 1)).normalize(); g.fx.shards.add(v2.copy(p).addScaledVector(v3, 1.6), v3.clone().multiplyScalar(RR(2, 8)), RR(.12, .4)); }
@@ -160,7 +161,7 @@ export class Golfinho extends Corpo {
     if (k === 'sonar') { this.feitos++; this.vai('sonar'); A.estalos(.75); this.diz(k, 'Sonar: jump over the rings'); } else if (k === 'esfera') { this.feitos++; this.vai('esfera'); this.diz(k, 'Shoot the crystal ball until it turns gold'); this.guia = cristal(RAIO); this.guia.scale.setScalar(.01); this.g.scene.add(this.guia); A.assobio(1.2, .8); A.cristal(.75); }
     else { this.feitos = 0; A.assobio(k === 'mare' ? .75 : 1, .5); this.mergulha(k); }
   }
-  furia() { this.fase = 2; this.vai('furia'); this.p0 = this.m.position.clone(); const g = this.g; g.audio.foe.assobio(1, .9, 1.3); g.audio.foe.assobio(1.5, .9, .7); g.palco.iris(this.base, g.player.pos, 17, 3.2); this.jorro(this.base, 1); }
+  furia() { this.fase = 2; this.vai('furia'); this.p0 = this.m.position.clone(); const g = this.g; g.audio.foe.assobio(1, .9, 1.3); g.audio.foe.assobio(1.5, .9, .7); g.palco.iris(this.base, g.player.pos, 17, 3.2); this.jorro(this.base, 1); if (this.T.tropas) g.queue.push(...this.T.tropas); /* chama mais um de cada */ }
   depoisDe(t, f) { this.agenda.push({ t, f }); }
 
   update(dt) {
@@ -213,6 +214,7 @@ export class Golfinho extends Corpo {
       if (E === 'assiste' && this.bola && !volta) { const p = this.bola.m.position, a = Math.atan2(m.position.x - p.x, m.position.z - p.z) - this.yaw; m.olhar = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -.8, .8); } // acompanha a esfera com a cabeça
     } else if (E === 'morre') { m.palpebra = .85; m.tonto = .5; } else if (E === 'tomba') m.susto = 1;
     m.boca = boca; m.asa = asa; m.nado = nado; if (m.visible) m.molda(this.viu ? dt : 0); this.viu = m.visible; // ao reaparecer, a pose começa pronta
+    if (m.visible && NO_AR.has(E) && this.est === E) g.palco.rastro.risca(this, m.ponto(.5, v3), E === 'mare' ? 2.6 : 3.8, E === 'nasce' ? 3 : 2.4);
     this.segue();
   }
   mira(a) {
