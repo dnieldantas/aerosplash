@@ -161,7 +161,7 @@ export class Golfinho extends Corpo {
     if (k === 'sonar') { this.feitos++; this.vai('sonar'); A.estalos(.75); this.diz(k, 'Sonar: jump over the rings'); } else if (k === 'esfera') { this.feitos++; this.vai('esfera'); this.diz(k, 'Shoot the crystal ball until it turns gold'); this.guia = cristal(RAIO); this.guia.scale.setScalar(.01); this.g.scene.add(this.guia); A.assobio(1.2, .8); A.cristal(.75); }
     else { this.feitos = 0; A.assobio(k === 'mare' ? .75 : 1, .5); this.mergulha(k); }
   }
-  furia() { this.fase = 2; this.vai('furia'); this.p0 = this.m.position.clone(); const g = this.g; g.audio.foe.assobio(1, .9, 1.3); g.audio.foe.assobio(1.5, .9, .7); g.palco.iris(this.base, g.player.pos, 17, 3.2); this.jorro(this.base, 1); if (this.T.tropas) g.queue.push(...this.T.tropas); /* chama mais um de cada */ }
+  furia() { this.fase = 2; this.vai('furia'); this.p0 = this.m.position.clone(); const g = this.g; g.audio.foe.assobio(1, .9, 1.3); g.audio.foe.assobio(1.5, .9, .7); g.palco.iris(this.base, g.player.pos, 17, 3.2); this.jorro(this.base, 1); if (this.T.tropas) g.queue.push(...this.T.tropas, 'baiacu', 'medusa'); /* chama reforço */ }
   depoisDe(t, f) { this.agenda.push({ t, f }); }
 
   update(dt) {

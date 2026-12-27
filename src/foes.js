@@ -17,15 +17,15 @@ export const TYPES = {
   mortar: { nome: 'Mortar', dica: 'leave the circle on the ground', hp: 135, sp: 4.4, glass: 0xc0f4e8, liquid: 0x12a890, eye: 0xff7a1a, scale: 1.34, pts: 300, custo: 3, desde: 9, gun: 'morteiro', near: 16, far: 30, viva: 2 },
   heavy: { nome: 'Colossus', dica: 'slow to reload, so strike in the pause', hp: 400, sp: 4.8, glass: 0xffc8c0, liquid: 0xe0322a, eye: 0xffd21c, scale: 1.75, pts: 700, custo: 6, desde: 12, gun: 'giratoria', near: 8, far: 18, melee: 24, viva: 1 },
   // tropas do golfinho (mar.js): só entram na luta dele
-  medusa: { nome: 'Moon Jelly', hp: 50, sp: 4.6, scale: 1, pts: 200, custo: 1.5, desde: 999, viva: 3, mar: 1 },
-  baiacu: { nome: 'Puffer', hp: 42, sp: 7.8, scale: 1, pts: 150, custo: 1, desde: 999, viva: 3, mar: 1 },
-  siri: { nome: 'Crab', hp: 110, sp: 6.4, scale: 1, pts: 250, custo: 2, desde: 999, viva: 2, mar: 1 },
+  medusa: { nome: 'Moon Jelly', hp: 50, sp: 4.6, scale: 1, pts: 200, custo: 1.5, desde: 999, viva: 3, forca: 1.4, mar: 1 },
+  baiacu: { nome: 'Puffer', hp: 42, sp: 7.8, scale: 1, pts: 150, custo: 1, desde: 999, viva: 3, forca: 1.4, mar: 1 },
+  siri: { nome: 'Crab', hp: 110, sp: 6.4, scale: 1, pts: 250, custo: 2, desde: 999, viva: 2, forca: 1.4, mar: 1 },
   boss: { nome: 'Giant', hp: 0, sp: 6.4, glass: 0xc6e2ff, liquid: 0x1566e0, eye: 0xff3a1a, scale: 2.8, pts: 2000, custo: 0, desde: 99, gun: 'rifle', near: 9, far: 18, melee: 28 },
 };
 // A força de um chefe vem da onda, não de quem ele é: vida, dano, velocidade e cadência saem da ESCADA, abaixo. corpo (vida) e forca (dano) só compensam o jeito de cada luta, para qualquer um poder cair em qualquer onda com a mesma dificuldade. Chefe novo: ajuste os dois medindo na onda 5
 export const CHEFES = [
   { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, corpo: 1, sp: 5.4 }, // a luta está em matilha.js
-  { nome: 'Crystal Dolphin', dica: 'shoot the crystal ball back to strand it', golfinho: 1, corpo: .6, forca: 1.35, reforco: 1.5, tropas: ['medusa', 'baiacu', 'siri'] }, // a luta está em golfinho.js
+  { nome: 'Crystal Dolphin', dica: 'shoot the crystal ball back to strand it', golfinho: 1, corpo: .6, forca: 1.7, reforco: 2.1, vivos: 7, tropas: ['medusa', 'baiacu', 'siri'] }, // a luta está em golfinho.js
   { nome: 'Tidal Giant', corpo: .84, glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
   { nome: 'Storm Giant', corpo: .7, forca: .68, glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
@@ -79,7 +79,7 @@ export class Diretor {
     // a fila tem limite; o que sobra do orçamento vira elite, até dois terços da onda
     if (todos) fila.forEach((k, i) => { fila[i] = k + '+' + (todos === '*' ? elite(k) : todos); }); else if (w > 6) { const d = degrau(w) - 4; let q = Math.max(1 + (d / 2 | 0), 0), teto = fila.length * Math.min(.66, .1 + .035 * Math.max(0, d)); for (let i = 0; i < fila.length && i < teto && (q > 0 || b > 0); i++) { b -= TYPES[fila[i]].custo * 1.5; q--; fila[i] += '+' + elite(fila[i]); } for (let i = fila.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [fila[i], fila[j]] = [fila[j], fila[i]]; } }
     if (boss) for (let i = 0; i < chefesDe(w); i++) fila.splice(Math.min(fila.length, i * 6), 0, 'boss');
-    this.vivos = todos ? 6 : vivosDe(w); // elites demais juntos não dão saída
+    this.vivos = todos ? 6 : boss && chefeDa(w).vivos || vivosDe(w); // elites demais juntos não dão saída
     return { fila, titulo, dica };
   }
 }
