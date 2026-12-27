@@ -21,7 +21,7 @@ export const TYPES = {
 // A força de um chefe vem da onda, não de quem ele é: vida, dano, velocidade e cadência saem da ESCADA, abaixo. corpo (vida) e forca (dano) só compensam o jeito de cada luta, para qualquer um poder cair em qualquer onda com a mesma dificuldade. Chefe novo: ajuste os dois medindo na onda 5
 export const CHEFES = [
   { nome: 'Pack Leader', dica: 'hit it hard while it howls to stop the pack', matilha: 1, corpo: 1, sp: 5.4 }, // a luta está em matilha.js
-  { nome: 'Glass Giant', corpo: .78, forca: .8, glass: 0xc6e2ff, liquid: 0x1566e0 },
+  { nome: 'Crystal Dolphin', dica: 'shoot the crystal ball back to strand it', golfinho: 1, corpo: .6, forca: 1.35, reforco: .6 }, // a luta está em golfinho.js
   { nome: 'Tidal Giant', corpo: .84, glass: 0xb8f6e4, liquid: 0x0a9c86, salva: 1 }, // chuva de bolhas e pancada no chão
   { nome: 'Storm Giant', corpo: .7, forca: .68, glass: 0xe2ccff, liquid: 0x6a2be0, salva: 1, chama: 1 }, // também chama gotinhas
 ];
@@ -66,7 +66,7 @@ export class Diretor {
   onda(w) {
     const boss = w % 5 === 0, novo = Object.keys(TYPES).filter(k => TYPES[k].desde === w), fila = [], n = {}; let b = sobe(boss ? 'escolta' : 'quantidade', w), titulo = `Wave ${w}`, dica = '', pool = Object.keys(TYPES).filter(k => TYPES[k].desde <= w), todos = '';
     const max = k => k === 'heavy' ? 1 + Math.floor((w - 12) / 4) : k === 'runner' || k === 'mini' ? 99 : 1 + Math.ceil((w - TYPES[k].desde + 1) * .6), put = k => { const q = TYPES[k].bando || 1; for (let i = 0; i < q; i++) fila.push(k); n[k] = (n[k] || 0) + 1; b -= TYPES[k].custo * q; }, sorteia = l => l[Math.random() * l.length | 0], elite = k => sorteia(k === 'shield' ? ['veloz', 'furioso'] : EL); /* escudo e blindagem juntos viravam um muro */
-    if (boss) { const c = chefeDa(w), q = chefesDe(w); titulo = `Wave ${w}: ${q > 1 ? q + ' Giants' : c.nome}`; dica = c.dica || ''; if (c.matilha) b *= w < 20 ? 0 : .6; pool = pool.filter(k => k !== 'heavy'); } // na primeira vez, os cães são o reforço
+    if (boss) { const c = chefeDa(w), q = chefesDe(w); titulo = `Wave ${w}: ${q > 1 ? q + ' Giants' : c.nome}`; dica = c.dica || ''; if (c.matilha) b *= w < 20 ? 0 : .6; b *= c.reforco ?? 1; pool = pool.filter(k => k !== 'heavy'); } // na primeira vez, os cães são o reforço
     else if (novo.length) { const k = novo[novo.length - 1]; for (const t of novo) { put(t); if (TYPES[t].custo < 2.5 && (w > 2 || !TYPES[t].bando)) put(t); } dica = novo.map(t => TYPES[t].dica ? `${TYPES[t].nome}: ${TYPES[t].dica}` : '').filter(Boolean).join(' · '); }
     else if (w >= this.esp && w % 5 !== 1) { /* a onda de respiro nunca é temática */ let e; do e = ESPECIAIS[this.ne++ % ESPECIAIS.length]; while (e.elite && w < 16); /* as só de elites ficam para depois */ pool = e.t.filter(k => TYPES[k].desde <= w); titulo = `Wave ${w}: ${e.nome}`; dica = e.dica; todos = e.elite || ''; this.esp = w + 3 + (Math.random() * 2 | 0); b *= e.b || 1.1; for (let i = 0; b > .4 && fila.length < (e.n ? e.n + w / 4 : FILA - 6) && i < 200; i++) put(sorteia(pool)); b = 0; }
     else if (pool.length > 5) { const l = []; while (l.length < 4) { const k = sorteia(pool); if (!l.includes(k)) l.push(k); } pool = l; } // elenco da onda: quatro tipos, para uma não parecer a outra
@@ -79,7 +79,7 @@ export class Diretor {
     return { fila, titulo, dica };
   }
 }
-export const chefesDe = w => chefeDa(w).matilha ? 1 : Math.min(3, 1 + Math.max(0, Math.floor((w - 10) / 15))); // dois a partir da 25, três a partir da 40
+export const chefesDe = w => chefeDa(w).matilha || chefeDa(w).golfinho ? 1 : Math.min(3, 1 + Math.max(0, Math.floor((w - 10) / 15))); // dois a partir da 25, três a partir da 40
 
 // ---------- armas dos inimigos: poucas malhas fundidas por material ----------
 const cache = {}, V = (x, y, z) => new THREE.Vector3(x, y, z);

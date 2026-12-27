@@ -25,6 +25,7 @@ export function heightAt(x, z) {
   }
   return y;
 }
+export const chao = (x, z) => x * x + z * z < 231 ? 5.26 : Math.max(.02, heightAt(x, z)); // a praça e o relevo; o que está em cima não conta
 export const colliders = [];
 const cyl = (x, z, r, y0, y1) => colliders.push({ x, z, r, y0, y1 });
 const sph = (x, y, z, r) => colliders.push({ s: 1, x, y, z, r });

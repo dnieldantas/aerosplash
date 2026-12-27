@@ -29,14 +29,14 @@ export class Entradas {
     });
     for (const o of this.l.slice(0, 1)) { o.disco.visible = o.luz.visible = true; o.aquece = true; } // desenhada sem tamanho no carregamento, para compilar antes da partida
   }
-  abre({ x, y, z, R, cor, som = 0, alt = 5 }) {
-    const o = this.l.find(o => !o.on) || this.l.reduce((a, b) => a.t > b.t ? a : b); Object.assign(o, { on: true, t: 0, fim: -1, R, x, y, z, alt, aquece: false }); o.u.cor.value.set(cor); o.u.som.value = som; const p = o.disco.geometry.attributes.position, v = o.disco.geometry.attributes.uv;
+  abre({ x, y, z, R, cor, som = 0, alt = 5, dura = 8 }) {
+    const o = this.l.find(o => !o.on) || this.l.reduce((a, b) => a.t > b.t ? a : b); Object.assign(o, { on: true, t: 0, fim: -1, R, x, y, z, alt, dura, aquece: false }); o.u.cor.value.set(cor); o.u.som.value = som; const p = o.disco.geometry.attributes.position, v = o.disco.geometry.attributes.uv;
     for (let i = 0; i < p.count; i++) { const X = x + v.getX(i) * R, Z = z + v.getY(i) * R, h = groundAt(X, Z, y + .8).h; p.setXYZ(i, X, Math.max(y - 1.2, h) + .07, Z); } p.needsUpdate = true;
     o.luz.position.set(x, y, z); o.disco.visible = o.luz.visible = true; o.fecha = () => { if (o.fim < 0) o.fim = 0; }; this.lawn?.stamp(x, z, R * 1.15, .95, 0, 0, 3); this.pinta(o); return o;
   }
   pinta(o) {
     const a = Math.min(1, o.t / .32), e = 1 + 2.2 * (a - 1) ** 3 + 1.2 * (a - 1) ** 2, s = o.fim < 0 ? 0 : Math.min(1, o.fim / .45); o.u.k.value = Math.max(0, e) * (1 - s * s); o.u.f.value = 1 - s ** 3; const r = o.R * .92 * o.u.k.value; o.luz.scale.set(r + .001, o.alt * Math.min(1, o.t / .22) * (1 - s) + .001, r + .001);
   }
-  update(dt) { for (const o of this.l) { if (o.aquece) { o.aquece = false; o.disco.visible = o.luz.visible = false; } if (!o.on) continue; o.t += dt; if (o.fim >= 0) o.fim += dt; else if (o.t > 8) o.fim = 0; if (o.fim > .45) { o.on = o.disco.visible = o.luz.visible = false; continue; } this.pinta(o); } }
+  update(dt) { for (const o of this.l) { if (o.aquece) { o.aquece = false; o.disco.visible = o.luz.visible = false; } if (!o.on) continue; o.t += dt; if (o.fim >= 0) o.fim += dt; else if (o.t > o.dura) o.fim = 0; if (o.fim > .45) { o.on = o.disco.visible = o.luz.visible = false; continue; } this.pinta(o); } }
   clear() { for (const o of this.l) o.on = o.disco.visible = o.luz.visible = false; }
 }
