@@ -77,7 +77,7 @@ class Filhote extends Corpo {
   die() { this.some(); }
   some() { this.dead = true; this.rig.dispose(); }
   update(dt) {
-    this.t += dt; const u = this.t / this.o.T, m = this.m, g = this.g; m.fase += dt * 16; voa(m, this.o, u, 4.2); m.giro = Math.sin(u * 3.14) * this.lad; m.molda(this.t > dt ? dt : 0); g.palco.rastro.risca(this, m.ponto(.55, v3), 1.3, 1.3); if (this.t === dt) g.fx.splash(v1.copy(m.position).setY(this.o.a.y + 1.6), 12, 4, .07); this.segue();
+    this.t += dt; const u = this.t / this.o.T, m = this.m, g = this.g; m.fase += dt * 16; voa(m, this.o, u, 4.2); m.giro = Math.sin(u * 3.14) * this.lad; m.molda(this.t > dt ? dt : 0); g.palco.rastro.risca(this, m.position, 1.3, 1.3); if (this.t === dt) g.fx.splash(v1.copy(m.position).setY(this.o.a.y + 1.6), 12, 4, .07); this.segue();
     if (!this.bateu && this.toca(.55)) { this.bateu = true; v2.subVectors(this.o.b, this.o.a).setY(0).normalize().setY(.4); g.hurt(this.dano, v2, 9); } if (u >= 1) { g.fx.splash(v1.copy(this.o.b).setY(this.o.b.y + 1.6), 16, 5, .07); g.audio.foe.splash(.5); this.some(); }
   }
 }
@@ -214,7 +214,7 @@ export class Golfinho extends Corpo {
       if (E === 'assiste' && this.bola && !volta) { const p = this.bola.m.position, a = Math.atan2(m.position.x - p.x, m.position.z - p.z) - this.yaw; m.olhar = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -.8, .8); } // acompanha a esfera com a cabeça
     } else if (E === 'morre') { m.palpebra = .85; m.tonto = .5; } else if (E === 'tomba') m.susto = 1;
     m.boca = boca; m.asa = asa; m.nado = nado; if (m.visible) m.molda(this.viu ? dt : 0); this.viu = m.visible; // ao reaparecer, a pose começa pronta
-    if (m.visible && NO_AR.has(E) && this.est === E) g.palco.rastro.risca(this, m.ponto(.5, v3), E === 'mare' ? 2.6 : 3.8, E === 'nasce' ? 3 : 2.4);
+    if (m.visible && NO_AR.has(E) && this.est === E) g.palco.rastro.risca(this, m.position, E === 'mare' ? 2.6 : 3.8, E === 'nasce' ? 3 : 2.4);
     this.segue();
   }
   mira(a) {
