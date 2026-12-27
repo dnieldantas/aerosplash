@@ -78,7 +78,8 @@ const cabelo = (pe, M) => {
    agacha, inc (tronco à frente), torce (tronco para a esquerda), lad, olhaY e olhaX (cabeça); q: { x, y, z, rx, ry, rz } desloca o quadril;
    maoD, maoE: { x, y, z, w, dir, cima, polo, fecha } no espaço do peito em repouso, dir e cima no espaço do modelo; peD, peE: { x, y, z, rx, polo, w } no espaço do modelo;
    rosto: bravo, dor, boca, pisca, medo, olharX, olharY; abre (paletó); treme; solto (o corpo balança mole) */
-const ZERO = { agacha: 0, inc: 0, torce: 0, lad: 0, olhaY: 0, olhaX: 0, q: null, maoD: null, maoE: null, peD: null, peE: null, bravo: .4, dor: 0, boca: 0, pisca: 0, medo: 0, olharX: 0, olharY: 0, abre: 0, treme: 0, solto: 0, guarda: 0, ar: 0, noAr: 0, giro: null, base: .17, rapido: 1, tonto: 0 };
+// todo campo de pose precisa estar aqui: o que faltar não volta ao normal no quadro seguinte
+const ZERO = { agacha: 0, inc: 0, torce: 0, lad: 0, olhaY: 0, olhaX: 0, q: null, maoD: null, maoE: null, peD: null, peE: null, bravo: .4, dor: 0, boca: 0, pisca: 0, medo: 0, olharX: 0, olharY: 0, abre: 0, treme: 0, solto: 0, guarda: 0, ar: 0, noAr: 0, semPasso: 0, feliz: 0, giro: null, base: .17, rapido: 1, tonto: 0 };
 export class Pessoa extends THREE.Group {
   constructor(s = 1) {
     super(); this.s = s; const T = COR; this.rotation.order = 'YXZ'; const c = this.corpo = new THREE.Group(); c.scale.setScalar(s); this.add(c); this.o = {}; this.un = { brasa: { value: 0 }, neon: { value: 0 } };
@@ -145,9 +146,9 @@ export class Pessoa extends THREE.Group {
       const ch = alt && !p.noAr ? clamp((alt(f.x, f.z) - this.position.y) / s, -.4, .4) : 0, h = U('ch' + i, ch, 24, .9), ex = (f.x - px) / s, ez = (f.z - pz) / s; let X = ex * cy - ez * sy, Z = ex * sy + ez * cy, Y = f.h + h, rx = 0; const w = P ? P.w ?? 1 : 0;
       if (P) { X = lerp(X, P.x ?? X, w); Y = lerp(Y, (P.y ?? 0) + h * (P.solto ? 0 : 1), w); Z = lerp(Z, P.z ?? Z, w); rx = (P.rx || 0) * w; }
       if (p.ar && !P) { X = lerp(X, x * .19 - lx * .012, p.ar); Y = lerp(Y, i ? .3 : .08, p.ar); Z = lerp(Z, (i ? -.2 : .16) - lz * .012, p.ar); rx = lerp(0, i ? .2 : -.6, p.ar); } // no ar, um joelho sobe e a outra perna fica
-      const v = P || p.ar ? 16 : 60; Tq.set(U('fx' + i, X, v, .9), U('fy' + i, Y, v, .9), U('fz' + i, Z, v, .9)); const fx = U('fr' + i, rx, 16, .85); this.pes[i].copy(Tq);
+      const mola = U('ml' + i, P || p.ar ? 1 : 0, 26, 1), k = mola > .02 ? Math.min(1, mola) : 0; Tq.set(lerp(X, U('fx' + i, X, 18, .9), k), lerp(Y, U('fy' + i, Y, 18, .9), k), lerp(Z, U('fz' + i, Z, 18, .9), k)); /* a mola só serve às poses: na passada ela atrasaria o pé e ele patinaria */ const fx = U('fr' + i, rx, 16, .85); this.pes[i].copy(Tq);
       // a perna nasce no pé e aponta para o quadril; ao sair do chão ela tomba para a frente e, ao chegar, para trás
-      S.copy(v3.set(x * .17, -.02, 0)).applyMatrix4(Mq); const A = o['perna' + i].position.copy(Tq); v3.subVectors(S, A); const falta = Math.max(0, v3.length() - .6); v3.normalize(); A.addScaledVector(v3, falta * .5); v4.set(0, 0, -1).applyQuaternion(Qq); v3.addScaledVector(v4, -fx * .45); const tomba = f.h * (f.t < .5 ? 1.7 : -.9) * (1 - w); v3.x += dlx * tomba; v3.z += dlz * tomba; v3.normalize(); rumo(v3.negate(), v4.negate(), o['perna' + i].quaternion);
+      S.copy(v3.set(x * .17, -.02, 0)).applyMatrix4(Mq); const A = o['perna' + i].position.copy(Tq); v3.subVectors(S, A); const falta = Math.max(0, v3.length() - .6); v3.normalize(); A.addScaledVector(v3, falta * lerp(f.h > 0 ? Math.sin(f.t * Math.PI) * .5 : 0, .5, k)); /* pé no chão não é puxado pelo quadril */ v4.set(0, 0, -1).applyQuaternion(Qq); v3.addScaledVector(v4, -fx * .45); const tomba = f.h * (f.t < .5 ? 1.7 : -.9) * (1 - w); v3.x += dlx * tomba; v3.z += dlz * tomba; v3.normalize(); rumo(v3.negate(), v4.negate(), o['perna' + i].quaternion);
     }
     this.ergue = ergue + (ladoAlto - ergue) * (1 - Math.exp(-14 * dt)); this.bal = bal0 + (clamp(((W[0].x - W[1].x) * wx + (W[0].z - W[1].z) * wz) / s, -1, 1) * (andando ? 1 : 0) - bal0) * (1 - Math.exp(-22 * dt));
     // braços

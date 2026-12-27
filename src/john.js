@@ -87,7 +87,7 @@ export class John extends Corpo {
 
   /* ---------- escolha do golpe ---------- */
   // três jeitos de sair da frente, em qualquer direção: arranque, escorregão atirando ou pirueta
-  salta(x, z, lado, jeito = 'arranque') { const l = Math.hypot(x, z) || 1; (this.foge ||= V()).set(x / l, 0, z / l); this.ladoE = lado; this.cdg = this.cd; this.vai('esquiva'); this.jeito = jeito; if (jeito === 'pirueta') this.pula(8.6); if (jeito === 'escorrega') this.g.audio.foe.risco(.45); else this.g.audio.foe.dash(); }
+  salta(x, z, lado, jeito = 'arranque') { const l = Math.hypot(x, z) || 1; (this.foge ||= V()).set(x / l, 0, z / l); this.ladoE = lado; this.cdg = this.cd; this.vai('esquiva'); this.jeito = jeito; if (jeito === 'pirueta') this.pula(8.6); else if (jeito === 'arranque') this.pula(3.6); if (jeito === 'escorrega') this.g.audio.foe.risco(.45); else this.g.audio.foe.dash(); }
   // vê o tiro vindo e sai da linha dele, mais vezes quanto mais alta a onda. Tem três esquivas de fôlego, que voltam aos poucos: insistir cansa ele
   desvia(ux, uz) {
     if (this.ce > 0 || this.folego < 1) return false; const c = this.c;
