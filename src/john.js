@@ -69,10 +69,10 @@ export class John extends Corpo {
     Object.assign(this, { c: V(x, y, z), y0: y, tt: R() * 9, yaw: Math.atan2(x - g.player.pos.x, z - g.player.pos.z), cd: 1, fase: 1, golpes: 0, ult: '', lapis: [], ce: 2, vez: 1, oculto: true, dist: 20, spd: T.sp * velDe(wave), previsao: antecipaDe(wave), folego: 3, cg: 1, ar: 1, tp: 1, vai1: 0, abertas: 0, ca: 1, braco: 0, td: V(0, 0, 1), mi: V(), agenda: [], ai: 0, soma: 0 }); this.alt = (x, z) => groundAt(x, z, this.c.y + .7).h;
     this.rig = { root: m, feet: m.feet, dispose: () => { this.poca?.fecha(); this.limpa(); this.brilho.some(); this.cao?.some(); this.cao = null; g.neonAlvo = 0; m.removeFromParent(); m.dispose(); } }; this.vai('nasce'); this.poca = g.entradas.abre({ x, y, z, R: 2.2, cor: AQUA, alt: 4.5, dura: 4 }); g.audio.foe.nasce(.6, this.c.distanceTo(g.player.pos)); this.pos.copy(this.c).setY(-60);
   }
-  vai(est) { this.est = est; this.t = 0; this.n = 0; }
+  vai(est) { this.est = est; this.t = 0; this.n = 0; if (est === 'ronda') { const q = this.armas[0].pente; q.position.y = -.045; q.visible = true; } } // recarga interrompida: o pente volta à pistola
   depoisDe(t, f) { this.agenda.push({ t, f }); }
   // apaga tudo o que está para acontecer
-  limpa() { this.marca?.(); this.marca = null; this.brilho?.apaga(); this.moeda?.some(); this.moeda = null; for (const o of this.lapis) { o.m.removeFromParent(); o.marca?.(); } this.lapis = []; if (this.fita) { this.fita.t = Math.max(this.fita.t, this.fita.d); this.fita = null; } }
+  limpa() { this.marca?.(); this.marca = null; this.brilho?.apaga(); this.moeda?.some(); this.moeda = null; this.mao?.removeFromParent(); this.mao = null; for (const o of this.lapis) { o.m.removeFromParent(); o.marca?.(); } this.lapis = []; if (this.fita) { this.fita.t = Math.max(this.fita.t, this.fita.d); this.fita = null; } }
   hitTest(p, r) { return this.dead || this.oculto || this.est === 'morre' ? null : acerta(this, p, r); }
   hit(d, p, dir, part) {
     if (this.dead || this.oculto || this.est === 'morre') return; const g = this.g, cab = part === 'head', bruto = d; d *= this.aberto ? 1.5 : cab ? FECHADO * 1.6 : FECHADO; if (cab && this.aberto) d *= g.player.k.cabeca; this.hp -= d; g.stats.hit = this.aberto || cab ? 2 : 1; const n = Math.sin(this.yaw), c = Math.cos(this.yaw); this.m.leva(dir.x * c - dir.z * n, dir.x * n + dir.z * c, clamp(bruto / 34, .08, this.aberto ? .9 : .5), cab);
