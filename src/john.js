@@ -92,7 +92,7 @@ export class John extends Corpo {
   desvia(ux, uz) {
     if (this.ce > 0 || this.folego < 1) return false; const c = this.c;
     for (const b of this.g.shots) { if (b.foe || b.john) continue; v1.copy(c).setY(c.y + 1.2 * TAM).sub(b.p); const vv = b.v.lengthSq(), t = v1.dot(b.v) / vv; if (t < 0 || t > .3) continue; v2.copy(b.v).multiplyScalar(t).sub(v1); if (v2.lengthSq() > 2.2) continue; b.john = true; /* cada tiro é julgado uma vez só */ if (R() > lerp(.25, .75, this.previsao) + (this.fase > 1 ? .13 : 0)) continue;
-      const M = mapa(1.3); let l = v2.x * -uz + v2.z * ux > 0 ? -1 : 1; if (!M.reto(c.x, c.z, c.x - uz * l * 4.5, c.z + ux * l * 4.5)) l = -l; this.folego--; this.ce = .12; const k = this.dist > 6 ? RR(-.3, 1.1) : RR(-1.1, .2), q = R(); /* longe, avança na diagonal; perto, recua */ this.salta(-uz * l + ux * k, ux * l + uz * k, l, q < .4 ? 'arranque' : q < .72 ? 'escorrega' : 'pirueta'); return true; }
+      const M = mapa(1.3); let l = v2.x * -uz + v2.z * ux > 0 ? -1 : 1; if (!M.reto(c.x, c.z, c.x - uz * l * 4.5, c.z + ux * l * 4.5)) l = -l; this.folego--; this.ce = .12; const k = this.dist > 6 ? RR(-.3, 1.1) : RR(-1.1, .2), q = R(); /* longe, avança na diagonal; perto, recua */ this.salta(-uz * l + ux * k, ux * l + uz * k, l, q < .45 ? 'arranque' : q < .68 ? 'escorrega' : 'pirueta'); return true; }
     return false;
   }
   // movimento livre: troca de rumo toda hora, para qualquer lado, mantendo a distância pedida; pula de vez em quando
@@ -101,11 +101,14 @@ export class John extends Corpo {
     const f = clamp((d - perto) / 3 + this.vai1, -1, 1); w.set(ux * f - uz * this.vez, 0, uz * f + ux * this.vez); if (this.est === 'ronda' && !this.voa && this.tp < 0 && R() < dt * .5) this.pula(8.2); return sp * this.spd;
   }
   pula(v) { this.vel.y = v; this.voa = true; this.tp = 1.6; this.g.audio.foe.infla?.(.25); this.g.fx.bubbles(v1.copy(this.c).setY(this.c.y + .1), 8, 2.5, .12); }
-  // atira andando, uma pistola de cada vez: o cano acende, a mira trava num ponto e o tiro sai
+  // só levanta a pistola da vez, como o jogador: o outro braço balança solto com o corpo
+  get vezDe() { return Math.floor(this.braco / (this.fase === 1 ? 2 : 3)) & 1; } // cada mão dá a rajada inteira antes de trocar
+  solto(p, ve) { const i = this.vezDe, mira1 = ve && this.dist < 28; for (const k of [0, 1]) if (!(mira1 && (k === i ? this.ca < .6 : this.dep > 0))) p[k ? 'maoE' : 'maoD'] = null; }
+  // atira andando, uma pistola por rajada: o cano acende, a mira trava num ponto e o tiro sai
   atira(dt, ve) {
-    const P = this.g.player, d = this.dist, F = this.fase; if (!ve || d > 28) { this.ca = .4; return; } this.ca -= dt; const i = this.braco & 1, o = this.armas[i].boca.getWorldPosition(V());
+    const P = this.g.player, d = this.dist, F = this.fase; if (!ve || d > 28) { this.ca = .4; return; } this.ca -= dt; const i = this.vezDe, o = this.armas[i].boca.getWorldPosition(V());
     if (this.ca < .3) { if (this.ca > .12) this.mi.copy(P.pos).addScaledVector(P.vel, (d / 76 + .12) * this.previsao).setY(P.pos.y + 1); this.brilho.acende(o, DANO.passo * this.dm, 1 - Math.max(0, this.ca) / .3); }
-    if (this.ca < 0) { this.tiro(i, DANO.passo, 76, .2); this.braco++; this.ca = this.braco % (F === 1 ? 2 : 3) ? .24 : (F === 1 ? .55 : .42) / this.rt; }
+    if (this.ca < 0) { this.tiro(i, DANO.passo, 76, .2); this.dep = .2; this.braco++; this.ca = this.braco % (F === 1 ? 2 : 3) ? .24 : (F === 1 ? .55 : .42) / this.rt; }
   }
   // pausa até o próximo golpe; às vezes emenda um no outro, no máximo dois seguidos
   folga(a, b) { this.emenda = !this.emenda && R() < (this.fase > 1 ? .5 : .3); return this.emenda ? .06 : RR(a, b) * 1.3 / this.rt; }
@@ -135,15 +138,15 @@ export class John extends Corpo {
 
   /* ---------- a cada quadro ---------- */
   update(dt) {
-    const g = this.g, P = g.player, m = this.m, c = this.c, A = g.audio.foe, F = this.fase; this.t += dt; this.tt += dt; this.stun = 0; this.cobre = (this.cobre || 0) - dt; this.ce -= dt; this.cg -= dt; this.ar -= dt; this.tp -= dt; if (this.est !== 'esquiva') this.folego = Math.min(3, this.folego + dt * this.rt * (this.fase > 1 ? .55 : .4)); const ag = this.agenda; if (ag.length) { this.agenda = []; for (const o of ag) (o.t -= dt) > 0 ? this.agenda.push(o) : o.f(); }
+    const g = this.g, P = g.player, m = this.m, c = this.c, A = g.audio.foe, F = this.fase; this.t += dt; this.tt += dt; this.stun = 0; this.cobre = (this.cobre || 0) - dt; this.ce -= dt; this.cg -= dt; this.ar -= dt; this.tp -= dt; this.dep = (this.dep || 0) - dt; if (this.est !== 'esquiva') this.folego = Math.min(3, this.folego + dt * this.rt * (this.fase > 1 ? .55 : .4)); const ag = this.agenda; if (ag.length) { this.agenda = []; for (const o of ag) (o.t -= dt) > 0 ? this.agenda.push(o) : o.f(); }
     const dx = P.pos.x - c.x, dz = P.pos.z - c.z, d = this.dist = Math.hypot(dx, dz) || 1, olha = Math.atan2(-dx, -dz), ux = dx / d, uz = dz / d, E = this.est, sobe = Math.atan2(P.pos.y + 1.1 - c.y - 1.3 * TAM, d), T = this.tt; this.brilho.apaga(); this.atualizaLapis(dt);
     let sp = 0, ac = 9, vira = 13, yaw = olha, w = v3.set(0, 0, 0), chao = true; const p = { bravo: .75, guarda: .7, agacha: .15, maoD: mira(sobe, 1), maoE: mira(sobe, -1), olhaX: -sobe * -.6 };
     if (E === 'nasce') { // sobe da água de costas retas, ajeita a gravata e encara
       const u = clamp((this.t - .6) / .9, 0, 1); if (this.t > .6 && this.oculto) { this.oculto = false; m.visible = true; A.mergulho(.7); g.fx.splash(v1.copy(c).setY(this.y0 + .3), 40, 6, .08); } c.y = this.y0 - 3 * (1 - (1 - (1 - u) ** 2)); chao = false; p.agacha = p.guarda = 0; p.olhaX = .25 * (1 - ss(this.t, 1.6, 2)); p.maoD = null; p.maoE = null; if (this.t > 1.5) { const k = Math.sin(this.t * 16) * .012; p.maoE = { x: -.05, y: 1.16 + k, z: -.42, dir: V(.5, .7, -.2) }; p.maoD = null; p.torce = .12 * Math.sin(this.t * 5); } if (u >= 1 && this.poca) { this.poca.fecha(); this.poca = null; } if (this.t > 2.5) { A.clique(.9); this.vai('ronda'); this.cd = 1; } }
     else if (E === 'ronda') { // cola em você e circula atirando; longe ou sem visão, corre e arranca até alcançar
-      const ve = (this.tv = (this.tv || 0) - dt) < 0 ? (this.tv = .2, this.ve = enxerga(this, P)) : this.ve, longe = d > 13 || !ve; this.cd -= dt; this.tl = longe ? (this.tl || 0) + dt : 0; if (longe) { w.set(ux, 0, uz); contorna(this, dt, w); sp = this.spd * (ve ? 2 : 2.4); ac = 14; if (!ve) { p.maoD = p.maoE = null; p.guarda = p.agacha = 0; } yaw = ve ? olha : Math.atan2(-w.x, -w.z); if (R() < .02) this.vez *= -1; } else { sp = this.solta(dt, w, ux, uz, 5.5, 1.6); ac = 13; }
-      if (this.desvia(ux, uz)) { /* já saiu da frente */ } else if (longe && this.ar < 0 && d > 9 && this.t > .25) { this.ar = 1.1; this.salta(w.x, w.z, 0); } else if (d < 3 && this.cg < 0 && Math.abs(P.pos.y - c.y) < 1.4) this.vai('coronha');
-      if (this.est === 'ronda') this.atira(dt, ve);
+      const ve = (this.tv = (this.tv || 0) - dt) < 0 ? (this.tv = .2, this.ve = enxerga(this, P)) : this.ve, longe = d > 13 || !ve; this.cd -= dt; this.tl = longe ? (this.tl || 0) + dt : 0; if (longe) { w.set(ux, 0, uz); contorna(this, dt, w); sp = this.spd * (ve ? 1.8 : 2.2); ac = 14; if (!ve) { p.maoD = p.maoE = null; p.guarda = p.agacha = 0; } yaw = ve ? olha : Math.atan2(-w.x, -w.z); if (R() < .02) this.vez *= -1; } else { sp = this.solta(dt, w, ux, uz, 5.5, 1.6); ac = 13; }
+      if (this.desvia(ux, uz)) { /* já saiu da frente */ } else if (longe && this.ar < 0 && d > 9 && this.t > .25) { this.ar = 2.6; this.salta(w.x, w.z, 0); } else if (d < 3 && this.cg < 0 && Math.abs(P.pos.y - c.y) < 1.4) this.vai('coronha');
+      this.solto(p, ve); if (this.est === 'ronda') this.atira(dt, ve);
       if (this.est === 'ronda' && this.cd < 0 && (!longe || this.tl > 1.6)) this.ataca();
     }
     else if (E === 'esquiva') {
@@ -151,7 +154,7 @@ export class John extends Corpo {
       if (J === 'arranque') { sp = 21; const k = Math.sin(u * 3.14); p.lad = -.75 * lx * k; p.inc = -.65 * lz * k; p.agacha = .6; p.ar = .7; if (R() < dt * 110) g.fx.bubbles(v1.copy(c).setY(c.y + RR(.3, 1.8)), 1, 1, .12); }
       else if (J === 'escorrega') { sp = lerp(20, 11, u); vira = 16; const k = ss(u, 0, .18) * (1 - ss(u, .82, 1)); Object.assign(p, { q: { y: -.36 * k, rx: -lz * .7 * k, rz: lx * .7 * k }, peD: { x: .17 + lx * .55 * k, y: .03 + .05 * k, z: lz * .55 * k, rx: .4 * k }, peE: { x: -.17 + lx * .4 * k, y: .03, z: lz * .4 * k }, abre: .4 * k }); this.atira(dt, this.ve); if (R() < dt * 90) g.fx.splash(v1.copy(c).setY(c.y + .1), 2, 3, .05); g.world.lawn.stamp(c.x, c.z, .8, .7, this.vel.x * .02, this.vel.z * .02, 3); }
       else { sp = 13; const e = u * u * (3 - 2 * u); p.giro = { x: lx, z: lz, a: e * 6.283 }; p.agacha = 1; p.maoD = p.maoE = null; p.peD = { x: .15, y: .34, z: -.14 }; p.peE = { x: -.15, y: .34, z: -.08 }; p.abre = .5; if (R() < dt * 70) g.fx.bubbles(v1.copy(c).setY(c.y + RR(.4, 1.6)), 1, 1, .12); }
-      if (this.t > D) { this.vai('ronda'); this.cd = this.cdg; this.ca = Math.min(this.ca, .3); } } // sai da esquiva já mirando
+      if (this.t > D) { this.vai('ronda'); this.cd = this.cdg; this.ca = Math.min(this.ca, .45); } } // sai da esquiva já mirando
     // coronhada: arma o golpe e avança; o círculo é o alcance
     else if (E === 'coronha') { const D = .36; if (!this.n) { this.n = 1; this.bateu = false; this.dir = V(ux, 0, uz); v1.copy(c).addScaledVector(this.dir, 1.5); this.marca = g.marks.add(v1.x, c.y, v1.z, 2, D, DANO.coronha * this.dm); this.alvoG = v1.clone(); } const u = this.t / D; p.torce = u < 1 ? -.9 * Math.min(1, u * 1.6) : .9; p.maoD = u < 1 ? { x: .5, y: 1.6, z: .15, dir: V(.2, 1, 0), v: 26 } : { x: -.2, y: 1.05, z: -.62, dir: V(-.7, 0, -.6), v: 40 }; yaw = Math.atan2(-this.dir.x, -this.dir.z); if (u > .7 && u < 1.15) { w.copy(this.dir); sp = 9; ac = 30; } if (u >= 1 && !this.bateu) { this.bateu = true; this.marca = null; A.dash(); const q = this.alvoG; if (Math.hypot(P.pos.x - q.x, P.pos.z - q.z) < 2 && Math.abs(P.pos.y - c.y) < 1.5) { v2.copy(this.dir).setY(.35); g.hurt(DANO.coronha * this.dm, v2, 9); A.boom(); } } if (this.t > D + .3) { this.cg = RR(1.8, 2.6) / this.rt; this.vai('ronda'); } }
     // dois no peito, um na cabeça: o cano acende antes de cada um. O da cabeça passa por cima de quem desliza
