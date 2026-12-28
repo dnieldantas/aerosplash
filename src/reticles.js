@@ -13,4 +13,6 @@ export const RETICLES = [
   svg(`<path d="M0 -4L4 0L0 4L-4 0Z"/><g class="e">${L(-8, 0, -24, 0)}</g><g class="r">${L(8, 0, 24, 0)}</g>`), // sniper no quadril: pouca ajuda, de propósito
   svg(dot(1.8) + `<g class="z" style="--m:.8">${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<circle cx="${(Math.cos(a) * 20).toFixed(1)}" cy="${(Math.sin(a) * 20).toFixed(1)}" r="2.6" class="a"/>`; }).join('')}</g>`), // bolhas em roda
 ];
+RETICLES.dot = svg('<circle r="3.4" class="rubi"/>');
+RETICLES.holo = svg(`<g class="rubi l"><circle r="24"/>${[0, 90, 180, 270].map(a => `<path d="M0 -24V-30" transform="rotate(${a})"/>`).join('')}</g><circle r="2.4" class="rubi"/>`);
 RETICLES.luneta = `<svg viewBox="-100 -100 200 200">${L(-88, 0, -52, 0, 't') + L(52, 0, 88, 0, 't') + L(0, 52, 0, 88, 't') + L(-52, 0, -4, 0) + L(4, 0, 52, 0) + L(0, 4, 0, 52) + L(0, -88, 0, -4) + marks}<circle r="3" class="c"/><circle r=".7" class="cf"/></svg><p id="rx"></p><p id="rd"></p><div class="bar blue"><span id="rw"></span></div>`;
