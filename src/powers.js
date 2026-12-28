@@ -10,8 +10,8 @@ export const POWERS = {
   cabeca: { nome: 'Sharp Eye', max: 3, cor: 'agua', txt: n => `Headshots deal ${Math.round((1.8 + .35 * n) * 10) / 10}x damage` },
   onda: { nome: 'Chain Splash', max: 3, cor: 'agua', txt: n => `Broken enemies burst, dealing ${15 + 15 * n} damage nearby` },
   bomba: { nome: 'Big Bubble', max: 3, cor: 'agua', txt: n => `Bubble bomb: ${20 * n}% more damage and size, ${15 * n}% less water` },
-  custo: { nome: 'Fine Nozzle', max: 3, cor: 'tanque', txt: n => `Shots use ${12 * n}% less water` },
-  recarga: { nome: 'Quick Refill', max: 3, cor: 'tanque', txt: n => `Water refills ${30 * n}% faster` },
+  custo: { nome: 'Big Magazine', max: 3, cor: 'tanque', txt: n => `Magazines hold ${20 * n}% more shots` },
+  recarga: { nome: 'Quick Reload', max: 3, cor: 'tanque', txt: n => `Reload ${25 * n}% faster, and water for bombs refills ${30 * n}% faster` },
   vida: { nome: 'Big Heart', max: 3, cor: 'corpo', txt: n => `${100 + 25 * n} maximum health, and heal 25 now` },
   gole: { nome: 'Refresher', max: 3, cor: 'corpo', txt: n => `Heal ${1 + 2 * n} for each enemy broken, up to ${10 + 15 * n} per wave` },
   escudo: { nome: 'Bubble Shield', max: 3, cor: 'corpo', txt: n => `Blocks one hit every ${ESPERA(n)} seconds` },
@@ -26,7 +26,7 @@ export const POWERS = {
 const ESPERA = n => 20 - 4 * n;
 export function efeitos(up) {
   const n = id => up[id] || 0;
-  return { dano: 1 + .15 * n('dano'), ritmo: 1 + .1 * n('ritmo'), cabeca: 1.8 + .35 * n('cabeca'), onda: n('onda') && 15 + 15 * n('onda'), bomba: 1 + .2 * n('bomba'), bombaAgua: 35 * (1 - .15 * n('bomba')), custo: 1 - .12 * n('custo'), recarga: 1 + .3 * n('recarga'), vida: 100 + 25 * n('vida'), gole: n('gole') && 1 + 2 * n('gole'), goleMax: 10 + 15 * n('gole'), escudo: n('escudo') && ESPERA(n('escudo')), impulsos: 2 + n('impulso'), passo: 1 + .07 * n('passo'), pulos: 1 + n('triplo'), prancha: n('prancha'), fura: n('fura'), arrasto: n('arrasto') && 45 };
+  return { dano: 1 + .15 * n('dano'), ritmo: 1 + .1 * n('ritmo'), cabeca: 1.8 + .35 * n('cabeca'), onda: n('onda') && 15 + 15 * n('onda'), bomba: 1 + .2 * n('bomba'), bombaAgua: 35 * (1 - .15 * n('bomba')), pente: 1 + .2 * n('custo'), pressa: 1 + .25 * n('recarga'), recarga: 1 + .3 * n('recarga'), vida: 100 + 25 * n('vida'), gole: n('gole') && 1 + 2 * n('gole'), goleMax: 10 + 15 * n('gole'), escudo: n('escudo') && ESPERA(n('escudo')), impulsos: 2 + n('impulso'), passo: 1 + .07 * n('passo'), pulos: 1 + n('triplo'), prancha: n('prancha'), fura: n('fura'), arrasto: n('arrasto') && 45 };
 }
 // três opções diferentes, sem as que já estão no máximo; se as de boss acabarem, as comuns completam
 export function sortear(up, boss, q = 3, fora = {}) {

@@ -1,4 +1,5 @@
 // Todo o som é sintetizado: nenhum arquivo de áudio.
+import { WEAPONS } from './weapons.js';
 // Canais de volume: cada som passa pelo canal do seu método; o que não está na lista vai para "efeitos"
 const CANAL = { music: 'musica', fire: 'armas', jet: 'armas', empty: 'armas', swap: 'armas', boom: 'armas', shoot: 'inimigos', beep: 'inimigos', late: 'inimigos', uivo: 'inimigos', step: 'passos', land: 'passos', sink: 'mar', surf: 'mar', splash: 'mar' };
 export class Audio {
@@ -41,7 +42,7 @@ export class Audio {
   // tom com curva de altura [f0, f1] em t, dentro de um canal; a = ataque
   osc(b, f0, f1, t, v, { at = 0, type = 'sine', a = .002, hold = 0, fm = 0, ratio = 1.5 } = {}) { const c = this.c, n = c.currentTime + at, o = c.createOscillator(), g = c.createGain(), e = n + hold + t; o.type = type; o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(f1, e); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + a); if (hold) g.gain.setValueAtTime(v, n + a + hold); g.gain.exponentialRampToValueAtTime(.0001, e); if (fm) { const m = c.createOscillator(), mg = c.createGain(); m.frequency.value = f0 * ratio; mg.gain.setValueAtTime(f0 * fm, n); mg.gain.exponentialRampToValueAtTime(1, e); m.connect(mg).connect(o.frequency); m.start(n); m.stop(e); } o.connect(g).connect(b); o.start(n); o.stop(e + .02); }
   air(b, type, f0, f1, q, t, v, at = 0, a = .001) { const n = this.c.currentTime + at, s = this.src(n), l = this.c.createBiquadFilter(), g = this.c.createGain(); l.type = type; l.Q.value = q; l.frequency.setValueAtTime(f0, n); l.frequency.exponentialRampToValueAtTime(f1, n + t); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + a); g.gain.exponentialRampToValueAtTime(.0001, n + a + t); s.connect(l).connect(g).connect(b); s.stop(n + a + t + .02); }
-  fire(i, k = 0) { if (this.c) this['w' + i](k, .96 + Math.random() * .08); }
+  fire(i, k = 0) { const [v, tom] = WEAPONS[i].som; if (this.c) this['w' + v](k, tom * (.96 + Math.random() * .08)); } // a voz e o tom vêm da ficha da arma
   // Droplet: tiro de pistola com silenciador; estalo, soco no peito, sopro de pressão e o ferrolho voltando
   w0(k, r) { const b = this.bus(.72, 3.6, .2); this.air(b, 'highpass', 4200, 1800, .7, .018, 1.3); this.osc(b, 190 * r, 46, .13, 1.5); this.air(b, 'lowpass', 5200 * r, 320, .9, .11, 1.5); this.air(b, 'bandpass', 1700 * r, 750, 1, .06, 1); this.osc(b, 1500 * r, 210, .045, .45); this.air(b, 'bandpass', 2600, 1100, .7, .2, .16, .05, .02); this.air(b, 'bandpass', 3400, 2900, 3, .02, .5, .075); this.air(b, 'bandpass', 2300, 1900, 3, .025, .42, .115); }
   // ruído branco estéreo para o jato; a forma do som vem dos filtros, então criar isto custa poucos milissegundos
@@ -80,11 +81,25 @@ export class Audio {
   w2(k, r) { const e = this.tp = !this.tp, m = e ? 1 : .89, b = this.bus(.3, 3); this.osc(b, 230 * m * r, 58, .075, 1.1); this.air(b, 'bandpass', 1500 * m * r, 420, 1, .07, .95); this.air(b, 'highpass', 6500, 4000, .7, .014, .55); this.osc(b, 1350 * m, 1150 * m, .018, .22, { type: 'square', at: .038 }); this.osc(b, 380 * r, 820 * r, .045, .24, { at: .022, a: .005 }); }
   // Pulse: três pulsos elétricos que sobem; o último ressoa
   w3(k, r) { const p = [1, 1.122, 1.335][k % 3], end = k % 3 === 2, b = this.bus(.34, 2.2, end ? .5 : .12); this.osc(b, 1180 * p, 250 * p, end ? .19 : .1, .8, { fm: 1.4, ratio: 1.5 }); this.osc(b, 210 * p, 70, .08, .9); this.air(b, 'highpass', 4800, 2500, .8, .03, .5); if (end) { this.osc(b, 1568, 1560, .3, .13, { at: .03, a: .01 }); this.osc(b, 600, 1500, .1, .25, { at: .06, a: .01 }); } }
-  // Hydro: calibre 12; estouro, subgrave, enxurrada e a bomba "chac-chac"
+  // Surge: calibre 12 de bombear; estouro, subgrave, enxurrada e a bomba "chac-chac"
   w4(k, r) { const b = this.bus(.78, 3.2, .3); this.air(b, 'highpass', 3000, 1300, .6, .05, 1); this.air(b, 'lowpass', 3800 * r, 130, .8, .34, 1.5); this.osc(b, 165 * r, 34, .36, 1.5); this.osc(b, 90, 40, .2, .7, { type: 'triangle' }); this.air(b, 'bandpass', 1500, 520, .8, .42, .4, .07, .04); for (let i = 0; i < 5; i++) this.osc(b, 300 + Math.random() * 500, 900 + Math.random() * 900, .05, .1, { at: .14 + i * .035, a: .008 }); this.clack(.3, 1500); this.clack(.44, 2100); }
-  // Iris: chicote supersônico, cauda que se afasta e a recarga subindo
+  // snipers: chicote supersônico, cauda que se afasta e a recarga subindo
   w5(k, r) { const b = this.bus(.62, 3.4, .75); this.air(b, 'highpass', 8000, 1800, .8, .045, 1.2); this.osc(b, 2900 * r, 130, .1, .9); this.osc(b, 125, 32, .42, 1.3); this.air(b, 'lowpass', 5200, 240, .9, .5, .75); this.air(b, 'bandpass', 3600, 700, 5, .75, .5, .06, .03); const h = this.bus(.1, 1.5); this.osc(h, 320, 1280, .34, .5, { at: .48, type: 'triangle', a: .12 }); this.osc(h, 1976, 1976, .16, .5, { at: .84 }); }
-  clack(at, f) { if (!this.c) return; const c = this.c, n = c.currentTime + at, s = this.src(n), b = c.createBiquadFilter(), g = c.createGain(); b.type = 'bandpass'; b.Q.value = 2.5; b.frequency.value = f; g.gain.setValueAtTime(.45, n); g.gain.exponentialRampToValueAtTime(.0001, n + .06); s.connect(b).connect(g).connect(this.out); s.stop(n + .08); this.tone(f * .3, f * .2, .04, .12, 'square', at); }
+// Geyser: dois canos; estouro curto e cheio, com um jorro que sobe
+  w6(k, r) { const b = this.bus(.7, 3.4, .28); this.air(b, 'highpass', 3600, 1500, .7, .03, 1.1); this.air(b, 'lowpass', 4600 * r, 180, .9, .22, 1.4); this.osc(b, 210 * r, 40, .24, 1.5); this.osc(b, 620 * r, 1500 * r, .12, .3, { at: .04, a: .01 }); this.air(b, 'bandpass', 2100, 700, 1, .3, .28, .05, .03); }
+  // submetralhadoras: estalo curto e leve
+  w7(k, r) { const e = this.tq = !this.tq, m = (e ? 1 : .94) * r, b = this.bus(.24, 2.8); this.osc(b, 310 * m, 85, .05, 1); this.air(b, 'bandpass', 2300 * m, 800, 1.1, .045, .9); this.air(b, 'highpass', 7200, 4600, .7, .011, .5); this.osc(b, 700 * m, 1250 * m, .03, .2, { at: .014, a: .004 }); }
+  // Fizz: bolhas saindo; cada disparo é um "blup" de altura diferente
+  w8(k, r) { const b = this.bus(.2, 1.6), f = (420 + Math.random() * 620) * r; this.osc(b, f, f * 2.1, .05, .8, { a: .006 }); this.osc(b, f * .6, f * 1.5, .04, .4, { at: .02, a: .006 }); this.air(b, 'bandpass', 3000, 2000, 1.2, .035, .22); }
+  // metralhadoras: batida pesada e úmida
+  w9(k, r) { const e = this.tm = !this.tm, m = (e ? 1 : .92) * r, b = this.bus(.42, 3.4, .08); this.osc(b, 165 * m, 42, .11, 1.4); this.air(b, 'lowpass', 3200 * m, 260, .9, .1, 1.2); this.air(b, 'highpass', 5200, 3000, .7, .018, .6); this.osc(b, 940 * m, 760 * m, .022, .2, { type: 'square', at: .05 }); }
+  // rifles de caça: estampido seco, com eco no jardim
+  w10(k, r) { const b = this.bus(.62, 3.4, .5); this.air(b, 'highpass', 6000, 1900, .8, .03, 1.2); this.osc(b, 1700 * r, 160, .07, .7); this.osc(b, 150 * r, 38, .26, 1.4); this.air(b, 'lowpass', 4600 * r, 260, .9, .3, .9); this.air(b, 'bandpass', 2800, 900, 3, .4, .25, .05, .02); }
+  // Hydro: calibre 12 semiautomática; o mesmo estouro, mais curto e sem a bomba
+  w11(k, r) { const b = this.bus(.62, 3.2, .2); this.air(b, 'highpass', 3400, 1500, .6, .04, 1); this.air(b, 'lowpass', 4200 * r, 170, .8, .22, 1.4); this.osc(b, 185 * r, 40, .24, 1.4); this.air(b, 'bandpass', 1700, 700, .8, .24, .3, .05, .03); this.clack(.12, 2300); }
+  // recarga: 0 o recipiente sai, 1 entra um cartucho, 2 encaixa e o líquido assenta. Arma pesada soa mais grave
+  pente(k, leve = 1) { if (!this.c) return; const f = leve ** 2; if (k === 0) { this.clack(0, 1500 * f); this.clack(.09, 1050 * f); this.tone(520 * f, 260 * f, .14, .07, 'sine', .06); } else if (k === 1) { this.clack(0, 1900 * f); this.tone(420 * f, 900 * f, .08, .1); } else { this.tone(340 * f, 980 * f, .22, .09); this.clack(.16, 1300 * f); this.clack(.25, 2200 * f); } }
+    clack(at, f) { if (!this.c) return; const c = this.c, n = c.currentTime + at, s = this.src(n), b = c.createBiquadFilter(), g = c.createGain(); b.type = 'bandpass'; b.Q.value = 2.5; b.frequency.value = f; g.gain.setValueAtTime(.45, n); g.gain.exponentialRampToValueAtTime(.0001, n + .06); s.connect(b).connect(g).connect(this.out); s.stop(n + .08); this.tone(f * .3, f * .2, .04, .12, 'square', at); }
   pop() { this.tone(900, 180, .09, .2, 'triangle'); this.noise(2400, .7, .12, .25, 'highpass', 5000); } beep(k) { this.tone(780 * k, 780 * k, .06, .09, 'square'); }
   tick() { this.tone(1250, 1320, .05, .045); } select() { this.tone(880, 880, .12, .1, 'triangle'); this.tone(1320, 1320, .3, .09, 'sine', .07, true); }
   swap() { this.tone(520, 880, .07, .08); this.noise(2600, 2, .05, .1); }

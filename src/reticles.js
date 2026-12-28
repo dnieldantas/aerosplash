@@ -10,6 +10,7 @@ export const RETICLES = [
   svg(dot(1.8, 'lf') + `<g class="u">${L(0, -5, 0, -14)}</g><g class="d">${L(0, 5, 0, 14)}</g><g class="e">${L(-5, 0, -14, 0)}</g><g class="r">${L(5, 0, 14, 0)}</g>`), // Maré: cruz que abre
   svg(`<g class="e"><path d="M-8 -11L-15 0L-8 11"/></g><g class="r"><path d="M8 -11L15 0L8 11"/></g>${dot(2)}` + [-9, 0, 9].map((x, i) => `<circle cx="${x}" cy="22" r="2.6" class="a b${i + 1}" style="fill:#5fe6ff"/>`).join('')), // Pulso: um ponto por tiro da rajada
   svg(dot(2) + `<g class="z" style="--m:.8;stroke-width:2.8">${four(a => arc(20, a + 22, a + 68))}</g>` + `<g class="z" style="--m:.8">${four(a => arc(26, a - 8, a + 8, 'a'))}</g>`), // Hydro: anel duplo compacto
-  svg(`<path d="M0 -4L4 0L0 4L-4 0Z"/><g class="e">${L(-8, 0, -24, 0)}</g><g class="r">${L(8, 0, 24, 0)}</g>`), // Íris no quadril: pouca ajuda, de propósito
+  svg(`<path d="M0 -4L4 0L0 4L-4 0Z"/><g class="e">${L(-8, 0, -24, 0)}</g><g class="r">${L(8, 0, 24, 0)}</g>`), // sniper no quadril: pouca ajuda, de propósito
+  svg(dot(1.8) + `<g class="z" style="--m:.8">${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<circle cx="${(Math.cos(a) * 20).toFixed(1)}" cy="${(Math.sin(a) * 20).toFixed(1)}" r="2.6" class="a"/>`; }).join('')}</g>`), // bolhas em roda
 ];
 RETICLES.luneta = `<svg viewBox="-100 -100 200 200">${L(-88, 0, -52, 0, 't') + L(52, 0, 88, 0, 't') + L(0, 52, 0, 88, 't') + L(-52, 0, -4, 0) + L(4, 0, 52, 0) + L(0, 4, 0, 52) + L(0, -88, 0, -4) + marks}<circle r="3" class="c"/><circle r=".7" class="cf"/></svg><p id="rx"></p><p id="rd"></p><div class="bar blue"><span id="rw"></span></div>`;

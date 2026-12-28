@@ -59,14 +59,19 @@ Para **correr na parede**, pule de lado contra ela. Pule de novo para se lançar
 
 Todas já vêm com você.
 
-| | Arma | Como é |
+Cada tecla escolhe um tipo; apertar de novo passa para a próxima arma dele.
+
+| | Tipo | Armas |
 | --- | --- | --- |
-| `1` | Droplet | Pistola precisa |
-| `2` | Squirt | Jato contínuo, de curto alcance |
-| `3` | Tide | Automática |
-| `4` | Pulse | Rajadas de três tiros |
-| `5` | Hydro | Calibre 12, forte de perto |
-| `6` | Iris | Longo alcance, com luneta; a roda do mouse muda o zoom |
+| `1` | Pistolas | Droplet, Squirt (jato contínuo), Geyser (dois canos, forte na cabeça) |
+| `2` | Submetralhadoras | Brook (precisa), Drizzle (rápida), Fizz (bolhas) |
+| `3` | Fuzis de assalto | Tide, Pulse (rajadas de três), Current, Rapids |
+| `4` | Metralhadoras leves | Torrent, Monsoon |
+| `5` | Rifles de caça | Heron (ferrolho), Crystal (semiautomático) |
+| `6` | Calibre 12 | Hydro (semiautomática), Surge (de bombear, o maior dano do jogo) |
+| `7` | Snipers | Coral (leve), Abyss (pesado); a roda do mouse muda o zoom |
+
+O nível da água no carregador mostra quantos tiros restam. `R` recarrega: quanto mais pesada a arma, mais demora, e dentro do mar é mais rápido. As notas de cada arma ficam em `WEAPONS`, em `src/weapons.js`.
 
 ### Power-ups
 
@@ -135,12 +140,14 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/world.js` | terreno, mar, céu, cenário, colisão |
 | `src/glass.js` | vidro que racha, líquido, gotas, poças, cacos, tanques |
 | `src/rig.js` | corpo flutuante animado por código |
-| `src/weapons.js` | seis armas de água: modelos, atributos e miniaturas |
+| `src/weapons.js` | ficha das armas (notas, pentes, recarga), modelos antigos e miniaturas |
+| `src/arsenal.js` | modelos das outras armas |
+| `src/kit.js` | ferramentas e materiais para montar uma arma |
 | `src/fluid.js` | água que escorre, tanques, jatos, ondulações do mar |
 | `src/rings.js` | anéis de energia |
 | `src/aa.js` | suavização de serrilhado |
 | `src/pickups.js` | itens de cura |
-| `src/scope.js` | luneta física da Íris |
+| `src/scope.js` | luneta física dos snipers |
 | `src/reticles.js` | retícula de cada arma |
 | `src/player.js` | movimento, câmera e regra da prancha |
 | `src/gear.js` | modelos da prancha e da mochila a jato |
