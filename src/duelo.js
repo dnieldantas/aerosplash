@@ -7,7 +7,7 @@ import { crackMaterial } from './glass.js';
 import { Enemy, limpo } from './enemies.js';
 import { WEAPONS, makeGun, updateGun } from './weapons.js';
 import { colliders, groundAt, heightAt, solidAt } from './world.js';
-import { Malha } from './malha.js'; import { Sala } from './sala.js';
+import { Malha, VAGAS } from './malha.js'; import { Sala } from './sala.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, a1 = V(), a2 = V(), agora = () => performance.now() / 1000, giro = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 export const CONTA = 3, VOLTA = 3, PROTEGE = 1.5, CALMA = 5, CURA_S = 30; // segundos de contagem antes da partida; até renascer; de proteção ao nascer; sem levar dano até a vida voltar; vida por segundo
@@ -18,18 +18,17 @@ export const limpaNome = s => String(s ?? '').normalize('NFC').replace(/[\p{C}\p
 export const REGRAS = { k: [5, 10, 20, 30], m: [5, 10, 15, 0] }, limpaRegras = r => ({ k: REGRAS.k.includes(r?.k) ? r.k : 10, m: REGRAS.m.includes(r?.m) ? r.m : 10 });
 const PERTO = 14, LONGE = 38; // metros: até onde o contorno do rival aparece inteiro; onde ele some de vez
 const TANQUES = 25; // segundos entre uma volta e outra dos tanques quebrados, na mesma hora para todos
-const LUGARES = [[-.95, -1], [.2, -1.9], [-1.55, -2.2], [-.5, -2.9], [-2.1, -3.4]]; // na sala, a posição de cada rival em relação a você
 const ADEUS = 1.8, FIM = 9; // depois do último ponto: segundos ainda no mapa; segundos até voltar à sala
 const mapa = () => colliders.reduce((s, c) => (s * 31 + Math.round(c.x * 10) * 7 + Math.round(c.z * 10) * 13 + Math.round((c.r || 0) * 10)) % 1e9, colliders.length); // os dois precisam ter o mesmo cenário
 
-// a cor de cada número de jogador, igual na tela de todos; só o próprio boneco é sempre azul. gel: ver gelMaterial em rig.js
-export const EU = '#1595cb', CORES = [
+// a cor de cada número de jogador, igual na tela de todos, inclusive na do próprio. gel e agua nulos: o azul de sempre; gel: ver gelMaterial em rig.js
+export const CORES = [
+  { txt: '#1595cb', claro: '#a8e6ff', linha: '#0636d8', vidro: '#39c4ff', agua: null, gel: null },
+  { txt: '#e07a08', claro: '#ffb366', linha: '#ff3d14', vidro: '#ff9a3c', agua: [1, .58, .2, 1.5], gel: [[1, 0, 0], [.14, .62, 0], [0, 0, .35], [1, .6, .3]] },
   { txt: '#8a4be0', claro: '#d9c2ff', linha: '#6a1cff', vidro: '#a26bff', agua: [.62, .36, 1, 1.5], gel: [[.4, 0, .92], [.45, .3, .1], [0, .5, 0], [.8, .66, 1]] },
-  { txt: '#e07a08', claro: '#ffb366', linha: '#ff3d14', vidro: '#ff9a3c', agua: [1, .58, .2, 1.5], gel: [[1, 0, 0], [0, 1.15, 0], [0, 0, .8], [1, .72, .42]] },
   { txt: '#e0368f', claro: '#ffb0d8', linha: '#ff0a78', vidro: '#ff6fb8', agua: [1, .35, .68, 1.5], gel: [[1, 0, .36], [.1, .42, .5], [0, .5, 0], [1, .66, .85]] },
   { txt: '#d42a2a', claro: '#ff9c94', linha: '#8a0010', vidro: '#ff5a50', agua: [1, .22, .18, 1.5], gel: [[.82, 0, .02], [.2, .1, .08], [0, .5, .5], [1, .55, .5]] },
   { txt: '#a58a00', claro: '#fff08a', linha: '#c07800', vidro: '#ffe14a', agua: [1, .88, .2, 1.5], gel: [[.95, .62, 0], [.1, .5, .05], [0, 0, .8], [1, .9, .5]] },
-  { txt: '#46525c', claro: '#d5dde3', linha: '#10161c', vidro: '#7d8a94', agua: [.5, .56, .62, 1.5], gel: [[.1, .12, .15], [.16, .2, .24], [.4, .4, .4], [.7, .74, .8]] },
 ];
 
 class Rival {
@@ -68,19 +67,21 @@ class Rival {
 /* Etapas: 'sala' (o líder escolhe as regras e começa quando todos estão prontos), 'conta' (no mapa, sem andar nem atirar), 'jogo' e 'fim' (placar, e
    volta à sala). O líder manda nas regras, em quem está na sala, no começo e no fim; o resto cada PC conta por si, e o placar do líder vale se houver diferença. */
 export class Duelo {
-  // h: o que a partida empresta. bolha(), dispara(tiro), estilhaca(rival, dir), estoura(p), morre(dir), feriu(n, dir), renasce(x, y, z, yaw), refaz(), aviso(t), ligou(), mudou(), prepara(), valendo(), matou(quem ou null, arma, quem morreu), saiu(jogador), acabou(), resultado(), voltou(), fase(f), caiu(motivo)
+  // h: o que a partida empresta. bolha(), dispara(tiro), estilhaca(rival, dir), estoura(p), morre(dir), feriu(n, dir), veste(cor), renasce(x, y, z, yaw), refaz(), aviso(t), ligou(), mudou(), prepara(), valendo(), matou(quem ou null, arma, quem morreu), saiu(jogador), acabou(), resultado(), voltou(), fase(f), caiu(motivo)
   constructor(g, h) {
     this.g = g; this.h = h; for (const k in h) if (k !== 'mudou') this[k] = h[k]; this.on = this.menu = this.eco = false; this.pacote = new Float32Array(CAMPOS); this.nome = 'Player'; this.etapa = ''; this.regras = limpaRegras(); this.gente = new Map();
     this.malha = new Malha({ aberta: () => { this.sala.fecha(); this.malha.manda({ t: 'oi', mapa: mapa(), nome: this.nome }, 0); }, veio() {}, saiu: id => this.perdeu(id), certo: (de, m) => this.ouve(de, m), rapido: (de, a) => this.on && this.gente.get(de)?.rival?.chega(a), caiu: m => this.caiu(m), pode: () => this.on && this.etapa !== 'sala' ? 'jogo' : '' });
-    this.sala = new Sala(this.malha, f => this.fase(f));
+    this.sala = new Sala(this.malha, f => this.fase(f), () => ({ nome: this.eu?.nome || this.nome, g: this.gente.size, ...this.regras, e: this.etapa === 'sala' ? 0 : 1 }));
   }
   get lider() { return this.malha.lider; } get eu() { return this.gente.get(this.malha.eu); } get rivais() { return [...this.gente.values()].filter(j => j.rival).map(j => j.rival); }
   get outros() { return [...this.gente.values()].filter(j => j.rival); } get ordem() { return [...this.gente.values()].sort((a, b) => b.k - a.k || a.d - b.d || a.id - b.id); }
   get prontos() { return this.gente.size > 1 && this.outros.every(j => j.aceito); } get chegou() { return this.gente.size > 1; }
   mudou() { if (this.on && this.etapa === 'sala') this.h.mudou(); }
   // ---------- quem está na sala ----------
+  // o cartão da sala, antes de entrar: o que veio da rede passa pela mesma limpeza do resto
+  procura(codigo, mostra) { return this.sala.olha(codigo, (m, erro) => mostra(m && { nome: limpaNome(m.nome) || 'Player', gente: clamp(num(m.g) | 0, 1, VAGAS), regras: limpaRegras(m), jogo: !!m.e }, erro)); }
   abre() { this.malha.abre(); this.comeca(); this.mudou(); }
-  comeca() { Object.assign(this, { on: true, menu: false, etapa: 'sala', vida: 0, envio: 0, t0: agora(), ult: agora(), ferido: -99, golpe: null, salvo: Infinity, morto: 0, pingT: 0, eco: false }); this.gente.clear(); const id = this.malha.eu; this.gente.set(id, { id, nome: this.nome, k: 0, d: 0, ping: 0, aceito: false, rival: null }); }
+  comeca() { Object.assign(this, { on: true, menu: false, etapa: 'sala', vida: 0, envio: 0, t0: agora(), ult: agora(), ferido: -99, golpe: null, salvo: Infinity, morto: 0, pingT: 0, eco: false }); this.gente.clear(); const id = this.malha.eu; this.gente.set(id, { id, nome: this.nome, k: 0, d: 0, ping: 0, aceito: false, rival: null }); this.veste(CORES[id]); }
   poe(id, nome, aceito) { let j = this.gente.get(id); if (!j) { j = { id, k: 0, d: 0, ping: 0 }; this.gente.set(id, j); j.rival = new Rival(this, j); } j.nome = nome; j.aceito = aceito; return j; }
   tira(j) { this.g.enemies = this.g.enemies.filter(e => e !== j.rival); j.rival?.solta(); this.gente.delete(j.id); if (this.golpe?.de === j.id) this.golpe = null; }
   perdeu(id) { const j = this.gente.get(id); if (!this.on || !j) return; this.tira(j); if (this.lider) this.conta(); this.mudou(); this.saiu(j); }
@@ -118,9 +119,9 @@ export class Duelo {
     else if (this.etapa === 'fim') { this.relogio -= dt; if (!this.visto && this.relogio < FIM - ADEUS) { this.visto = true; this.resultado(); } else if (this.relogio <= 0) this.volta(); }
   }
   desiste() { this.sala.fecha(); this.malha.fecha(); }
-  sai() { this.desiste(); if (!this.on) return; this.on = this.menu = false; this.etapa = ''; for (const j of this.outros) this.tira(j); this.gente.clear(); }
-  // na sala os rivais ficam em fila atrás de você
-  posa(dt, x, y, z, olho) { this.rivais.forEach((R, i) => { const [a, b] = LUGARES[i]; R.rig.root.visible = true; R.bolha.visible = false; R.linha.mostra(0, 0); R.pos.set(x + a, y, z + b); R.rig.update(dt, { pos: R.pos, vel: a1.set(0, 0, 0), yaw: Math.atan2(R.pos.x - olho.x, R.pos.z - olho.z) + .35, pitch: 0, grounded: true, ready: false }); updateGun(R.rig.gun, dt, 82, R.rig.lean, 0); }); }
+  sai() { this.desiste(); if (!this.on) return; this.on = this.menu = false; this.etapa = ''; for (const j of this.outros) this.tira(j); this.gente.clear(); this.veste(CORES[0]); }
+  // na sala, os bonecos dos outros; o lugar de cada um (lx, lz) vem do lobby
+  posa(dt, y, olho) { for (const R of this.rivais) { const { lx, lz } = R.j; if (lx === undefined) continue; R.rig.root.visible = true; R.bolha.visible = false; R.linha.mostra(0, 0); R.pos.set(lx, y, lz); R.rig.update(dt, { pos: R.pos, vel: a1.set(0, 0, 0), yaw: Math.atan2(R.pos.x - olho.x, R.pos.z - olho.z) + .35, pitch: 0, grounded: true, ready: false }); updateGun(R.rig.gun, dt, 82, R.rig.lean, 0); } }
   // som vindo de um ponto do mapa: mais baixo de longe e do lado certo do ouvido
   som(p, f, alcance = 70) { const d = p.distanceTo(this.g.olho), v = clamp(1 - d / alcance, 0, 1) ** 1.6; if (v < .01) return; a1.copy(p).sub(this.g.olho).normalize(); this.g.audio.longe(v, d < 1 ? 0 : a1.dot(a2.set(1, 0, 0).applyQuaternion(this.g.lente.quaternion)), f); }
   // no começo, todos em roda, à mesma distância uns dos outros
@@ -170,7 +171,7 @@ export class Duelo {
     for (const R of this.rivais) {
       R.anda(dt); if (!R.dead && !g.enemies.includes(R)) g.enemies.push(R);
       // tiros do rival: saem do cano dele quando a tela chega àquele instante
-      const t = R.relogio, c = R.cor.agua; while (R.fila.length && R.fila[0].t <= t) { const x = R.fila.shift(); if (R.dead) continue; const w = WEAPONS[x.k], m = R.rig.muzzle; for (const v of x.l) this.dispara(x.b ? { p: m.clone(), v, t: 3, r: .42, bomb: true, foe: true, eco: true, c } : { k: x.k, o: m.clone(), grav: w.grav, p: m.clone(), v, t: w.vida, r: w.r, dmg: 0, c, foe: true, eco: true, de: R }); if (!w.jato || x.b) { R.rig.kick = Math.min(1.8, .75 + w.rec * .25); if (w.bomba && !x.b) R.rig.gun.pump = 1; this.som(m, u => x.b ? u.jump(2) : u.fire(x.k), 95); g.fx.splash(m, 3, 1.6, .03, a2.copy(x.l[0] || a2).normalize()); } }
+      const t = R.relogio, a = R.cor.agua; while (R.fila.length && R.fila[0].t <= t) { const x = R.fila.shift(); if (R.dead) continue; const w = WEAPONS[x.k], m = R.rig.muzzle; for (const v of x.l) this.dispara(x.b ? { p: m.clone(), v, t: 3, r: .42, bomb: true, foe: true, eco: true, c: a || [.5, .95, 1, 1] } : { k: x.k, o: m.clone(), grav: w.grav, p: m.clone(), v, t: w.vida, r: w.r, dmg: 0, c: a || w.c, foe: true, eco: true, de: R }); if (!w.jato || x.b) { R.rig.kick = Math.min(1.8, .75 + w.rec * .25); if (w.bomba && !x.b) R.rig.gun.pump = 1; this.som(m, u => x.b ? u.jump(2) : u.fire(x.k), 95); g.fx.splash(m, 3, 1.6, .03, a2.copy(x.l[0] || a2).normalize()); } }
     }
     if ((this.envio -= dt) > 0) return; this.envio = Math.max(-TAXA, this.envio) + TAXA; const S = this.pacote, w = P.wall, J = jato || a1.set(0, 0, 0);
     const F = (P.grounded ? BIT.chao : 0) | (P.sliding ? BIT.desliza : 0) | (P.onWater ? BIT.mar : 0) | (P.dashT > 0 ? BIT.dash : 0) | (this.pronto || P.fireCd > -.5 ? BIT.pronto : 0) | (P.hand > 0 ? BIT.destro : 0) | (P.dead ? BIT.morto : 0) | (this.salvo > 0 ? BIT.salvo : 0) | (jato ? BIT.jato : 0) | (w ? BIT.parede : 0);

@@ -16,10 +16,10 @@ export const BARS = {
 export class UI {
   // act(nome): play, leave, home, exit
   constructor(audio, act) {
-    this.audio = audio; this.act = act; this.open = true; this.lock = 0; this.pad = [];
+    this.audio = audio; this.act = act; this.open = true; this.lock = 0; this.pad = []; this.tags = new Map(); // tags: a etiqueta sobre cada boneco da sala, por número
     $('bars').onclick = e => { const b = e.target.closest('button'); if (b) this.pick(b.dataset.a); };
     for (const t of document.querySelectorAll('[data-tab]')) t.onclick = () => this.tab(t.dataset.tab);
-    $('setclose').onclick = () => this.settings(false); for (const b of $('duelo').querySelectorAll('[data-d]')) b.onclick = () => this.passo(b.dataset.d); for (const t of $('duelo').querySelectorAll('textarea:not([readonly])')) t.oninput = () => this.codigo(t); $('dnome').value = localStorage.nome || ''; $('dnome').oninput = () => this.nome(); $('dsala').oninput = () => { const c = $('dsala').value = limpaCodigo($('dsala').value); if (c.length === 6) this.entraSala(); else this.avisa(''); }; $('askno').onclick = () => this.answer(false); $('askyes').onclick = () => this.answer(true);
+    $('setclose').onclick = () => this.settings(false); for (const b of $('duelo').querySelectorAll('[data-d]')) b.onclick = () => this.passo(b.dataset.d); for (const t of $('duelo').querySelectorAll('textarea:not([readonly])')) t.oninput = () => this.codigo(t); $('dnome').value = localStorage.nome || ''; $('dnome').oninput = () => this.nome(); $('dsala').oninput = () => { const c = $('dsala').value = limpaCodigo($('dsala').value); if (c.length === 6) this.procura(c); else { this.vi = null; $('dachou').hidden = true; this.act('desistir'); this.avisa(''); } }; $('askno').onclick = () => this.answer(false); $('askyes').onclick = () => this.answer(true);
     $('menu').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b && !b.contains(e.relatedTarget) && b.classList.contains('sel')) bounce(b); });
     this.logo = new Logo($('logo')); $('menu').addEventListener('pointermove', e => { const b = e.target.closest('button,input:not([type=text])'); if (b && b !== document.activeElement && !e.buttons && !escreve(document.activeElement)) mark(b); });
     $('menu').addEventListener('focusin', e => { mark(e.target); this.audio.tick(); }); for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => this.audio.start(), { once: true }); if (desktop) this.audio.start(); // no aplicativo a música do menu já começa sozinha
@@ -27,7 +27,7 @@ export class UI {
     const clock = () => { const d = new Date(); $('clock').textContent = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }); $('date').textContent = d.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }); }; clock(); setInterval(clock, 5000);
   }
   show(kind, title = '', stats = null) {
-    this.open = true; this.kind = kind; this.lock = performance.now() + (kind === 'over' ? 600 : 150); $('menu').hidden = false; $('menu').className = kind; $('results').classList.remove('tabela'); const casa = kind === 'menu' || kind === 'sala'; $('logo').hidden = !casa; casa ? this.logo.start() : this.logo.on = false; $('mtitle').hidden = casa; $('mtitle').textContent = title; $('ask').hidden = $('settings').hidden = $('duelo').hidden = true; $('menu').classList.remove('set');
+    this.open = true; this.kind = kind; this.lock = performance.now() + (kind === 'over' ? 600 : 150); $('menu').hidden = false; $('menu').className = kind; $('results').classList.remove('tabela'); const casa = kind === 'menu' || kind === 'sala'; $('logo').hidden = !casa; casa ? this.logo.start() : this.logo.on = false; $('mtitle').hidden = casa; $('mtitle').textContent = title; $('ask').hidden = $('settings').hidden = $('duelo').hidden = $('dgente').hidden = true; $('menu').classList.remove('set');
     $('bars').innerHTML = BARS[kind].filter(b => b[0] !== 'exit' || desktop).map(([a, t, i], n) => `<button data-a="${a}" id="b-${a}" style="--n:${n}"><i><svg><use href="#i-${i}"/></svg></i><span>${t}</span></button>`).join('');
     this.stats = stats; $('results').hidden = !stats; if (stats?.[0]?.nome !== undefined) this.tabela($('results'), stats); else $('results').innerHTML = (stats || []).map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join(''); $('best').textContent = (+localStorage.best || 0).toLocaleString('en-US');
     mark($('bars').firstElementChild);
@@ -48,7 +48,7 @@ export class UI {
     if (p === 'vaisala') return this.entraSala(); if (p === 'sala') { this.audio.select(); return this.abreSala(); } if (p === 'comeca') return this.act('comeca'); if (p === 'pronto') { this.audio.select(); return this.act('aceita'); }
     if (p === 'cola1' || p === 'cola2') { const t = $(p === 'cola1' ? 'dvolta' : 'dcodigo'); try { t.value = await navigator.clipboard.readText(); } catch { t.value = ''; } if (t.value.trim()) return this.codigo(t); t.focus(); return this.avisa('Click the box and press Ctrl+V'); }
     this.act('desistir'); this.avisa(''); for (const t of $('duelo').querySelectorAll('textarea')) t.value = ''; for (const s of $('duelo').querySelectorAll('.page')) s.hidden = s.id !== 'd-' + p; mark($('d-' + p).querySelector(p === 'entrasala' ? 'input' : 'button'));
-    if (p === 'entrasala') { $('dsala').value = ''; $('dsala').disabled = false; }
+    if (p === 'entrasala') { $('dsala').value = ''; $('dsala').disabled = false; $('dachou').hidden = true; this.vi = null; }
     if (p === 'criar' || p === 'entrar') this.sigla = ''; if (p === 'criar') { this.criou = true; this.avisa('Creating the code...', true); try { $('dconvite').value = await this.act('criar'); this.avisa(''); } catch (e) { if (e.message) this.avisa(e.message); } }
   }
   // a sala: quem cria já entra nela e espera; quem chega vê as regras, marca que está pronto e espera o líder
@@ -56,7 +56,8 @@ export class UI {
   sala({ lider, regras, prontos, aceito, gente }) {
     const nova = this.kind !== 'sala' || !this.open, chegou = gente.length > 1; if (nova) { this.show('sala'); $('duelo').hidden = false; $('menu').classList.add('set'); for (const s of $('duelo').querySelectorAll('.page')) s.hidden = s.id !== 'd-sala'; } this.cheia = chegou;
     $('dsigla').hidden = !this.sigla && !(lider && this.criou && !chegou); $('dnumero').textContent = this.sigla || '······';
-    $('dgente').replaceChildren(...[0, 1, 2, 3, 4, 5].map(i => { const d = document.createElement('div'), x = gente[i]; if (!x) { d.className = 'vago'; return d; } const b = document.createElement('b'), t = document.createElement('small'); d.style.setProperty('--c', x.cor); d.className = x.eu ? 'eu' : ''; b.textContent = x.nome; t.textContent = x.lider ? 'Host' : x.aceito ? 'Ready' : 'Not ready'; if (x.aceito && !x.lider) t.className = 'sim'; d.append(b, t); return d; }));
+    this.tags.clear(); $('dgente').hidden = !$('settings').hidden; $('dquantos').textContent = `${gente.length} of 6 players`;
+    $('dgente').replaceChildren(...gente.map(x => { const d = document.createElement('div'), b = document.createElement('b'), t = document.createElement('small'); d.style.setProperty('--c', x.cor); d.className = x.eu ? 'eu' : ''; b.textContent = x.nome; t.textContent = x.lider ? 'Host' : x.aceito ? 'Ready' : 'Not ready'; if (x.aceito && !x.lider) t.className = 'sim'; d.append(b, t); this.tags.set(x.id, d); return d; }));
     for (const b of $('d-sala').querySelectorAll('[data-r]')) { const [k, v] = b.dataset.r.split(':'); b.classList.toggle('on', regras[k] === +v); b.disabled = !lider; b.onclick = () => { this.audio.select(); this.act('regra', { [k]: +v }); }; }
     $('dcomeca').hidden = !lider; $('dcomeca').disabled = !prontos; $('dpronto').hidden = lider; $('dpronto').textContent = aceito ? 'Cancel ready' : 'Ready'; $('dpronto').classList.toggle('ja', aceito); const falta = gente.filter(x => !x.lider && !x.aceito);
     if (chegou) this.avisa(lider ? falta.length ? `Waiting for ${falta.length > 2 ? falta.length + ' players' : falta.map(x => x.nome).join(' and ')} to be ready...` : '' : aceito ? falta.length ? 'Waiting for the others...' : `Waiting for ${gente[0].nome} to start...` : '', true); else if (!nova && lider && this.sigla) this.avisa('Tell your friends the code', true);
@@ -64,14 +65,26 @@ export class UI {
   }
   tabela(onde, L) { onde.classList.add('tabela'); const l = (cor, ...t) => { const d = document.createElement('div'); if (cor) d.style.setProperty('--c', cor); else d.className = 'cab'; t.forEach((x, i) => d.append(Object.assign(document.createElement(i ? 'b' : 'span'), { textContent: x }))); return d; }; onde.replaceChildren(l('', 'Player', 'Kills', 'Deaths', 'Ping'), ...L.map(p => l(p.cor, p.nome, p.k, p.d, p.ping))); }
   nome() { localStorage.nome = $('dnome').value; this.act('nome', $('dnome').value); }
-  async entraSala() { const t = $('dsala'), c = limpaCodigo(t.value); if (t.disabled) return; if (c.length < 6) return this.avisa('The code has 6 characters'); this.criou = false; this.sigla = c; t.disabled = true; this.audio.select(); this.avisa('Looking for the room...', true); try { await this.act('entrarSala', c); } catch (e) { if (!e.message) return; this.avisa(e.name === 'Error' ? e.message : 'Something went wrong. Try again'); t.disabled = false; t.focus(); t.select(); } }
-  fase(f) { const [m, bom] = { pronta: ['Tell your friends the code', true], achou: ['Player found! Connecting...', true], fora: ['Could not reach the lobby service. Try the long codes'], travou: ['A network blocked the connection. Try another network'] }[f] || ['']; this.avisa(m, bom); if (f === 'travou') $('dsala').disabled = false; }
+  // com o código inteiro, mostra de quem é a sala; só entra quem clica em Join
+  async procura(c) {
+    this.vi = null; $('dachou').hidden = true; this.avisa('Looking for the room...', true);
+    try { await this.act('procura', { c, f: (m, erro) => {
+      if ($('dsala').value !== c || $('dsala').disabled || $('d-entrasala').hidden) return; const nova = m && !this.vi; this.vi = m; $('dachou').hidden = !m; if (!m) return this.avisa(erro); this.avisa(''); $('dachoun').textContent = `${m.nome}'s room`;
+      $('dachour').textContent = `${m.gente} of 6 players · First to ${m.regras.k} · ${m.regras.m ? m.regras.m + ' min' : 'No time limit'}`; const nao = m.jogo ? 'In a match' : m.gente > 5 ? 'Full' : '', b = $('dachou').querySelector('button'); b.disabled = !!nao; b.textContent = nao || 'Join'; if (nova) { this.audio.select(); if (!nao) mark(b); }
+    } }); } catch (e) { if (e.message) this.avisa(e.name === 'Error' ? e.message : 'Something went wrong. Try again'); }
+  }
+  async entraSala() {
+    const t = $('dsala'), c = limpaCodigo(t.value), b = $('dachou').querySelector('button'); if (t.disabled) return; if (c.length < 6) return this.avisa('The code has 6 characters'); if (!this.vi) return this.procura(c); if (b.disabled) return;
+    this.criou = false; this.sigla = c; t.disabled = b.disabled = true; this.audio.select(); this.avisa('Joining...', true);
+    try { await this.act('entrarSala', c); } catch (e) { if (!e.message) return; this.avisa(e.name === 'Error' ? e.message : 'Something went wrong. Try again'); this.vi = null; $('dachou').hidden = true; t.disabled = false; t.focus(); t.select(); }
+  }
+  fase(f) { const [m, bom] = { pronta: ['Tell your friends the code', true], achou: ['Player found! Connecting...', true], fora: ['Could not reach the lobby service. Try the long codes'], travou: ['A network blocked the connection. Try another network'] }[f] || ['']; this.avisa(m, bom); if (f === 'travou') { $('dsala').disabled = false; $('dachou').hidden = true; this.vi = null; } }
   async codigo(t) {
     const c = t.value.trim(); if (!c || t.ocupado) return; t.ocupado = true; this.audio.select();
     try { if (t.id === 'dvolta') { await this.act('completar', c); this.avisa('Connecting...', true); } else { this.criou = false; this.avisa('Creating the reply...', true); $('dresposta').value = await this.act('entrar', c); this.avisa('Send the reply. The match starts when your friend pastes it', true); } }
     catch (e) { if (e.message) this.avisa(e.name === 'Error' ? e.message : 'That code did not work. Ask for a new one'); t.value = ''; } t.ocupado = false;
   }
-  settings(on) { this.audio.select(); const sala = this.kind === 'sala'; if (on && !$('duelo').hidden) { if (!sala) this.act('desistir'); $('duelo').hidden = true; } $('settings').hidden = !on; if (sala) $('duelo').hidden = on; $('results').hidden = on || !this.stats; $('menu').classList.toggle('set', on || sala); if (on) this.tab('options'); else mark($('b-settings')); }
+  settings(on) { this.audio.select(); const sala = this.kind === 'sala'; if (on && !$('duelo').hidden) { if (!sala) this.act('desistir'); $('duelo').hidden = true; } $('settings').hidden = !on; if (sala) $('duelo').hidden = $('dgente').hidden = on; $('results').hidden = on || !this.stats; $('menu').classList.toggle('set', on || sala); if (on) this.tab('options'); else mark($('b-settings')); }
   tab(n) { for (const t of document.querySelectorAll('[data-tab]')) { const on = t.dataset.tab === n; t.classList.toggle('on', on); $('t-' + t.dataset.tab).hidden = !on; if (on) mark(t); } }
   ask(text, yes) { $('asktext').textContent = text; this.yes = yes; this.from = document.activeElement; $('ask').hidden = false; mark($('askno')); }
   answer(y) { $('ask').hidden = true; this.audio.select(); if (y) this.yes(); else if (this.from) mark(this.from); }

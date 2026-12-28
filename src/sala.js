@@ -28,19 +28,20 @@ class Quadro {
   fecha() { this.fim = true; clearInterval(this.vivo); clearTimeout(this.volta); this.w.onmessage = this.w.onopen = null; this.w.close(); }
 }
 export class Sala {
-  constructor(malha, avisa) { this.malha = malha; this.avisa = avisa; this.q = []; this.vez = 0; } // avisa(fase): 'pronta', 'achou', 'fora' (serviços fora do ar), 'travou' (a ligação direta não saiu)
+  constructor(malha, avisa, info) { this.malha = malha; this.avisa = avisa; this.info = info; this.codigo = ''; this.q = []; this.vez = 0; } // avisa(fase): 'pronta', 'achou', 'fora' (serviços fora do ar), 'travou' (a ligação direta não saiu). info(): o que mostrar da sala a quem ainda não entrou
   async abre(codigo, dono) {
     this.fecha(); const vez = this.vez, base = await crypto.subtle.importKey('raw', te.encode(codigo), 'PBKDF2', false, ['deriveBits']), b = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: te.encode('AeroSplash sala'), iterations: 250000 }, base, 384)); // demora de propósito: encarece adivinhar códigos
     this.chave = await crypto.subtle.importKey('raw', b.slice(16), 'AES-GCM', false, ['encrypt', 'decrypt']); if (vez !== this.vez) throw new ErroRede(''); const raiz = 'aerosplash/' + hex(b.slice(0, 16)); this.meu = raiz + (dono ? '/dono' : '/visita'); this.dele = raiz + (dono ? '/visita' : '/dono');
-    this.q = QUADROS.map(u => new Quadro(u, this.meu, d => this.recebe(d, vez)));
+    this.q = QUADROS.map(u => new Quadro(u, this.meu, d => this.recebe(d, vez))); this.codigo = codigo;
   }
   async recebe(d, vez) { try { const m = JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12) }, this.chave, d.slice(12)))); if (vez === this.vez && typeof m?.id === 'string') await this.ouve(m); } catch { /* recado de outra coisa, ou estragado */ } }
   async manda(m) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.chave, te.encode(JSON.stringify(m)))), d = new Uint8Array([...iv, ...c]); for (const q of this.q) q.publica(this.dele, d); }
   semServico(s) { clearTimeout(this.tempo); this.tempo = setTimeout(() => { if (!this.q.some(q => q.pronto)) this.avisa('fora'); }, s * 1000); }
   // o líder: o código vale enquanto a sala existir. Cada pedido é respondido uma vez, e a resposta é repetida se o pedido se repetir
   async cria(codigo = novoCodigo()) {
-    await this.abre(codigo, true); const pedidos = new Map(), vez = this.vez; this.semServico(14); for (const q of this.q) q.ligou = () => this.avisa('pronta');
+    await this.abre(codigo, true); const pedidos = new Map(), vistos = new Set(), vez = this.vez; this.semServico(14); for (const q of this.q) q.ligou = () => this.avisa('pronta');
     this.ouve = async m => {
+      if (m.t === 've') { const k = m.id + m.n; if (vistos.has(k)) return; if (vistos.size > 200) vistos.clear(); vistos.add(k); return this.manda(m.v === PROTO ? { t: 'sala', id: m.id, ...this.info() } : { t: 'nao', id: m.id, m: 'versao' }); }
       if (m.t !== 'pede' || typeof m.c !== 'string') return; if (m.v !== PROTO) return this.manda({ t: 'nao', id: m.id, m: 'versao' }); const p = pedidos.get(m.id); if (p) return p.resposta && this.manda(p.resposta);
       const nao = this.malha.cheia ? 'cheia' : this.malha.ev.pode(); const novo = { resposta: nao ? { t: 'nao', id: m.id, m: nao } : null }; pedidos.set(m.id, novo); /* os serviços repetem recados, às vezes com atraso: um pedido recusado continua recusado */ if (nao) return this.manda(novo.resposta);
       if (pedidos.size > 60) pedidos.delete(pedidos.keys().next().value); this.avisa('achou'); const r = this.malha.porta(), c = await r.entra(m.c); if (vez !== this.vez) return;
@@ -48,11 +49,17 @@ export class Sala {
     };
     return codigo;
   }
+  // antes de entrar: pergunta de quem é a sala e segue perguntando, para o cartão não ficar velho. mostra(dados) ou mostra(null, erro)
+  async olha(codigo, mostra) {
+    await this.abre(codigo, false); const id = sorteia(8), t0 = performance.now(); let n = 0, visto = 0; const pede = () => this.manda({ t: 've', id, n: ++n, v: PROTO }).catch(() => {}), acaba = m => { this.fecha(); mostra(null, m); }; for (const q of this.q) q.ligou = pede;
+    this.repete = setInterval(() => { const t = performance.now(); if (visto ? t - visto > 11000 : t - t0 > 12000) return acaba(visto ? 'The room was closed' : this.q.some(q => q.pronto) ? 'Room not found. Check the code' : 'Could not reach the lobby service. Try the long codes'); pede(); }, 2500);
+    this.ouve = m => { if (m.id !== id) return; if (m.t === 'nao') return acaba('Your friend has a different version of the game'); if (m.t === 'sala') { visto = performance.now(); mostra(m); } };
+  }
   // quem entra: repete o pedido até ouvir a resposta
   async entra(codigo) {
-    const rede = this.malha.bate(), [oferta] = await Promise.all([rede.cria(), this.abre(codigo, false)]), id = sorteia(8), vez = this.vez, pede = () => this.manda({ t: 'pede', id, v: PROTO, c: oferta }).catch(() => {});
+    const rede = this.malha.bate(); clearInterval(this.repete); this.ouve = () => {}; /* quem já estava vendo a sala usa a mesma linha */ const [oferta] = await Promise.all([rede.cria(), this.codigo === codigo ? 0 : this.abre(codigo, false)]), id = sorteia(8), vez = this.vez, pede = () => this.manda({ t: 'pede', id, v: PROTO, c: oferta }).catch(() => {});
     return new Promise((ok, falha) => {
-      this.desiste = () => falha(new ErroRede('')); let feito = false; const acaba = m => { clearInterval(this.repete); clearTimeout(this.tempo); if (m) { this.desiste = null; this.fecha(); rede.fecha(); falha(new ErroRede(m)); } }; for (const q of this.q) q.ligou = pede; this.repete = setInterval(pede, 1500);
+      this.desiste = () => falha(new ErroRede('')); let feito = false; const acaba = m => { clearInterval(this.repete); clearTimeout(this.tempo); if (m) { this.desiste = null; this.fecha(); rede.fecha(); falha(new ErroRede(m)); } }; for (const q of this.q) q.ligou = pede; pede(); this.repete = setInterval(pede, 1500);
       this.tempo = setTimeout(() => acaba(this.q.some(q => q.pronto) ? 'Room not found. Check the code' : 'Could not reach the lobby service. Try the long codes'), 12000);
       this.ouve = async m => {
         if (m.id !== id || feito) return; if (m.t === 'nao') return acaba(m.m === 'versao' ? 'Your friend has a different version of the game' : m.m === 'jogo' ? 'This match already started. Try again when it ends' : 'This room is full');
@@ -60,5 +67,5 @@ export class Sala {
       };
     });
   }
-  fecha() { this.vez++; clearInterval(this.repete); clearTimeout(this.tempo); for (const q of this.q) q.fecha(); this.q = []; this.ouve = () => {}; const d = this.desiste; this.desiste = null; d?.(); }
+  fecha() { this.vez++; this.codigo = ''; clearInterval(this.repete); clearTimeout(this.tempo); for (const q of this.q) q.fecha(); this.q = []; this.ouve = () => {}; const d = this.desiste; this.desiste = null; d?.(); }
 }
