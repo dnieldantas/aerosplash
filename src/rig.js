@@ -19,9 +19,10 @@ const G = { torso: [torsoG, V(0, .64, 0)], head: [headG, V(0, 1.63, 0)], legL: [
 for (const k in G) setRest(G[k][0], G[k][1]);
 // Gel com luz dinâmica: brilho oval na direção do sol, ciano onde a luz atravessa e sai do outro lado,
 // reflexo ao vivo do cenário (cubo renderizado em volta do jogador), sombras e clarão dos tiros.
-// tom: de que cor ficam o corpo, a luz que o atravessa e o brilho, e o tingimento do reflexo. Sem tom, o azul do jogador
+// tom: de que cor ficam o corpo, a luz que o atravessa e o brilho, o tingimento do reflexo e, se preciso, a cor de base. Sem tom, o azul do jogador.
+// O céu é azul e pinta tudo o que reflete: com tom, a luz ambiente e o reflexo perdem quase toda a cor antes de receber a do boneco
 export function gelMaterial(tom = null) {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0x0a4cff, roughness: .5, specularIntensity: 0 });
+  const m = new THREE.MeshPhysicalMaterial({ color: tom ? tom[4] ?? new THREE.Color().setRGB(...[0, 1, 2].map(i => Math.min(1, .75 * tom[0][i] + .35 * tom[1][i]))) : 0x0a4cff, roughness: .5, specularIntensity: 0 });
   m.customProgramCacheKey = () => tom ? 'gel-tom' : 'gel'; // sem isto os dois dividiriam o mesmo programa
   m.onBeforeCompile = s => {
     s.uniforms.liveEnv = liveEnv; s.uniforms.sunDir = { value: SUN }; if (tom) { s.uniforms.tom = { value: new THREE.Matrix3().set(...[0, 1, 2].flatMap(i => [tom[2][i], tom[1][i], tom[0][i]])) }; s.uniforms.tomR = { value: V(...tom[3]) }; }
@@ -33,11 +34,11 @@ export function gelMaterial(tom = null) {
         sh=mix(1.,sh,smoothstep(-.05,.25,NL)); // o próprio volume não conta como sombra
       #endif
       vec3 inn=refract(-Vw,N,.72); float through=.75*smoothstep(-.25,.95,-NL)+.7*smoothstep(.35,-.85,N.y)+.6*pow(max(dot(inn,sunDir),0.),4.);
-      vec3 amb=textureLod(liveEnv,N,5.).rgb;
+      vec3 amb=textureLod(liveEnv,N,5.).rgb; ${tom ? 'amb=vec3(dot(amb,vec3(.3,.5,.2)));' : ''}
       vec3 c=mix(vec3(.02,.27,.95),vec3(.03,.11,.72),smoothstep(-.1,.9,NL)*.7); c=mix(c,vec3(0.,.88,1.),clamp(through,0.,1.)*mix(.55,1.,sh)); c=mix(c,vec3(.62,.97,1.),smoothstep(.95,1.7,through)*.6*mix(.5,1.,sh)); c*=.74+.4*amb; ${tom ? 'c=tom*c;' : ''}
       c+=outgoingLight*.35;
-      vec3 rf=reflect(-Vw,N); float F=.05+.95*pow(1.-NV,4.); c=mix(c,textureLod(liveEnv,rf,.6).rgb${tom ? '*tomR' : ''},clamp(F*.8+.15,0.,.88));
-      c=mix(c,vec3(0.,.05,.55),smoothstep(.42,.2,NV)*smoothstep(.05,.2,NV)*.3); c+=vec3(.45,.8,1.)*smoothstep(.2,.04,NV)*.35;
+      vec3 rf=reflect(-Vw,N); float F=.05+.95*pow(1.-NV,4.); vec3 rl=textureLod(liveEnv,rf,.6).rgb; ${tom ? 'rl=mix(vec3(dot(rl,vec3(.3,.5,.2))),rl,.18)*tomR;' : ''} c=mix(c,rl,clamp(F*.8+.15,0.,.88));
+      c=mix(c,${tom ? 'tom*' : ''}vec3(0.,.05,.55),smoothstep(.42,.2,NV)*smoothstep(.05,.2,NV)*.3); c+=${tom ? 'tomR*.8' : 'vec3(.45,.8,1.)'}*smoothstep(.2,.04,NV)*.35;
       float h=dot(N,H); float oval=smoothstep(.93,.965,h)*mix(.35,.9,smoothstep(.93,1.,h)); c=mix(c,vec3(.95,.98,1.),oval*sh); c+=pow(max(h,0.),900.)*5.*sh;
       outgoingLight=c;
       #include <opaque_fragment>`);
@@ -161,7 +162,7 @@ export class Rig {
     this.kick = damp(this.kick, 0, 16, dt); this.punch = damp(this.punch, 0, 7, dt); const tc = Math.cos(this.tor), ts = Math.sin(this.tor), cp = Math.cos(s.pitch); this.aim.set(-sy * cp, Math.sin(s.pitch), -cy * cp);
     const sh = side => V(tc * .4 * side, .02, -ts * .4 * side).applyQuaternion(q).add(ch);
     // braço solto: aberto para fora, balança no sentido do movimento e abre no ar
-    const free = side => { const S = sh(side), of = this.feet[side < 0 ? 1 : 0], sg = THREE.MathUtils.clamp(((of.x - s.pos.x) * dx + (of.z - s.pos.z) * dz) / sc, -.6, .6) * .72 * gait, O = this.sp[side < 0 ? 'armL' : 'armR'].o, out = .24 + this.air * .24 + this.surf * .2 + bd * .1 + Math.sin(t * 1.9 + side) * .015, pu = side > 0 ? this.punch : this.punch * .3;
+    const free = side => { const S = sh(side), of = this.feet[side < 0 ? 1 : 0], sg = THREE.MathUtils.clamp(((of.x - s.pos.x) * dx + (of.z - s.pos.z) * dz) / sc, -.6, .6) * .72 * gait, O = this.sp[side < 0 ? 'armL' : 'armR'].o, out = .24 + (this.folga || 0) + this.air * .24 + this.surf * .2 + bd * .1 + Math.sin(t * 1.9 + side) * .015, pu = side > 0 ? this.punch : this.punch * .3;
       const H = V(S.x + tc * out * side + dx * sg + fx * pu * .6 - vx * .03, S.y - .5 + bd * (.3 + Math.abs(bank) * .5 + Math.sin(t * 2.3 + side) * .03) + Math.abs(sg) * .25 + this.air * .3 + pu * .5 + Math.min(sp, 14) * .012, S.z - ts * out * side + dz * sg + fz * pu * .6 - vz * .03); this.sA = (this.sA || {}); const f1 = this.sA[side] ||= H.clone().sub(S); f1.lerp(e.subVectors(H, S), 1 - Math.exp(-15 * dt)); H.copy(S).add(f1).addScaledVector(O, 2.4); S.addScaledVector(O, .7); this.arm(side, S, H, pu * .35); this.sp[side < 0 ? 'armL' : 'armR'].squash(this.parts[side < 0 ? 'armL' : 'armR']); };
     if (this.gun) {
       this.sway.x = damp(this.sway.x, vx * -.006, 8, dt); this.sway.y = damp(this.sway.y, -s.vel.y * .004, 8, dt); this.sway.z = damp(this.sway.z, vz * -.006, 8, dt);
@@ -177,6 +178,7 @@ export class Rig {
       const g = this.gun2, H = -(this.hs ?? 1), side = H < 0 ? -1 : 1, O = this.sp[side < 0 ? 'armL' : 'armR']; g.position.copy(ch).addScaledVector(this.aim, .64 - this.kick * .14).add(this.sway).add(O.o); g.position.x += rx * .4 * H; g.position.z += rz * .4 * H; g.position.y += .02 + up2 * .1 * gait - this.swap * .42; g.quaternion.copy(this.gun.quaternion); if (!g.muzzle) g.scale.setScalar(1.2);
       const m = this.muzzle2 ||= V(); (g.muzzle ? m.copy(g.muzzle).multiply(g.scale) : m.set(0, .05, -.72)).applyQuaternion(g.quaternion).add(g.position).multiplyScalar(sc).add(s.pos); this.arm(side, sh(side), V(0, -.05, .1).applyQuaternion(g.quaternion).add(g.position), 1); O.squash(P[side < 0 ? 'armL' : 'armR']);
     }
+    if (this.visual) this.mexe?.(this, dt, { t, sp, ar: this.air, dx: this.lean.x * rx + this.lean.z * rz, dz: this.lean.x * fx + this.lean.z * fz }); // acessórios que se movem sozinhos
     if (this.glass) { this.gm.uniforms.flash.value *= Math.exp(-dt * 13); this.lm.uniforms.c0.value.set(s.pos.x, s.pos.z); this.lm.uniforms.slosh.value.set(-this.lean.x * 1.1, -this.lean.z * 1.1); }
   }
   arm(side, S, H, stick) { // stick=1: a ponta gruda em H; 0: o topo flutua junto do ombro

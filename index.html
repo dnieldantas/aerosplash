@@ -72,6 +72,10 @@
       <dt>F11</dt><dd>Full screen</dd>
     </dl>
   </section>
+  <section class="panel" id="visual" hidden aria-label="Customize">
+    <header><div class="tabs"><button data-v="cor">Color</button><button data-v="cabeca">Head</button><button data-v="rosto">Face</button><button data-v="costas">Back</button></div><button class="close" id="visclose" aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+    <div id="vgrade"></div><div id="vtinta" hidden><span id="vtom"></span><div id="vtons"></div></div><button id="vsorte">Random</button>
+  </section>
   <div id="dgente" hidden></div>
   <section class="panel" id="duelo" hidden aria-label="Versus">
     <div class="page" id="d-inicio"><h2>Versus</h2><label class="campo"><span>Your name</span><input id="dnome" type="text" maxlength="14" placeholder="Player" autocomplete="off" spellcheck="false"></label><div class="lado"><button data-d="sala">Create room</button><button data-d="entrasala">Join room</button></div><p class="nota">Trouble connecting? <button data-d="longo">Use long codes</button></p></div>
@@ -96,6 +100,7 @@
 <svg width="0" height="0" style="position:absolute"><defs>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.6c0-1 1-1.5 1.8-1L20 11c.8.5.8 1.500 0 2L8.800 20.400c-.8.5-1.800 0-1.800-1z"/></symbol>
   <symbol id="i-duelo" viewBox="0 0 24 24"><circle cx="7.200" cy="7" r="3.600"/><path d="M1.200 20.500c0-5 2.300-8 6-8 1.900 0 3.400.8 4.400 2.200-1.300 1.500-2 3.500-2 5.800z"/><circle cx="17" cy="8.500" r="3.200"/><path d="M11.600 20.500c0-4.300 1.900-7 5.400-7s5.400 2.700 5.400 7z"/></symbol>
+  <symbol id="i-visual" viewBox="0 0 24 24"><path d="M8.300 2.500L2 6.200l2 5 2.600-1V20c0 .8.600 1.500 1.500 1.500h7.800c.9 0 1.500-.7 1.500-1.500v-9.800l2.600 1 2-5-6.300-3.700c-.5 1.700-1.900 2.700-3.700 2.700S8.800 4.200 8.300 2.500z"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><path fill-rule="evenodd" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" d="M9.72 4.64L10.15 1.56L13.85 1.56L14.28 4.64L15.59 5.19L18.08 3.31L20.69 5.92L18.81 8.41L19.36 9.72L22.44 10.15L22.44 13.85L19.36 14.28L18.81 15.59L20.69 18.08L18.08 20.69L15.59 18.81L14.28 19.36L13.85 22.44L10.15 22.44L9.72 19.36L8.41 18.81L5.92 20.69L3.31 18.08L5.19 15.59L4.64 14.28L1.56 13.85L1.56 10.15L4.64 9.72L5.19 8.41L3.31 5.92L5.92 3.31L8.41 5.19ZM12 8.3a3.7 3.7 0 100 7.4 3.7 3.7 0 000-7.4z"/></symbol>
   <symbol id="i-exit" viewBox="0 0 24 24"><path d="M12 3.200V11M7.200 6.300a7.800 7.800 0 109.600 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M11 3.400a1.500 1.500 0 012 0l8 7.300c.9.8.3 2.300-.9 2.300H19v6.500a1.500 1.500 0 01-1.500 1.500H14v-5a1 1 0 00-1-1h-2a1 1 0 00-1 1v5H6.500A1.500 1.500 0 015 19.500V13H3.900c-1.200 0-1.800-1.500-.9-2.300z"/></symbol>
