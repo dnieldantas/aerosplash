@@ -1,9 +1,9 @@
-/* Ligação direta entre dois jogos (WebRTC), sem servidor próprio: quem cria a sala manda um código, quem entra devolve outro, e os dois PCs
+/* Ligação direta entre dois jogos (WebRTC), sem servidor próprio; malha.js junta várias. Quem cria a sala manda um código, quem entra devolve outro, e os dois PCs
    passam a conversar. O código leva os endereços de rede de quem o gerou, então só deve ir para quem vai jogar.
    Dois canais: "certo" entrega tudo e em ordem (dano, mortes, tiros); "rapido" perde pacotes sem esperar por eles (posições). */
 import { version } from '../package.json';
 
-export const PROTO = version + '/4'; // muda junto com o formato das mensagens: versões diferentes não se conectam
+export const PROTO = version + '/5'; // muda junto com o formato das mensagens: versões diferentes não se conectam
 const MARCA = 'AERO', SALTOS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }]; // servidores públicos que só dizem a cada PC qual é o seu endereço na internet
 const b64 = b => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), de64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 export class ErroRede extends Error {} // mensagem pronta para mostrar ao jogador
@@ -28,7 +28,7 @@ export class Rede {
   constructor(ev) { this.ev = ev; /* aberta(), certo(msg), rapido(Float32Array), caiu(motivo) */ this.on = false; this.atraso = 0; this.perda = 0; /* só para testes: segundos e fração */ }
   nova() {
     this.fecha(); const pc = this.pc = new RTCPeerConnection({ iceServers: SALTOS }); this.certo = pc.createDataChannel('certo', { negotiated: true, id: 0 }); this.rapido = pc.createDataChannel('rapido', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 }); this.rapido.binaryType = 'arraybuffer';
-    let abertos = 0; for (const c of [this.certo, this.rapido]) { c.onopen = () => { if (++abertos === 2 && this.pc === pc) { this.on = true; clearInterval(this.insiste); this.ev.aberta(); } }; c.onclose = () => this.cai(pc, 'Your friend left the match'); }
+    let abertos = 0; for (const c of [this.certo, this.rapido]) { c.onopen = () => { if (++abertos === 2 && this.pc === pc) { this.on = this.abriu = true; clearInterval(this.insiste); this.ev.aberta(); } }; c.onclose = () => this.cai(pc, 'left'); }
     this.certo.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (this.pc === pc && m && typeof m.t === 'string') this.ev.certo(m); }; this.rapido.onmessage = e => { if (this.pc === pc && e.data.byteLength % 4 === 0) this.ev.rapido(new Float32Array(e.data)); };
     pc.onconnectionstatechange = () => { if (this.on && pc.connectionState === 'failed') this.cai(pc, 'Connection lost'); }; return pc;
   }
