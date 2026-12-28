@@ -17,7 +17,7 @@ export class Player {
   }
   // power-ups da partida: up guarda os níveis, k os valores já calculados
   power(id) { const antes = WEAPONS.map((_, i) => this.cabe(i)); this.up[id] = (this.up[id] || 0) + 1; this.calcula(); this.pente = this.pente.map((n, i) => n + this.cabe(i) - antes[i]); if (id === 'vida') this.hp = Math.min(this.k.vida, this.hp + 25); if (id === 'impulso') this.dashes++; if (id === 'escudo') this.guard = 0; }
-  reset() { this.up = {}; this.rec = null; this.extra = this.base.includes('sorte') ? sorteia(this.base) : ''; this.serie = 0; this.tonto = 0; this.cargas = { letal: 9, tatico: 9 }; this.volta = { letal: 0, tatico: 0 }; this.solto = true; this.gastos = {}; this.bebeu = 0; this.golpe = 0; this.fole = 1; this.cansada = this.noMar = false; this.calcula(); for (const v in this.cargas) this.cargas[v] = this.maxCarga(v); this.pente = WEAPONS.map((_, i) => this.cabe(i)); this.empunha(this.lista[0]); this.guard = 0; this.fuel = 0; this.thrust = false; this.board = null; this.dual(false); this.pos.set(0, 5.3, 12); this.vel.set(0, 0, 0); Object.assign(this, { yaw: 0, pitch: -.05, hp: 100, water: 100, grounded: true, onWater: false, coyote: 0, buf: 0, jumps: 1, dashes: 2, dashT: 0, dashCd: 0, sliding: false, slopeV: 0, inv: 0, fireCd: 0, bombCd: 0, regen: 0, wet: 0, soak: 0, sunk: 0, depth: 0, gasp: 0, alerta: 0, adrift: false, wjT: 0, gliding: false, flow: 0, dead: false, wall: null, wallCd: 0, wallLast: null, touch: null, touchT: 0 }); this.cam.y = this.pos.y; }
+  reset() { this.up = {}; this.rec = null; this.extra = this.base.includes('sorte') ? sorteia(this.base) : ''; this.serie = this.coldre = 0; this.tonto = 0; this.cargas = { letal: 9, tatico: 9 }; this.volta = { letal: 0, tatico: 0 }; this.solto = true; this.gastos = {}; this.bebeu = 0; this.golpe = 0; this.fole = 1; this.cansada = this.noMar = false; this.calcula(); for (const v in this.cargas) this.cargas[v] = this.maxCarga(v); this.pente = WEAPONS.map((_, i) => this.cabe(i)); this.empunha(this.lista[0]); this.guard = 0; this.fuel = 0; this.thrust = false; this.board = null; this.dual(false); this.pos.set(0, 5.3, 12); this.vel.set(0, 0, 0); Object.assign(this, { yaw: 0, pitch: -.05, hp: 100, water: 100, grounded: true, onWater: false, coyote: 0, buf: 0, jumps: 1, dashes: 2, dashT: 0, dashCd: 0, sliding: false, slopeV: 0, inv: 0, fireCd: 0, bombCd: 0, regen: 0, wet: 0, soak: 0, sunk: 0, depth: 0, gasp: 0, alerta: 0, adrift: false, wjT: 0, gliding: false, flow: 0, dead: false, wall: null, wallCd: 0, wallLast: null, touch: null, touchT: 0 }); this.cam.y = this.pos.y; }
   move(dt, I) {
     const v = this.vel, p = this.pos, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     // entrada analógica: teclas também aceleram/curvam suavemente
@@ -81,7 +81,7 @@ export class Player {
   }
   slope() { const p = this.pos, e = .4, y = p.y + .3; return { x: (groundAt(p.x - e, p.z, y).h - groundAt(p.x + e, p.z, y).h) / (2 * e), z: (groundAt(p.x, p.z - e, y).h - groundAt(p.x, p.z + e, y).h) / (2 * e) }; }
   update(dt, I) {
-    this.recarregando(dt); this.repoe(dt); this.tonto -= dt; if (I.reload && !this.rec && !this.recarrega() && !this.reserva) this.g.audio.empty(); if (this.rec) I.ads = false;
+    this.recarregando(dt); this.repoe(dt); this.guardada(dt); this.tonto -= dt; if (I.reload && !this.rec && !this.recarrega() && !this.reserva) this.g.audio.empty(); if (this.rec) I.ads = false;
     this.yaw -= I.mx; this.pitch = clamp(this.pitch - I.my, -1.35, 1.3); const n = Math.max(1, Math.ceil(dt / .009)); for (let i = 0; i < n; i++) this.move(dt / n, i ? { ...I, jump: false, dash: false } : I);
     if (I.hand) { this.hand = -this.hand; this.g.audio.swap(); } const sp = Math.hypot(this.vel.x, this.vel.z), g = this.g;
     this.flow = clamp(this.flow + ((sp > 9 ? .16 + (sp - 9) * .02 : -.14) + (this.grounded ? 0 : .03)) * dt, 0, 1);
@@ -134,7 +134,9 @@ export class Player {
   get tCarga() { return this.g.versus ? 16 : 8; }
   repoe(dt) { for (const v in this.cargas) { if (this.cargas[v] >= this.maxCarga(v)) { this.volta[v] = 0; continue; } if ((this.volta[v] += dt) >= this.tCarga) { this.volta[v] = 0; this.cargas[v]++; this.g.audio.tick(); } } }
   // o que falta para jogar: '' se pode
-  custoDe(v) { return EQUIPA[this.equip[v]].agua * (v === 'letal' ? this.k.bombaAgua : 1); }
+  custoDe(v) { return EQUIPA[this.equip[v]].agua * (v === 'letal' ? this.k.bombaAgua : 1) * (this.perk('cheio') ? .7 : 1); }
+  // Self Reload: 2 segundos depois de guardada, a outra arma enche com a água do tanque. Com pouca água, espera juntar um quarto do pente
+  guardada(dt) { const i = this.lista.find(n => n !== this.arm); if (i === undefined || !this.perk('coldre')) return; this.coldre += dt; const falta = this.cabe(i) - this.pente[i], n = Math.min(falta, Math.floor(this.water / this.fichas[i].agua + 1e-6)); if (this.coldre < 2 || falta <= 0 || n < Math.min(falta, this.cabe(i) / 4)) return; this.pente[i] += n; this.water -= n * this.fichas[i].agua; this.coldre = 0; this.g.audio.pente(2, 1.15); }
   // On the Go: cada impulso adianta metade da recarga
   apressa() { const R = this.rec; if (R.d === Infinity) { this.enche(Math.ceil((this.cabe() - this.pente[this.arm]) / 2)); this.g.audio.pente(1, 1); if (this.pente[this.arm] >= this.cabe()) this.paraRecarga(); } else R.t = Math.min(R.d - .05, R.t + R.d / 2); }
   get w() { return this.fichas[this.arm]; }
@@ -161,7 +163,7 @@ export class Player {
   // tecla 1: primária; 2: secundária
   vaga(n) { if (this.lista[n] !== undefined) this.pick(this.lista[n]); }
   passa(n) { const L = this.lista; if (L.length > 1) this.pick(L[(L.indexOf(this.arm) + n + L.length) % L.length]); }
-  pick(i) { if (i === this.arm) return; this.arm = i; this.rec = null; this.cam.mira = 0; this.rig.setGun(this.modelo()); this.fireCd = Math.max(this.fireCd, (.12 + this.w.tMira * .45) * this.k.troca); this.burst = 0; this.g.audio.swap(); this.g.onPick?.(i); }
+  pick(i) { if (i === this.arm) return; this.arm = i; this.coldre = 0; this.rec = null; this.cam.mira = 0; this.rig.setGun(this.modelo()); this.fireCd = Math.max(this.fireCd, (.12 + this.w.tMira * .45) * this.k.troca); this.burst = 0; this.g.audio.swap(); this.g.onPick?.(i); }
   camera(dt, cam, I) {
     { // inércia: a câmera é uma massa presa por mola ao personagem; fica para trás na arrancada e passa do ponto na freada
       const c = this.cam, v = this.vel; c.o ||= new THREE.Vector3(); c.ov ||= new THREE.Vector3(); c.pv ||= v.clone(); const m = c.motion ?? 1; t1.subVectors(v, c.pv).clampLength(0, 14); c.pv.copy(v); c.ov.x -= t1.x * .2 * m; c.ov.z -= t1.z * .2 * m; c.ov.y -= t1.y * .1 * m;

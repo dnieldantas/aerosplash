@@ -10,19 +10,19 @@ import { MAX, limpaLista } from './attach.js';
 export const PONTOS = 8, QUANTOS = 5; // pontos de perk; loadouts guardados
 export const GRUPOS = { speed: 'Speed', handling: 'Handling', stealth: 'Stealth', awareness: 'Awareness', resistance: 'Resistance', equipment: 'Equipment', elite: 'Elite' };
 export const PERKS = {
-  carrega: { nome: 'Heavy Lifter', g: 'speed', custo: 1, txt: 'Heavy guns slow you down 60% less', ficha: w => { if (w.passo < 1) w.passo += (1 - w.passo) * .6; } },
+  carrega: { nome: 'Heavy Lifter', g: 'speed', custo: 1, txt: 'The heavier the gun, the more this helps: 60% less slowdown', ficha: w => { if (w.passo < 1) w.passo += (1 - w.passo) * .6; } },
   maratona: { nome: 'Marathon', g: 'speed', custo: 2, txt: 'Dashes come back 50% faster', k: k => { k.dash *= 1.5; } },
   destreza: { nome: 'Sleight of Hand', g: 'speed', custo: 2, txt: 'Reload 40% faster', k: k => { k.pressa *= 1.4; } },
-  agil: { nome: 'Agility', g: 'speed', custo: 3, txt: 'Move 9% faster', k: k => { k.passo *= 1.09; } },
+  agil: { nome: 'Agility', g: 'speed', custo: 3, txt: 'Move 12% faster', k: k => { k.passo *= 1.12; } },
   espreita: { nome: 'Stalker', g: 'speed', custo: 3, txt: 'Move at full speed while aiming', k: k => { k.mirando = 1; } },
 
-  reflexo: { nome: 'Reflex', g: 'handling', custo: 1, txt: 'Switch weapons and throw equipment twice as fast', k: k => { k.troca = .5; } },
   correndo: { nome: 'On the Go', g: 'handling', custo: 1, txt: 'Each dash finishes half of your reload' },
-  rapido: { nome: 'Quickdraw', g: 'handling', custo: 2, txt: 'Aim 40% faster', ficha: w => { w.tMira *= .6; } },
-  quadril: { nome: 'Steady Aim', g: 'handling', custo: 2, txt: '40% tighter hip fire', ficha: w => { w.esp = [w.esp[0], w.esp[1] * .6]; } },
+  rapido: { nome: 'Quickdraw', g: 'handling', custo: 2, txt: 'Aim and switch weapons twice as fast', ficha: w => { w.tMira *= .5; }, k: k => { k.troca = .6; } }, // a troca já conta metade do tempo de mira, que também cai
+  coldre: { nome: 'Self Reload', g: 'handling', custo: 2, txt: 'The gun you put away reloads itself in 2 seconds, with water from your tank' },
+  longe: { nome: 'Long Stream', g: 'handling', custo: 2, txt: 'Your shots keep full damage from 60% farther away', ficha: w => { if (w.cai) w.cai = [w.cai[0] * 1.6, w.cai[1] * 1.6, w.cai[2]]; } },
   firme: { nome: 'Steady Hands', g: 'handling', custo: 3, txt: '35% less recoil', ficha: w => { w.rec *= .65; w.mira *= .65; } },
 
-  anonimo: { nome: 'Takedown', g: 'stealth', custo: 1, rede: 1, so: 1, txt: 'Your name is hidden from the rivals you splash' },
+  anonimo: { nome: 'Takedown', g: 'stealth', custo: 2, rede: 1, so: 1, txt: 'Splashing a rival gives you 40 health back, and they never see your name' },
   incognito: { nome: 'Incog', g: 'stealth', custo: 2, rede: 1, so: 1, txt: 'Rivals only see your outline and name from very close' },
   oculto: { nome: 'Blind Eye', g: 'stealth', custo: 2, rede: 1, so: 1, txt: 'Your hits never show where they came from' },
   silencio: { nome: 'Dead Silence', g: 'stealth', custo: 2, rede: 1, so: 1, txt: 'Your steps, jumps and dashes make no sound' },
@@ -43,14 +43,14 @@ export const PERKS = {
   maistatico: { nome: 'Extra Tactical', g: 'equipment', custo: 1, txt: 'Carry two tacticals' },
   maisletal: { nome: 'Extra Lethal', g: 'equipment', custo: 2, txt: 'Carry two lethals' },
   coleta: { nome: 'Scavenger', g: 'equipment', custo: 2, txt: 'Every enemy you break gives water. Rivals also give back equipment' },
-  cheio: { nome: 'Fully Loaded', g: 'equipment', custo: 2, txt: 'Every shot uses 30% less water', ficha: w => { w.agua *= .7; } },
+  cheio: { nome: 'Fully Loaded', g: 'equipment', custo: 2, txt: 'Shots, lethals and tacticals use 30% less water', ficha: w => { w.agua *= .7; } },
   maispeca: { nome: 'Extra Attachment', g: 'equipment', custo: 3, txt: 'Three attachments per weapon' },
 
   dupla: { nome: 'Overkill', g: 'elite', custo: 2, txt: 'Carry a primary weapon as your secondary' },
   sorte: { nome: 'Gambler', g: 'elite', custo: 2, txt: 'A random extra perk in each life' },
   ping: { nome: 'Ping', g: 'elite', custo: 3, txt: 'Breaking an enemy marks the others around for 3 seconds' },
   estouro: { nome: 'Danger Close', g: 'elite', custo: 4, txt: 'Explosions are 25% stronger and larger', k: k => { k.bomba *= 1.25; } },
-  sequencia: { nome: 'Deadeye', g: 'elite', custo: 4, txt: 'Each rival splashed in a life adds 6% damage, up to 24%. In hordes, every 8 enemies' },
+  sequencia: { nome: 'Deadeye', g: 'elite', custo: 4, txt: 'Each rival splashed in a life adds 10% damage, up to 40%. In hordes, every 8 enemies' },
 };
 const IDS = Object.keys(PERKS), REDE = IDS.filter(p => PERKS[p].rede);
 export const bitsDe = l => REDE.reduce((b, p, i) => l.includes(p) ? b | 1 << i : b, 0), temBit = (b, p) => !!(b >> REDE.indexOf(p) & 1);
@@ -80,8 +80,8 @@ export const VAGAS = ['a', 'b', 'letal', 'tatico'], pontos = L => PONTOS + VAGAS
 export const maxPecas = L => L.perks.includes('maispeca') ? 3 : MAX, serveB = L => L.perks.includes('dupla') ? [...SECUNDARIAS, ...PRIMARIAS] : SECUNDARIAS;
 const PADRAO = [
   { nome: 'Assault', a: 'Current', pa: ['dot', 'grip'], b: 'Droplet', pb: [], letal: 'frag', tatico: 'clarao', perks: ['destreza', 'rapido', 'coleta', 'foco', 'maistatico'] },
-  { nome: 'Runner', a: 'Brook', pa: ['holo'], b: 'Squirt', pb: [], letal: 'semtex', tatico: 'atordoa', perks: ['agil', 'maratona', 'quadril', 'correndo'] },
-  { nome: 'Breacher', a: 'Surge', pa: [], b: 'Droplet', pb: ['dot'], letal: 'bolha', tatico: 'trofeu', perks: ['carrega', 'colete', 'ancora', 'quadril', 'reflexo'] },
+  { nome: 'Runner', a: 'Brook', pa: ['holo'], b: 'Squirt', pb: [], letal: 'semtex', tatico: 'atordoa', perks: ['agil', 'maratona', 'longe', 'correndo'] },
+  { nome: 'Breacher', a: 'Surge', pa: [], b: 'Droplet', pb: ['dot'], letal: 'bolha', tatico: 'trofeu', perks: ['carrega', 'colete', 'ancora', 'longe', 'foco'] },
   { nome: 'Sniper', a: 'Abyss', pa: [], b: 'Geyser', pb: ['dot'], letal: 'mina', tatico: 'sensor', perks: ['rapido', 'incognito', 'silencio', 'oculto'] },
   { nome: 'Heavy', a: 'Torrent', pa: ['holo', 'grip'], b: 'Droplet', pb: [], letal: 'faca', tatico: 'nevoa', perks: ['cheio', 'carrega', 'icu', 'recon'] },
 ];
