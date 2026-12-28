@@ -70,7 +70,7 @@ export function arma(i, l = []) {
     else if (q.lugar === 'cano') { const [u, v, r] = E.boca; poe(peca(p, cor, r), u, v); G.muzzle.z -= q.cano; }
     else if (q.lugar === 'baixo') { poe(peca(p, cor), ...E.baixo); G.fore = V(0, E.baixo[1] - .05, -E.baixo[0]); }
     else if (q.lugar === 'tiro') poe(peca(p, cor), ...E.flanco, lado(1) - .004);
-    else if (E.cresce) { const [topo, s, fim] = E.cresce, g = G.partes.pente; g.scale.y = s; g.position.y = topo * (1 - s); for (const t of G.tanks) if (t.l.parent === g) t.k = s; if (G.partes.base) G.partes.base.position.y = (fim - topo) * (s - 1); }
+    else if (E.cresce) { const [topo, s, fim, tambor] = E.cresce, g = G.partes.pente; g.scale.y = s; g.position.y = topo * (1 - s); if (tambor) { g.scale.x = g.scale.z = s; g.position.z = -tambor * (1 - s); } /* um tambor cresce redondo */ for (const t of G.tanks) if (t.l.parent === g) t.k = s; if (G.partes.base) G.partes.base.position.y = (fim - topo) * (s - 1); }
     else if (E.punho) poe(garrafa(false, cor), ...E.punho); else poe(garrafa(true, cor), ...E.flanco, lado(-1) + .006);
   }
   return G;
