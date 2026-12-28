@@ -71,7 +71,9 @@ Cada tecla escolhe um tipo; apertar de novo passa para a próxima arma dele.
 | `6` | Calibre 12 | Hydro (semiautomática), Surge (de bombear, o maior dano do jogo) |
 | `7` | Snipers | Coral (leve), Abyss (pesado); a roda do mouse muda o zoom |
 
-O nível da água no carregador mostra quantos tiros restam. `R` recarrega: quanto mais pesada a arma, mais demora, e dentro do mar é mais rápido. As notas de cada arma ficam em `WEAPONS`, em `src/weapons.js`.
+O nível da água no carregador mostra quantos tiros restam. A água do tanque é a munição de todas as armas: `R` recarrega e tira dele a água que cabe nos tiros que faltavam, então armas de mais dano gastam mais. O tanque enche sozinho depois de 2 segundos sem atirar, e bem mais rápido no mar. Quanto mais pesada a arma, mais demora a recarga e mais devagar você corre, desliza e surfa com ela. As notas de cada arma ficam em `WEAPONS`, em `src/weapons.js`.
+
+Em **Weapons**, no menu e na sala do Versus, cada arma recebe até 2 **attachments**, um por lugar: mira (Red Dot, Holographic, ACOG, Variable Zoom), cano (Silencer, Muzzle Brake), empunhadura (Foregrip), carregador (Extended Mag) e tiro (Rapid Fire, Slugs). A tela mostra só o que cabe na arma; as que têm mais de uma saída não recebem peça de cano. Os modelos e os efeitos ficam em `src/attach.js`.
 
 ### Power-ups
 
@@ -142,6 +144,8 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/rig.js` | corpo flutuante animado por código |
 | `src/weapons.js` | ficha das armas (notas, pentes, recarga), modelos antigos e miniaturas |
 | `src/arsenal.js` | modelos das outras armas |
+| `src/attach.js` | attachments: modelos, efeitos e o que cabe em cada arma |
+| `src/visor.js` | mirar em primeira pessoa pelas miras abertas |
 | `src/kit.js` | ferramentas e materiais para montar uma arma |
 | `src/fluid.js` | água que escorre, tanques, jatos, ondulações do mar |
 | `src/rings.js` | anéis de energia |

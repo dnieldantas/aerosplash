@@ -5,14 +5,14 @@ import * as THREE from 'three';
 import { Rig, contorno } from './rig.js'; import { CORES, PADRAO, despe, gelDe, limpaVisual, mexe, veste } from './visual.js';
 import { crackMaterial } from './glass.js';
 import { Enemy, limpo } from './enemies.js';
-import { WEAPONS, makeGun, updateGun } from './weapons.js';
+import { WEAPONS, makeGun, updateGun } from './weapons.js'; import { arma as comPecas, deBits, paraBits } from './attach.js';
 import { colliders, groundAt, heightAt, solidAt } from './world.js';
 import { Malha, VAGAS } from './malha.js'; import { Sala } from './sala.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, a1 = V(), a2 = V(), agora = () => performance.now() / 1000, giro = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 export const CONTA = 3, VOLTA = 3, PROTEGE = 1.5, CALMA = 5, CURA_S = 30; // segundos de contagem antes da partida; até renascer; de proteção ao nascer; sem levar dano até a vida voltar; vida por segundo
 const BOMBA = WEAPONS.length; // na lista de kills, depois da última arma
-const TAXA = 1 / 40, CAMPOS = 19, PRACA = 30, BIT = { chao: 1, desliza: 2, mar: 4, dash: 8, pronto: 16, destro: 32, morto: 64, salvo: 128, jato: 256, parede: 512, recarga: 1024 };
+const TAXA = 1 / 40, CAMPOS = 20, PRACA = 30, BIT = { chao: 1, desliza: 2, mar: 4, dash: 8, pronto: 16, destro: 32, morto: 64, salvo: 128, jato: 256, parede: 512, recarga: 1024 };
 const num = (v, m = 1e4) => Number.isFinite(v) ? clamp(v, -m, m) : 0, vet = (l, m) => Array.isArray(l) ? V(num(l[0], m), num(l[1], m), num(l[2], m)) : V(), r3 = v => [v.x, v.y, v.z].map(k => Math.round(k * 1000) / 1000);
 export const limpaNome = s => String(s ?? '').normalize('NFC').replace(/[\p{C}\p{Z}:]+/gu, ' ').trim().slice(0, 14).trim();
 // regras que o líder escolhe: kills para vencer e minutos de partida (0: sem limite)
@@ -25,8 +25,8 @@ const mapa = () => colliders.reduce((s, c) => (s * 31 + Math.round(c.x * 10) * 7
 
 class Rival {
   constructor(d, j) {
-    const g = this.g = d.g; this.d = d; this.j = j; this.cor = CORES[j.cor]; this.fila = []; this.type = 'rival'; this.T = { nome: 'Rival', pts: 0 }; this.s = 1; this.pos = V(0, -99, 0); this.vel = V(); this.yaw = this.pitch = 0; this.dead = true; this.stun = 0; this.grounded = true; this.vida = -1; this.fotos = []; this.base = Infinity; this.jit = 0; this.espera = .08; this.arm = 2; this.agua = 100; this.baixa = 0; this.jato = null; this.guns = []; this.f = 0;
-    this.gel = gelDe(j.cor); this.rig = new Rig(g.scene, { mat: () => this.gel, gun: this.guns[2] = makeGun(2) }); this.rig.root.visible = false; this.linha = contorno(this.rig, this.cor.linha); this.bolha = d.bolha(); g.scene.add(this.bolha); this.levou = { n: 0, dir: V(), imp: V() }; this.rig.mexe = mexe; this.veste();
+    const g = this.g = d.g; this.d = d; this.j = j; this.cor = CORES[j.cor]; this.fila = []; this.type = 'rival'; this.T = { nome: 'Rival', pts: 0 }; this.s = 1; this.pos = V(0, -99, 0); this.vel = V(); this.yaw = this.pitch = 0; this.dead = true; this.stun = 0; this.grounded = true; this.vida = -1; this.fotos = []; this.base = Infinity; this.jit = 0; this.espera = .08; this.arm = 2; this.agua = 100; this.baixa = this.bits = 0; this.jato = null; this.guns = {}; this.f = 0;
+    this.gel = gelDe(j.cor); this.rig = new Rig(g.scene, { mat: () => this.gel, gun: this.guns['2/0'] = makeGun(2) }); this.rig.root.visible = false; this.linha = contorno(this.rig, this.cor.linha); this.bolha = d.bolha(); g.scene.add(this.bolha); this.levou = { n: 0, dir: V(), imp: V() }; this.rig.mexe = mexe; this.veste();
   }
   veste() { const { cor, visual } = this.j; this.cor = CORES[cor]; this.gel = gelDe(cor); for (const m of Object.values(this.rig.parts)) m.material = this.gel; this.linha.m.uniforms.cor.value.set(this.cor.linha); veste(this.rig, visual, cor); }
   hitTest(p, r) { return this.salvo ? null : Enemy.prototype.hitTest.call(this, p, r); }
@@ -46,7 +46,7 @@ class Rival {
     const vivo = !tem('morto') && q[1] !== this.fim /* posições antigas que chegam depois da morte */, nasceu = vivo && (this.dead || q[1] !== this.vida); this.vida = q[1]; if (vivo === this.dead) { this.dead = !vivo; this.rig.root.visible = vivo; } this.salvo = tem('salvo'); this.grounded = tem('chao'); const antes = this.f; this.f = F;
     if (nasceu) { this.rig.pv.set(this.vel.x, 0, this.vel.z); this.g.fx.bubbles(a1.copy(this.pos).setY(this.pos.y + 1), 30, 4); this.g.fx.rings.add(this.pos.x, this.pos.y + .2, this.pos.z, 0, 1, 0, 3, .5, 1); this.d.som(this.pos, u => u.nasce?.(1)); }
     this.bolha.visible = vivo && this.salvo; if (this.bolha.visible) { this.bolha.position.copy(this.pos).setY(this.pos.y + 1); this.bolha.material.uniforms.k.value = .9; this.bolha.material.uniforms.t.value += dt; } if (!vivo) { this.jato = null; return; }
-    const arma = clamp(q[12] | 0, 0, WEAPONS.length - 1); if (arma !== this.arm) { this.arm = arma; this.rig.setGun(this.guns[arma] ||= makeGun(arma)); } const caiu = n => tem(n) && !(antes & BIT[n]), sp = Math.hypot(this.vel.x, this.vel.z), P = this.pos;
+    const arma = clamp(q[12] | 0, 0, WEAPONS.length - 1), bits = q[19] & 0xffff; if (arma !== this.arm || bits !== this.bits) { this.arm = arma; this.bits = bits; const l = deBits(arma, bits); this.mudo = l.includes('silencer'); this.rig.setGun(this.guns[arma + '/' + bits] ||= comPecas(arma, l)); } const caiu = n => tem(n) && !(antes & BIT[n]), sp = Math.hypot(this.vel.x, this.vel.z), P = this.pos;
     if (caiu('dash')) { this.d.som(P, u => u.dash()); this.g.fx.bubbles(a1.copy(P).setY(P.y + 1), 14, 3); if (sp > 1) this.g.fx.rings.add(P.x, P.y + .95, P.z, this.vel.x / sp, 0, this.vel.z / sp, 1.7, .45, 1); } if (caiu('chao') && !(antes & BIT.morto)) { this.rig.land(1.2); this.d.som(P, u => tem('mar') ? u.splash(.4) : u.land()); } else if ((antes & BIT.chao) && !tem('chao') && this.vel.y > 4) { this.rig.land(-1.2); this.d.som(P, u => u.jump()); }
     if (tem('mar') && sp > 4) for (let i = 0; i < 3; i++) this.g.fx.drops.add(a1.copy(P), a2.set(-this.vel.x * .15 + (Math.random() - .5) * 4, 1.5 + Math.random() * sp * .2, -this.vel.z * .15 + (Math.random() - .5) * 4), .02 + Math.random() * .05, 1);
     const parede = tem('parede') ? { nx: q[13], nz: q[14] } : null; this.jato = tem('jato') ? (this.jd ||= V()).set(m(16), m(17), m(18)).normalize() : null; if (this.jato) { this.rig.kick = Math.max(this.rig.kick, .4); if ((this.jt = (this.jt || 0) - dt) < 0) { this.jt = .085; this.d.som(P, u => u.noise(1500, .8, .12, .22, 'bandpass', 1100)); } }
@@ -170,10 +170,10 @@ export class Duelo {
     for (const R of this.rivais) {
       R.anda(dt); if (!R.dead && !g.enemies.includes(R)) g.enemies.push(R);
       // tiros do rival: saem do cano dele quando a tela chega àquele instante
-      const t = R.relogio, a = R.cor.agua; while (R.fila.length && R.fila[0].t <= t) { const x = R.fila.shift(); if (R.dead) continue; const w = WEAPONS[x.k], m = R.rig.muzzle; for (const v of x.l) this.dispara(x.b ? { p: m.clone(), v, t: 3, r: .42, bomb: true, foe: true, eco: true, c: a || [.5, .95, 1, 1] } : { k: x.k, o: m.clone(), grav: w.grav, p: m.clone(), v, t: w.vida, r: w.r, jato: w.jato, dmg: 0, c: a || w.c, foe: true, eco: true, de: R }); if (!w.jato || x.b) { R.rig.kick = Math.min(1.8, .75 + w.rec * .25); if (w.bomba && !x.b) R.rig.gun.pump = 1; this.som(m, u => x.b ? u.jump(2) : u.fire(x.k), 95); g.fx.splash(m, 3, 1.6, .03, a2.copy(x.l[0] || a2).normalize()); } }
+      const t = R.relogio, a = R.cor.agua; while (R.fila.length && R.fila[0].t <= t) { const x = R.fila.shift(); if (R.dead) continue; const w = WEAPONS[x.k], m = R.rig.muzzle; for (const v of x.l) this.dispara(x.b ? { p: m.clone(), v, t: 3, r: .42, bomb: true, foe: true, eco: true, c: a || [.5, .95, 1, 1] } : { k: x.k, o: m.clone(), grav: w.grav, p: m.clone(), v, t: w.vida, r: w.r, jato: w.jato, dmg: 0, c: a || w.c, foe: true, eco: true, de: R }); if (!w.jato || x.b) { R.rig.kick = Math.min(1.8, .75 + w.rec * .25); if (w.bomba && !x.b) R.rig.gun.pump = 1; this.som(m, u => x.b ? u.jump(2) : u.fire(x.k, 0, R.mudo), R.mudo ? 32 : 95); g.fx.splash(m, 3, 1.6, .03, a2.copy(x.l[0] || a2).normalize()); } }
     }
     if ((this.envio -= dt) > 0) return; this.envio = Math.max(-TAXA, this.envio) + TAXA; const S = this.pacote, w = P.wall, J = jato || a1.set(0, 0, 0);
     const F = (P.grounded ? BIT.chao : 0) | (P.sliding ? BIT.desliza : 0) | (P.onWater ? BIT.mar : 0) | (P.dashT > 0 ? BIT.dash : 0) | (this.pronto || P.fireCd > -.5 ? BIT.pronto : 0) | (P.hand > 0 ? BIT.destro : 0) | (P.dead ? BIT.morto : 0) | (this.salvo > 0 ? BIT.salvo : 0) | (jato ? BIT.jato : 0) | (w ? BIT.parede : 0) | (P.rec && P.baixa > .3 ? BIT.recarga : 0);
-    S.set([this.hora, this.vida, P.pos.x, P.pos.y, P.pos.z, P.vel.x, P.vel.y, P.vel.z, P.yaw, P.pitch, P.depth, F, P.arm, w?.nx || 0, w?.nz || 0, P.cheio, J.x, J.y, J.z]); this.malha.estado(S);
+    S.set([this.hora, this.vida, P.pos.x, P.pos.y, P.pos.z, P.vel.x, P.vel.y, P.vel.z, P.yaw, P.pitch, P.depth, F, P.arm, w?.nx || 0, w?.nz || 0, P.cheio, J.x, J.y, J.z, paraBits(P.pecas[WEAPONS[P.arm].nome])]); this.malha.estado(S);
   }
 }
