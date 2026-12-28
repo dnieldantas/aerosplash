@@ -2,7 +2,7 @@
    pós-processamento desfoca como um olho focado no vidro. A escala em xy compensa o zoom, e a peça mantém o tamanho. */
 import * as THREE from 'three';
 import { gloss, liveEnv } from './world.js';
-const T0 = Math.tan(25 * Math.PI / 180), R = .15, D = .5;
+export const T0 = Math.tan(25 * Math.PI / 180); const R = .15, D = .5;
 export class Scope {
   constructor(scene) {
     const g = this.g = new THREE.Group(), two = m => { m.side = THREE.DoubleSide; m.transparent = true; return m; }, white = two(gloss(0xe9edf4, { roughness: .2 })), orange = two(gloss(0xff7a18, { roughness: .22 })), dark = two(new THREE.MeshStandardMaterial({ color: 0x0d1419, roughness: .7 })), chrome = two(new THREE.MeshStandardMaterial({ color: 0xdfe8ee, metalness: 1, roughness: .18 })), aqua = two(gloss(0x18bfe4, { roughness: .18 }));
@@ -27,7 +27,7 @@ export class Scope {
   update(dt, cam, k, dx, dy, kick, mo, bob, u) {
     this.t += dt; this.k = k; const g = this.g, n = Math.max(1, Math.ceil(dt / .008)), h = dt / n; for (let i = 0; i < n; i++) { this.vx += (-this.x * 160 - this.vx * 15) * h; this.vy += (-this.y * 160 - this.vy * 15) * h; this.x += this.vx * h; this.y += this.vy * h; } this.vx += THREE.MathUtils.clamp(dx, -.05, .05) * 6 * mo; this.vy -= THREE.MathUtils.clamp(dy, -.05, .05) * 6 * mo;
     const e = 1 - (1 - k) ** 3, lim = v => THREE.MathUtils.clamp(v, -.014, .014), ox = lim(this.x) + Math.sin(this.t * .9) * .0012 + Math.sin(bob) * .003 * mo, oy = lim(this.y) + Math.sin(this.t * 1.7) * .0015 - Math.abs(Math.cos(bob)) * .003 * mo - kick * .006 * mo, oz = Math.min(1.8, kick) * .035 * mo; g.visible = k > .04; u.sa.value = 0; if (!g.visible) return;
-    const s = Math.tan(cam.fov * Math.PI / 360) / T0, px = ox + (1 - e) * .16, py = oy - (1 - e) * .5, pz = oz + (1 - e) * .1; g.position.set(px * s, py * s, pz).applyQuaternion(cam.quaternion).add(cam.position); g.quaternion.copy(cam.quaternion); g.scale.set(s, s, 1); this.lens.material.uniforms.off.value.set(ox, oy);
+    const s = Math.tan(cam.fov * Math.PI / 360) / T0, px = ox + (1 - e) * .16, py = oy - (1 - e) * .5, pz = oz + (1 - e) * .1; this.falta = [(1 - e) * .16 / (D - pz), (1 - e) * .5 / (D - pz)]; /* quanto falta para a lente chegar ao centro: a retícula sobe junto com ela */ g.position.set(px * s, py * s, pz).applyQuaternion(cam.quaternion).add(cam.position); g.quaternion.copy(cam.quaternion); g.scale.set(s, s, 1); this.lens.material.uniforms.off.value.set(ox, oy);
     const d = D - pz, H = 1 / d / T0 / 2; u.sc.value.set(.5 + px * H / cam.aspect, .5 + py * H); u.sr.value = R * H; u.sa.value = THREE.MathUtils.smoothstep(e, .7, 1);
   }
 }

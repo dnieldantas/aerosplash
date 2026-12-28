@@ -16,7 +16,7 @@ const build = [
     k.side(m.dark, [[-.2, .125], [-.195, .146], [-.17, .146], [-.165, .125]], .04, { b: .005, r: .004 }).side(m.aqua, [[.31, .125], [.318, .144], [.332, .144], [.338, .125]], .014, { b: .003, r: .003 }); k.moving = 0;
     k.turn(m.chrome, [[.3, .036], [.415, .036], [.425, .032], [.425, .024], [.4, .021], [.3, .021]], .085).tube(m.dark, .021, .3, .4, .085).tube(m.chrome, .014, .3, .4, .032).ring(m.aqua, .034, .005, .408, .085);
     k.tank(m.clear, lying(new THREE.CapsuleGeometry(.024, .19, 8, 20)).scale(2.65, 1, 1), 0x19b8f0, .024, .1, V(0, .004, -.27), .92);
-    return k.decal((x, w, h) => { txt(x, 'GOTA', 10, h / 2, h * .8, '#7d8b96'); x.fillStyle = '#18bfe4'; x.fillRect(w * .62, h * .44, w * .36, h * .12); }, -.07, .008, .22, .036, .0535).end();
+    return k.decal((x, w, h) => { x.fillStyle = '#18bfe4'; x.fillRect(w * .3, h * .44, w * .68, h * .12); wave(x, h * .7, h * .5, h * .36, '#18bfe4'); }, -.07, .008, .22, .036, .0535).end();
   },
   () => { // Esguicho: brinquedo translúcido com garrafinha deitada
     const k = new Kit({ scale: 1.25, mz: [.5, .068], trilho: [.05, .28], flanco: [.22, .065] }), m = mats();
@@ -42,7 +42,7 @@ const build = [
     k.side(m.orange, [[.085, .018], [.065, -.02, .02], [.075, -.05], [.055, -.05], [.045, -.01, .02], [.055, .018]], .026, { b: .008, r: .01 }); k.moving = 1; k.both(m.chrome, [[-.07, .095], [-.07, .118], [.01, .118], [.01, .095]], .014, .064, { b: .004, r: .01 }); k.moving = 0;
     k.parte = 'pente'; { const s = outline([[-.055, .14], [.055, .13], [.07, -.135], [-.045, -.14]], .02), g = new THREE.ExtrudeGeometry(s, { depth: .04, bevelEnabled: true, bevelThickness: .014, bevelSize: .014, bevelOffset: -.014, bevelSegments: 3 }).translate(0, 0, -.02); k.tank(m.clear, toCreasedNormals(g, .7).rotateY(Math.PI / 2), 0x19b8f0, .13, .06, V(0, -.2, .37), .92); }
     k.parte = 'base'; k.side(m.aqua, [[-.45, -.322], [-.45, -.345], [-.285, -.345], [-.285, -.322]], .074, { b: .012, r: .01 }); k.parte = 'pente'; for (let i = 0; i < 3; i++) k.both(m.pearl, [[-.33 - i * .032, -.13], [-.322 - i * .032, -.13], [-.31 - i * .032, -.31], [-.318 - i * .032, -.31]], .006, .034, { b: .002, r: .002 }); k.parte = '';
-    return k.decal((x, w, h) => { wave(x, h * .5, h * .5, h * .4, '#18bfe4'); txt(x, 'MARÉ', h * 1.1, h * .5, h * .62, '#5f7482'); }, -.42, .06, .24, .07, .0645).end();
+    return k.decal((x, w, h) => { wave(x, h * .5, h * .5, h * .4, '#18bfe4'); x.fillStyle = '#5f7482'; for (let i = 0; i < 3; i++) x.fillRect(h * 1.25, h * (.3 + i * .17), w * (.5 - i * .13), h * .06); }, -.42, .06, .24, .07, .0645).end();
   },
   () => { // Pulso: bloco branco minimalista com fita de luz
     const k = new Kit({ scale: 1.02, mz: [.64, .07], fore: [.36, -.05], trilho: [.22, .213], baixo: [.4, -.06], flanco: [.28, .1] }), m = mats(), du = p => p.map(([u, v, r]) => [u - .07, v, r]);
@@ -67,7 +67,7 @@ const build = [
     k.side(m.orange, [[.085, -.03], [.06, -.07, .02], [.07, -.1], [.05, -.1], [.04, -.06, .02], [.052, -.03]], .028, { b: .008, r: .01 });
     k.put(m.dark, new THREE.CylinderGeometry(.062, .075, .045, 32).translate(0, .188, .1)).put(m.grey, new THREE.CylinderGeometry(.05, .05, .04, 32).translate(0, .222, .1)); for (const s of [.06, .2, .34]) k.side(m.dark, [[s, .168], [s + .01, .19], [s + .09, .19], [s + .1, .168]], .05, { b: .008, r: .008 });
     k.parte = 'pente'; k.tank(m.clear, lathe([[.032, -.175], [.036, -.15], [.075, -.115], [.092, -.07], [.09, -.03], [.093, .06], [.091, .1], [.07, .15], [.03, .168], [0, .168]]), 0x19b8f0, .16, .09, V(0, .41, .1), .92); k.parte = '';
-    return k.decal((x, w, h) => { x.fillStyle = '#fff'; txt(x, 'HIDRO', w * .02, h * .3, h * .4); for (let i = 0; i < 9; i++) { x.beginPath(); const a = w * (.62 + i * .042); x.moveTo(a, h * .12); x.lineTo(a + w * .022, h * .12); x.lineTo(a - w * .0, h * .46); x.lineTo(a - w * .022, h * .46); x.fill(); } wave(x, w * .09, h * .76, h * .17, '#8fe6ff'); x.fillStyle = '#ffffffb0'; x.fillRect(w * .2, h * .68, w * .55, h * .03); x.fillRect(w * .2, h * .78, w * .4, h * .03); txt(x, 'H₂O 400', w * .2, h * .92, h * .12, '#fff', 500); }, .4, .075, .27, .13, .0735).end();
+    return k.decal((x, w, h) => { x.fillStyle = '#fff'; x.fillRect(w * .04, h * .26, w * .5, h * .06); for (let i = 0; i < 9; i++) { x.beginPath(); const a = w * (.62 + i * .042); x.moveTo(a, h * .12); x.lineTo(a + w * .022, h * .12); x.lineTo(a - w * .0, h * .46); x.lineTo(a - w * .022, h * .46); x.fill(); } wave(x, w * .09, h * .76, h * .17, '#8fe6ff'); x.fillStyle = '#ffffffb0'; x.fillRect(w * .2, h * .68, w * .55, h * .03); x.fillRect(w * .2, h * .78, w * .4, h * .03); txt(x, 'H₂O 400', w * .2, h * .92, h * .12, '#fff', 500); }, .4, .075, .27, .13, .0735).end();
   },
 ];
 // as sete classes, na ordem das teclas 1 a 7
@@ -75,19 +75,19 @@ export const CLASSES = ['Pistol', 'Submachine gun', 'Assault rifle', 'Light mach
 /* A ficha. notas, de 0 a 10: dano, cadência, precisão, alcance e mobilidade. Delas saem os números do jogo (ver ficha()), e o que vier escrito
    aqui vale por cima, porque a nota orienta, mas não conta tudo sobre a arma. A nota de dano compara armas da mesma classe.
    Os cinco primeiros usam os modelos deste arquivo; os outros, o de ARSENAL com o mesmo nome. A posição na lista vai pela rede.
-   pente: tiros por carregador; cartucho: recarrega um por um, neste tempo cada, e atirar interrompe; cab: dano na cabeça, vezes o normal; mira: tranco da retícula por tiro; n: jatos por disparo; rj: rajada; semi: um tiro por clique;
+   pente: tiros por carregador; cartucho: recarrega um por um, neste tempo cada, e atirar interrompe; cab: dano na cabeça, vezes o normal; eco: desconto na água por tiro; mira: tranco da retícula por tiro; n: jatos por disparo; rj: rajada; semi: um tiro por clique;
    rec: recuo; ret: escala do desenho da retícula; forma: desenho do tiro (shots.js); som: [voz, tom] (audio.js); r: raio do tiro; vel: velocidade */
 export const WEAPONS = [
   { nome: 'Droplet', classe: 0, notas: [5, 5, 9, 6, 8], tipo: 'Precision pistol', pente: 12, cd: .2, dmg: 24, mira: 430, vel: 110, r: .1, rec: 1.6, forma: 0, som: [0, 1], c: [.35, .95, 1, 1.4] },
   { nome: 'Squirt', classe: 0, notas: [3, 10, 8, 3, 9], tipo: 'Water stream', pente: 90, jato: 1, cd: .05, dmg: 6, mira: 60, vel: 95, r: .075, vida: .36, grav: 1.5, esp: [.0015, .003], rec: .45, zoom: 54, forma: 1, som: [1, 1], c: [.72, .55, 1, 1.3] },
   { nome: 'Tide', classe: 2, notas: [4, 9, 6, 6, 6], tipo: 'Rapid assault', pente: 36, mira: 280, vel: 95, r: .085, rec: .85, forma: 2, som: [2, 1.12], c: [.35, .85, 1, 1.4] },
   { nome: 'Pulse', classe: 2, notas: [7, 4, 9, 8, 5], tipo: 'Three-round burst', pente: 30, cd: .4, rj: 3, dmg: 17, mira: 260, vel: 125, r: .1, rec: 1.1, zoom: 46, forma: 3, som: [3, 1], c: [.4, 1, 1, 1.9] },
-  { nome: 'Hydro', classe: 5, notas: [7, 5, 3, 2, 6], tipo: 'Semi-automatic 12 gauge', pente: 8, semi: 1, cd: .36, kb: 1, cai: [7, 24, .25], n: 14, dmg: 6, mira: 260, ret: .36, vel: 72, r: .13, vida: .55, esp: [.07, .1], rec: 4.4, zoom: 54, forma: 4, som: [11, 1], c: [.3, .75, 1, 1.4] },
+  { nome: 'Hydro', classe: 5, notas: [7, 5, 3, 2, 6], tipo: 'Semi-automatic 12 gauge', pente: 8, semi: 1, cd: .36, kb: 1, cai: [7, 24, .25], n: 14, dmg: 6, eco: .7, mira: 260, ret: .36, vel: 72, r: .13, vida: .55, esp: [.07, .1], rec: 4.4, zoom: 54, forma: 4, som: [11, 1], c: [.3, .75, 1, 1.4] },
   { nome: 'Coral', classe: 6, notas: [9, 3, 9, 9, 4], tipo: 'Light sniper', pente: 6, cd: .85, dmg: 85, mira: 900, vel: 210, r: .11, vida: 1.6, esp: [0, .022], rec: 5, luneta: [{ fov: 20.6, x: 4 }, { fov: 10.4, x: 8 }], forma: 5, som: [5, 1.12], c: [.55, 1, .75, 2] },
   { nome: 'Geyser', classe: 0, notas: [7, 2, 8, 5, 6], tipo: 'Double barrel, strong headshots', pente: 2, recarga: .85, cab: 1.45, semi: 1, cd: .2, dmg: 45, mira: 650, vel: 125, r: .12, rec: 3.6, forma: 0, som: [6, 1], c: [.4, 1, 1, 1.8] },
   { nome: 'Brook', classe: 1, notas: [4, 7, 8, 5, 7], tipo: 'Precise', pente: 32, mira: 230, vel: 105, r: .08, rec: .75, forma: 2, som: [7, 1], c: [.35, .8, 1, 1.4] },
   { nome: 'Drizzle', classe: 1, notas: [2, 9, 6, 4, 8], tipo: 'High fire rate', pente: 50, mira: 210, vel: 95, r: .075, rec: .7, forma: 2, som: [7, 1.18], c: [.45, .95, 1, 1.4] },
-  { nome: 'Fizz', classe: 1, notas: [1, 10, 3, 2, 9], tipo: 'Bubble blaster', pente: 80, n: 4, kb: .25, cai: [5, 13, .4], dmg: 2.6, mira: 90, ret: .6, vel: 38, r: .13, vida: .42, esp: [.055, .075], rec: .5, zoom: 56, forma: 6, som: [8, 1], c: [.7, .9, 1, 1] },
+  { nome: 'Fizz', classe: 1, notas: [1, 10, 3, 2, 9], tipo: 'Bubble blaster', pente: 80, n: 4, eco: .5, kb: .25, cai: [5, 13, .4], dmg: 2.6, mira: 90, ret: .6, vel: 38, r: .13, vida: .42, esp: [.055, .075], rec: .5, zoom: 56, forma: 6, som: [8, 1], c: [.7, .9, 1, 1] },
   { nome: 'Current', classe: 2, notas: [6, 6, 8, 7, 5], tipo: 'All-rounder', pente: 30, mira: 300, vel: 110, r: .09, rec: 1.05, forma: 2, som: [2, 1], c: [.35, .85, 1, 1.5] },
   { nome: 'Rapids', classe: 2, notas: [5, 8, 5, 6, 7], tipo: 'Fast and loose', pente: 35, mira: 330, vel: 100, r: .085, rec: 1.1, forma: 2, som: [2, 1.25], c: [.3, 1, .95, 1.5] },
   { nome: 'Torrent', classe: 3, notas: [8, 5, 5, 8, 3], tipo: 'Heavy hitter', pente: 60, mira: 380, vel: 110, r: .11, rec: 1.6, forma: 2, som: [9, 1], c: [.4, 1, .6, 1.7] },
@@ -95,14 +95,15 @@ export const WEAPONS = [
   { nome: 'Heron', classe: 4, notas: [8, 4, 9, 9, 5], tipo: 'Bolt action, quick to aim', pente: 6, tMira: .2, cd: .72, dmg: 70, mira: 800, vel: 185, r: .11, vida: 1.6, rec: 4.2, zoom: 34, forma: 0, som: [10, 1], c: [.5, 1, 1, 1.8] },
   { nome: 'Crystal', classe: 4, notas: [7, 5, 7, 8, 4], tipo: 'Semi-automatic', pente: 14, semi: 1, cd: .28, dmg: 35, mira: 480, vel: 165, r: .1, vida: 1.6, rec: 2.2, zoom: 36, forma: 0, som: [10, 1.28], c: [.75, 1, 1, 1.6] },
   { nome: 'Abyss', classe: 6, notas: [10, 1, 10, 10, 2], tipo: 'Heavy sniper', pente: 4, tMira: .48, cd: 1.5, dmg: 110, mira: 1000, vel: 240, r: .13, vida: 1.6, esp: [0, .03], rec: 7.5, luneta: [{ fov: 20.6, x: 4 }, { fov: 10.4, x: 8 }], forma: 5, som: [5, .82], c: [.4, .75, 1, 2.2] },
-  { nome: 'Surge', classe: 5, notas: [10, 1, 3, 3, 4], tipo: 'Pump-action 12 gauge', pente: 6, cartucho: .46, cd: .95, bomba: 1, kb: 1.8, cai: [8, 28, .25], n: 14, dmg: 13.5, mira: 340, ret: .36, vel: 76, r: .16, vida: .55, esp: [.06, .09], rec: 8, zoom: 54, forma: 4, som: [4, .92], c: [.3, .75, 1, 1.6] },
+  { nome: 'Surge', classe: 5, notas: [10, 1, 3, 3, 4], tipo: 'Pump-action 12 gauge', pente: 6, cartucho: .46, cd: .95, bomba: 1, kb: 1.8, cai: [8, 28, .25], n: 14, dmg: 13.5, eco: .7, mira: 340, ret: .36, vel: 76, r: .16, vida: .55, esp: [.06, .09], rec: 8, zoom: 54, forma: 4, som: [4, .92], c: [.3, .75, 1, 1.6] },
 ];
 // dano por tiro de cada classe automática: base + passo por nota
 const DANO = { 1: [6.8, .9], 2: [.3, 1.85], 3: [-1.6, 2.2] }, entre = (a, b, n) => a + (b - a) * n / 10;
 function ficha(w) {
   const [d, c, p, a, m] = w.notas, [b, q] = DANO[w.classe] || [0, 0], quadril = .0245 - .00225 * p;
   w.cd ??= 60 / (150 + 85 * c); w.dmg ??= b + q * d; w.esp ??= [quadril * .28, quadril]; w.cai ??= a > 9 ? null : [4 + 4 * a, 8 + 8 * a, .55]; w.vida ??= 1.4; w.zoom ??= entre(56, 42, a);
-  w.passo = .82 + .03 * m; // velocidade ao andar; a nota 6 é a de sempre
+  w.agua = w.dmg * (w.n || 1) * .06 * (w.eco || 1); // água por tiro: mesma água para o mesmo dano; quem espalha o tiro paga menos, porque de longe boa parte se perde
+  w.passo = .64 + .06 * m; // peso: multiplica a velocidade ao correr, deslizar, surfar e dar o impulso. A nota 6 é a de sempre; a metralhadora mais pesada anda a 70% dela e a pistola a 112%
   w.tMira ??= .42 - .03 * m; // segundos para levar a arma ao olho
   w.recarga ??= 4 - 1 / 3 * m; // segundos: quanto mais pesada, mais demorada
 }

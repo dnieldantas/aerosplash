@@ -10,13 +10,14 @@ export const MAX = 2, LUGARES = { mira: 'Sight', cano: 'Barrel', baixo: 'Grip', 
 const X25 = { fov: 32.4, x: 2.5 }, longe = (w, k) => w.cai = w.cai ? [w.cai[0] * k, w.cai[1] * k, w.cai[2]] : k < 1 ? [30, 70, .7] : null;
 const quadro = (w, h, t, d) => { const s = new THREE.Shape(), q = new THREE.Path(), f = (p, a, b, r) => { p.moveTo(-a + r, -b); p.lineTo(a - r, -b); p.quadraticCurveTo(a, -b, a, -b + r); p.lineTo(a, b - r); p.quadraticCurveTo(a, b, a - r, b); p.lineTo(-a + r, b); p.quadraticCurveTo(-a, b, -a, b - r); p.lineTo(-a, -b + r); p.quadraticCurveTo(-a, -b, -a + r, -b); }; f(s, w, h, .022); f(q, w - t, h - t, .014); s.holes.push(q); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: .005, bevelSize: .004, bevelOffset: -.004, bevelSegments: 3, curveSegments: 8 }).translate(0, 0, -d / 2); };
 const base = (k, m, h = .06) => k.side(m, [[-h, -.012], [-h + .012, .024], [h - .012, .024], [h, -.012]], .056, { b: .014, r: .014 });
-let _p; const ponto = () => _p ||= new THREE.MeshStandardMaterial({ color: 0xff5a4a, emissive: 0xff2a1a, emissiveIntensity: 2.6 });
+let _p; export const ponto = () => _p ||= new THREE.MeshStandardMaterial({ color: 0xff5a4a, emissive: 0xff2a1a, emissiveIntensity: 2.6 });
 
+// olho: altura do centro da mira, para as que se olha por dentro (visor.js)
 // monta(k, m, cor, r): r é o raio do cano; efeito(w): muda a cópia da ficha
 export const PECAS = {
-  dot: { nome: 'Red Dot', lugar: 'mira', txt: 'Clear red dot, 20% faster to aim', efeito: w => { w.tMira *= .8; w.zoom *= .92; w.reticula = 'dot'; },
+  dot: { nome: 'Red Dot', lugar: 'mira', olho: .072, txt: 'Clear red dot, 20% faster to aim', efeito: w => { w.tMira *= .8; w.zoom *= .92; w.reticula = 'dot'; },
     monta: (k, m, cor) => { base(k, m.dark, .05); k.turn(cor, [[-.032, .036], [-.034, .043], [-.028, .049], [.028, .049], [.034, .043], [.032, .036], [-.032, .036]], .072, 0, 36).tube(m.ice, .038, -.004, .004, .072).put(ponto(), new THREE.SphereGeometry(.0065, 12, 10).translate(0, .072, 0)).put(m.chrome, new THREE.CylinderGeometry(.011, .011, .012, 18).rotateZ(Math.PI / 2).translate(.053, .072, 0)); } },
-  holo: { nome: 'Holographic', lugar: 'mira', txt: 'Closer view, 30% steadier aim', efeito: w => { w.zoom *= .8; w.esp = [w.esp[0] * .7, w.esp[1]]; w.reticula = 'holo'; },
+  holo: { nome: 'Holographic', lugar: 'mira', olho: .082, txt: 'Closer view, 30% steadier aim', efeito: w => { w.zoom *= .8; w.esp = [w.esp[0] * .7, w.esp[1]]; w.reticula = 'holo'; },
     monta: (k, m, cor) => { base(k, m.dark, .062); k.side(cor, [[-.06, .012], [-.055, .04, .02], [.055, .04, .02], [.06, .012]], .078, { b: .016, r: .015 }).put(cor, quadro(.05, .042, .011, .05).translate(0, .082, -.012)).put(m.ice, new THREE.BoxGeometry(.08, .066, .003).translate(0, .082, -.022)).put(ponto(), new THREE.TorusGeometry(.013, .0022, 8, 24).translate(0, .082, -.02)).put(ponto(), new THREE.SphereGeometry(.0035, 10, 8).translate(0, .082, -.02)); } },
   acog: { nome: 'ACOG', lugar: 'mira', txt: '2.5× scope', efeito: w => { w.tMira = w.luneta ? w.tMira * .75 : w.tMira + .05; w.luneta = [X25]; },
     monta: (k, m, cor) => { base(k, m.dark, .07); luneta(k, m, m.dark, cor, 0, .08, .24, .036); k.side(m.orange, [[-.04, .108], [-.034, .122], [.034, .122], [.04, .108]], .014, { b: .005, r: .006 }); } },
@@ -42,6 +43,13 @@ export const pecasDe = i => IDS.filter(p => CABE[WEAPONS[i].nome].split(' ').inc
 export const limpaLista = (i, l) => { const usa = new Set(), c = pecasDe(i); return (Array.isArray(l) ? l : []).filter(p => c.includes(p) && !usa.has(PECAS[p].lugar) && usa.size < MAX && usa.add(PECAS[p].lugar)); };
 export const limpaPecas = o => Object.fromEntries(WEAPONS.map((w, i) => [w.nome, limpaLista(i, o?.[w.nome])]));
 export const fichaCom = (i, l = []) => { const w = { ...WEAPONS[i] }; for (const p of l) PECAS[p].efeito(w); return w; };
+/* As notas da arma com as peças, de 0 a 100 (a nota da ficha vezes dez), na ordem de WEAPONS, e por último os tiros do pente.
+   As diferenças saem dos números que o jogo usa de verdade, então uma peça nova já aparece aqui sem mais nada. */
+const vista = w => Math.tan(Math.PI / 5) / Math.tan((w.luneta ? w.luneta[w.luneta.length - 1].fov : w.zoom) * Math.PI / 360), perde = (a, b) => b ? 1 - a / b : 0;
+export function notasCom(i, l = []) {
+  const o = WEAPONS[i], w = fichaCom(i, l), [d, c, p, a, m] = o.notas.map(n => n * 10), dano = x => x.dmg * (x.n || 1), fim = x => x.cai ? x.cai[1] : 88;
+  return [d * dano(w) / dano(o), c * o.cd / w.cd, p + 25 * perde(w.rec, o.rec) + 25 * perde(w.esp[0], o.esp[0]) + 6 * Math.log2(vista(w) / vista(o)), a * fim(w) / fim(o), m + 40 * perde(w.tMira, o.tMira) + 40 * perde(w.recarga, o.recarga)].map(n => Math.max(1, Math.round(n))).concat(w.pente);
+}
 export const paraBits = l => l.reduce((b, p) => b | 1 << IDS.indexOf(p), 0), deBits = (i, b) => limpaLista(i, IDS.filter((_, n) => b >> n & 1));
 
 const NEUTRAS = ['pearl', 'dark', 'grey', 'chrome', 'rubber', 'cream', 'clear', 'ice', 'azure', 'violet', 'lens', 'led'];
