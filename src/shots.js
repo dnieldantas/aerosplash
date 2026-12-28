@@ -1,19 +1,21 @@
 // Desenho dos tiros: cada arma tem um projétil próprio. A física fica em main.js; aqui só entra a aparência.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SUN, bubbleMaterial, liveEnv } from './world.js';
+import { SUN, bubbleMaterial, liveEnv } from './world.js'; import { WEAPONS } from './weapons.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), S = V(), D = V(), A = V(), B = V(), C = V(), RR = (a, b) => a + Math.random() * (b - a);
 const lathe = (f, n = 22, s = 14) => new THREE.LatheGeometry([...Array(n + 1)].map((_, i) => new THREE.Vector2(Math.max(0, f(i / n)), i / n * 2 - 1)), s); // f: raio de trás (0) para a frente (1)
 const blob = () => { const g = new THREE.SphereGeometry(1, 18, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) { D.fromBufferAttribute(p, i); D.multiplyScalar(1 + .16 * Math.sin(D.x * 2.4 + 1) * Math.cos(D.y * 2.1) + .08 * Math.sin(D.z * 3 + D.y * 1.6)); p.setXYZ(i, D.x, D.y, D.z); } g.computeVertexNormals(); return g; };
 const plain = g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; };
-// k = arma; r = raio, l = meio comprimento, em metros
+const forma = b => WEAPONS[b.k]?.forma; // o desenho é da arma que atirou; bombas e tiros de inimigos não têm
+// forma; r = raio, l = meio comprimento, em metros
 const KIND = {
-  0: { geo: () => lathe(t => t < .72 ? (t / .72) ** 1.5 : Math.sqrt(Math.max(0, 1 - ((t - .72) / .28) ** 2))), r: .1, l: .55 }, // Droplet: gota com cauda
-  2: { geo: () => lathe(t => Math.sin(Math.PI * t) ** .55 * (.72 + .34 * Math.cos(t * 18.8)), 34), r: .1, l: .62 }, // Tide: dardo ondulado
+  0: { geo: () => lathe(t => t < .72 ? (t / .72) ** 1.5 : Math.sqrt(Math.max(0, 1 - ((t - .72) / .28) ** 2))), r: .1, l: .55 }, // gota com cauda: pistolas e rifles de caça
+  2: { geo: () => lathe(t => Math.sin(Math.PI * t) ** .55 * (.72 + .34 * Math.cos(t * 18.8)), 34), r: .1, l: .62 }, // dardo ondulado: as automáticas
   3: { geo: () => mergeGeometries([plain(new THREE.TorusGeometry(1, .2, 10, 26).rotateX(Math.PI / 2)), plain(new THREE.SphereGeometry(.4, 12, 9).scale(1, 2.6, 1))]), r: .24, l: .24 }, // Pulse: anel com núcleo
-  4: { geo: blob, r: .13, l: .19 }, // Hydro: bolas de água irregulares
-  5: { geo: () => lathe(t => t < .9 ? t / .9 : Math.sqrt(Math.max(0, 1 - ((t - .9) / .1) ** 2))), r: .085, l: 1.9 }, // Iris: agulha
+  4: { geo: blob, r: .13, l: .19 }, // bolas de água irregulares: calibre 12
+  5: { geo: () => lathe(t => t < .9 ? t / .9 : Math.sqrt(Math.max(0, 1 - ((t - .9) / .1) ** 2))), r: .085, l: 1.9 }, // agulha: os snipers
+  6: { geo: () => new THREE.SphereGeometry(1, 16, 12), r: .13, l: .13, bolha: 1 }, // bolha de sabão: Fizz
   orb: { geo: () => new THREE.SphereGeometry(1, 14, 10) }, // inimigos e bomba
 };
 // água com corpo: refrata o cenário, mas mantém a cor da arma e um miolo claro, para se ler contra céu, mar e grama
@@ -24,30 +26,31 @@ const RINGS = 110, SIDES = 7, MAXB = 10, CS = [...Array(SIDES * 2)].map((_, i) =
 export class Shots {
   constructor(scene, fx, N = 260) {
     this.fx = fx; this.N = N; this.t = 0; this.k = {}; this.beams = []; this.water = []; this.fd = V(); this.flowing = false;
-    for (const k in KIND) { const g = KIND[k].geo(), a = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), m = new THREE.InstancedMesh(g, k === 'orb' ? bubbleMaterial() : this.mat ||= waterMaterial(), N); g.setAttribute('aTint', a); m.frustumCulled = false; m.count = 0; m.visible = false; scene.add(m); this.k[k] = { ...KIND[k], m, a, n: 0 }; }
+    for (const k in KIND) { const g = KIND[k].geo(), a = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), m = new THREE.InstancedMesh(g, k === 'orb' || KIND[k].bolha ? bubbleMaterial() : this.mat ||= waterMaterial(), N); g.setAttribute('aTint', a); m.frustumCulled = false; m.count = 0; m.visible = false; scene.add(m); this.k[k] = { ...KIND[k], m, a, n: 0 }; }
     // jato da Squirt: um tubo só, que passa por todos os tiros em voo
     const g = new THREE.BufferGeometry(), ix = []; this.jp = new Float32Array(RINGS * SIDES * 3); this.jn = new Float32Array(RINGS * SIDES * 3); this.ja = new Float32Array(RINGS * SIDES); this.jl = new Float32Array(RINGS * SIDES); this.jd = new Float32Array(RINGS * SIDES * 3); for (const [n, a, s] of [['position', this.jp, 3], ['normal', this.jn, 3], ['aA', this.ja, 1], ['aL', this.jl, 1], ['aD', this.jd, 3]]) g.setAttribute(n, new THREE.BufferAttribute(a, s)); for (let i = 0; i < RINGS - 1; i++) for (let j = 0; j < SIDES - 1; j++) { const a = i * SIDES + j; ix.push(a, a + SIDES, a + 1, a + 1, a + SIDES, a + SIDES + 1); } g.setIndex(ix);
     this.jet = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { sun: { value: SUN }, liveEnv, T: this.jT = { value: 0 } }, vertexShader: 'attribute float aA,aL; attribute vec3 aD; varying vec3 n,w,x; varying float a,l; void main(){ n=normal; w=position; a=aA; l=aL; x=aD; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
       fragmentShader: `varying vec3 n,w,x; varying float a,l; uniform vec3 sun; uniform float T; uniform samplerCube liveEnv; float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); } void main(){ vec3 V=normalize(cameraPosition-w),N=normalize(n+vec3(1e-5)); if(dot(N,V)<0.)N=-N; vec3 X=normalize(x),W=V-X*dot(V,X); float nv=abs(dot(N,W/max(length(W),1e-3))),F=.05+.95*pow(1.-nv,3.); vec3 u=refract(-V,N,.75); u.y=abs(u.y)*.7+.2; vec3 c=mix(textureLod(liveEnv,normalize(u),1.).rgb,vec3(.28,.82,1.),.62); c=mix(c,textureLod(liveEnv,reflect(-V,N),.5).rgb*1.25,F); float fo=ns(vec2(l*1.6-T*70.,N.y*3.+N.x*2.)),f2=ns(vec2(l*.45-T*38.,3.)); c=mix(c,vec3(.02,.42,.92),smoothstep(.75,.15,nv)*.8); c=mix(c,vec3(.93,1.,1.),smoothstep(.45,.95,nv)*(.25+.65*smoothstep(.3,.7,fo*.6+f2*.4))); c+=pow(max(dot(reflect(-V,N),sun),0.),60.)*3.; gl_FragColor=vec4(c,(.82+.18*F)*a); }` })); this.jet.frustumCulled = false; this.jet.visible = false; this.jet.renderOrder = 3; scene.add(this.jet);
-    // rastro da Iris: risco de luz que fica no ar e afina
+    // rastro dos snipers: risco de luz que fica no ar e afina
     const c = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, .5, 0); this.ba = new THREE.InstancedBufferAttribute(new Float32Array(MAXB), 1); c.setAttribute('aT', this.ba); this.beam = new THREE.InstancedMesh(c, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'attribute float aT; varying float t,y; varying vec3 n,v; void main(){ vec4 w=instanceMatrix*vec4(position,1.); t=aT; y=position.y; n=normalize(mat3(instanceMatrix)*normal); v=normalize(cameraPosition-w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: 'varying float t,y; varying vec3 n,v; void main(){ float c=pow(max(dot(normalize(n),v),0.),1.6),f=(1.-t)*(1.-t); gl_FragColor=vec4(mix(vec3(.03,.42,.95),vec3(1.),smoothstep(.35,.8,c)),f*(.35+.65*y)*smoothstep(0.,.25,c)); }' }), MAXB); this.beam.frustumCulled = false; this.beam.count = 0; this.beam.renderOrder = 4; this.beam.layers.set(1); scene.add(this.beam);
   }
   clear() { for (const k in this.k) { this.k[k].m.count = 0; this.k[k].m.visible = false; } this.jet.visible = false; this.beam.count = 0; this.beams.length = 0; this.water.length = 0; this.flowing = false; }
-  fired(b) { if (b.k === 5) { if (this.beams.length >= MAXB) this.beams.shift(); this.beams.push({ a: b.o, b: b.p.clone(), s: b, t: 0, ring: 0 }); } }
+  fired(b) { if (forma(b) === 5) { if (this.beams.length >= MAXB) this.beams.shift(); this.beams.push({ a: b.o, b: b.p.clone(), s: b, t: 0, ring: 0 }); } }
   // impacto em cenário ou tanque
-  land(b, d) { const r = this.fx.rings, p = b.p; if (b.k === 5) { r.add(p.x, p.y, p.z, d.x, d.y, d.z, 1.5, .45, 1); this.fx.splash(p, 16, 4.5, .06, S.copy(d).multiplyScalar(-.5)); } else if (b.k === 3) r.add(p.x, p.y, p.z, d.x, d.y, d.z, .7, .3, 1); else if (b.k === 0) this.fx.splash(p, 4, 3, .035, S.copy(d).multiplyScalar(-.4)); }
+  land(b, d) { const r = this.fx.rings, p = b.p, f = forma(b); if (f === 5) { r.add(p.x, p.y, p.z, d.x, d.y, d.z, 1.5, .45, 1); this.fx.splash(p, 16, 4.5, .06, S.copy(d).multiplyScalar(-.5)); } else if (f === 3) r.add(p.x, p.y, p.z, d.x, d.y, d.z, .7, .3, 1); else if (f === 6) this.fx.bubbles(p, 1, .8, .06); else if (f === 0) this.fx.splash(p, 4, 3, .035, S.copy(d).multiplyScalar(-.4)); }
   drip(p, v, spread, s, life) { this.fx.drops.add(p, B.set(v.x + RR(-spread, spread), v.y + RR(-spread, spread), v.z + RR(-spread, spread)), s, life, -999, .7); }
   draw(shots, dt, muzzle, aim, hits) {
     this.t += dt; const K = this.k; for (const k in K) K[k].n = 0;
     for (const b of shots) {
-      if (b.k === 1) continue; // a Squirt é desenhada como corrente, em stream()
-      const kd = K[b.k] ? b.k : 'orb', o = K[kd]; if (o.n >= this.N) continue; const sp = b.v.length(); D.copy(b.v).divideScalar(sp || 1); Q.setFromUnitVectors(UP, D); A.copy(b.p); b.a = (b.a || 0) + dt;
+      const f = forma(b); if (f === 1) continue; // a Squirt é desenhada como corrente, em stream()
+      const kd = K[f] ? f : 'orb', o = K[kd]; if (o.n >= this.N) continue; const sp = b.v.length(); D.copy(b.v).divideScalar(sp || 1); Q.setFromUnitVectors(UP, D); A.copy(b.p); b.a = (b.a || 0) + dt;
       if (kd === 'orb') S.set(b.r, b.r * (b.foe || b.bomb ? (sp * sp > 3000 ? 9 : 1.1) : 5), b.r);
+      else if (f === 6) { const z = b.z ||= RR(.55, 1.25), q = 1 + .1 * Math.sin(b.a * 22 + z * 30); S.set(o.r * z * q, o.r * z / q, o.r * z * q); }
       else {
-        const w = o.r * (1 + .1 * Math.sin(b.a * 50)), l = b.k === 3 || b.k === 4 ? o.l : Math.max(.08, Math.min(o.l, b.p.distanceTo(b.o) / 2)); if (b.k !== 3 && b.k !== 4) A.addScaledVector(D, -l); // cresce saindo do cano, em vez de aparecer atrás dele
-        if (b.k === 4) { const z = b.z ||= RR(.65, 1.35), q = 1 + .22 * Math.sin(b.a * 38 + z * 20); S.set(o.r * z / q, o.l * z * q, o.r * z / q); Q.multiply(Q2.setFromAxisAngle(UP, z * 9)); if (Math.random() < dt * 14) this.drip(b.p, C.copy(b.v).multiplyScalar(.45), 1.6, RR(.018, .045), .5); }
-        else if (b.k === 3) { const z = 1 + .22 * Math.sin(b.a * 42); S.set(o.r * z, o.l, o.r * z); if (Math.random() < dt * 20) this.drip(b.p, C.copy(b.v).multiplyScalar(.05), .8, .022, .35); }
-        else { S.set(w, l, w); if (b.k !== 5 && Math.random() < dt * 24) this.drip(A, C.copy(b.v).multiplyScalar(.2), .8, RR(.014, .03), .4); }
+        const w = o.r * (1 + .1 * Math.sin(b.a * 50)), l = f === 3 || f === 4 ? o.l : Math.max(.08, Math.min(o.l, b.p.distanceTo(b.o) / 2)); if (f !== 3 && f !== 4) A.addScaledVector(D, -l); // cresce saindo do cano, em vez de aparecer atrás dele
+        if (f === 4) { const z = b.z ||= RR(.65, 1.35), q = 1 + .22 * Math.sin(b.a * 38 + z * 20); S.set(o.r * z / q, o.l * z * q, o.r * z / q); Q.multiply(Q2.setFromAxisAngle(UP, z * 9)); if (Math.random() < dt * 14) this.drip(b.p, C.copy(b.v).multiplyScalar(.45), 1.6, RR(.018, .045), .5); }
+        else if (f === 3) { const z = 1 + .22 * Math.sin(b.a * 42); S.set(o.r * z, o.l, o.r * z); if (Math.random() < dt * 20) this.drip(b.p, C.copy(b.v).multiplyScalar(.05), .8, .022, .35); }
+        else { S.set(w, l, w); if (f !== 5 && Math.random() < dt * 24) this.drip(A, C.copy(b.v).multiplyScalar(.2), .8, RR(.014, .03), .4); }
       }
       o.m.setMatrixAt(o.n, M.compose(A, Q, S)); o.a.array.set(b.c, o.n * 4); o.n++;
     }

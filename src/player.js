@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Rig, gelMaterial } from './rig.js';
-import { WEAPONS, makeGun, updateGun } from './weapons.js';
+import { ORDEM, WEAPONS, daClasse, makeGun, updateGun } from './weapons.js';
 import { SURFA, efeitos } from './powers.js';
 import { castWorld, contactN, groundAt, heightAt, pads, resolve, solidAt, wallAt, WORLD_R } from './world.js';
 
@@ -15,8 +15,8 @@ export class Player {
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.inp = new THREE.Vector2(); this.cam = { side: .65, dist: 4.3, y: 0, fov: 72, roll: 0, shake: 0, pos: new THREE.Vector3() }; this.reset();
   }
   // power-ups da partida: up guarda os níveis, k os valores já calculados
-  power(id) { this.up[id] = (this.up[id] || 0) + 1; this.k = efeitos(this.up); if (id === 'vida') this.hp = Math.min(this.k.vida, this.hp + 25); if (id === 'impulso') this.dashes++; if (id === 'escudo') this.guard = 0; }
-  reset() { this.up = {}; this.gastos = {}; this.bebeu = 0; this.golpe = 0; this.fole = 1; this.cansada = this.noMar = false; this.k = efeitos(this.up); this.guard = 0; this.fuel = 0; this.thrust = false; this.board = null; this.dual(false); this.pos.set(0, 5.3, 12); this.vel.set(0, 0, 0); Object.assign(this, { yaw: 0, pitch: -.05, hp: 100, water: 100, grounded: true, onWater: false, coyote: 0, buf: 0, jumps: 1, dashes: 2, dashT: 0, dashCd: 0, sliding: false, slopeV: 0, inv: 0, fireCd: 0, bombCd: 0, regen: 0, wet: 0, soak: 0, sunk: 0, depth: 0, gasp: 0, alerta: 0, adrift: false, wjT: 0, gliding: false, flow: 0, dead: false, wall: null, wallCd: 0, wallLast: null, touch: null, touchT: 0 }); this.cam.y = this.pos.y; }
+  power(id) { const antes = WEAPONS.map((_, i) => this.cabe(i)); this.up[id] = (this.up[id] || 0) + 1; this.k = efeitos(this.up); this.pente = this.pente.map((n, i) => n + this.cabe(i) - antes[i]); if (id === 'vida') this.hp = Math.min(this.k.vida, this.hp + 25); if (id === 'impulso') this.dashes++; if (id === 'escudo') this.guard = 0; }
+  reset() { this.up = {}; this.rec = null; this.solto = true; this.gastos = {}; this.bebeu = 0; this.golpe = 0; this.fole = 1; this.cansada = this.noMar = false; this.k = efeitos(this.up); this.pente = WEAPONS.map((_, i) => this.cabe(i)); this.guard = 0; this.fuel = 0; this.thrust = false; this.board = null; this.dual(false); this.pos.set(0, 5.3, 12); this.vel.set(0, 0, 0); Object.assign(this, { yaw: 0, pitch: -.05, hp: 100, water: 100, grounded: true, onWater: false, coyote: 0, buf: 0, jumps: 1, dashes: 2, dashT: 0, dashCd: 0, sliding: false, slopeV: 0, inv: 0, fireCd: 0, bombCd: 0, regen: 0, wet: 0, soak: 0, sunk: 0, depth: 0, gasp: 0, alerta: 0, adrift: false, wjT: 0, gliding: false, flow: 0, dead: false, wall: null, wallCd: 0, wallLast: null, touch: null, touchT: 0 }); this.cam.y = this.pos.y; }
   move(dt, I) {
     const v = this.vel, p = this.pos, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     // entrada analógica: teclas também aceleram/curvam suavemente
@@ -25,7 +25,7 @@ export class Player {
     if (I.jump) this.buf = .13; if (this.grounded) { this.coyote = .11; this.jumps = this.k.pulos; }
     let sp = Math.hypot(v.x, v.z); const was = this.sliding; this.sliding = I.slide && this.grounded && !this.onWater && (was ? sp > 2 : sp > 4.5);
     if (this.sliding && !was && sp < 15) { const k = Math.min(15, sp + 4) / sp; v.x *= k; v.z *= k; this.g.audio.dash(); }
-    const max = (this.onWater ? SURF * (1 - .6 * this.sunk) : RUN) * this.k.passo * (I.ads && this.grounded ? .6 : 1);
+    const max = (this.onWater ? SURF * (1 - .6 * this.sunk) : RUN) * this.k.passo * WEAPONS[this.arm].passo * (I.ads && this.grounded ? .6 : 1);
     this.wallRun(dt, I, wx / wl, wz / wl, mag, sp); sp = Math.hypot(v.x, v.z);
     if (this.wall) { /* wallRun já definiu a velocidade */ }
     else if (this.dashT > 0) { /* impulso mantém a velocidade */ }
@@ -80,6 +80,7 @@ export class Player {
   }
   slope() { const p = this.pos, e = .4, y = p.y + .3; return { x: (groundAt(p.x - e, p.z, y).h - groundAt(p.x + e, p.z, y).h) / (2 * e), z: (groundAt(p.x, p.z - e, y).h - groundAt(p.x, p.z + e, y).h) / (2 * e) }; }
   update(dt, I) {
+    this.recarregando(dt); if (I.reload) this.recarrega(); if (this.rec) I.ads = false;
     this.yaw -= I.mx; this.pitch = clamp(this.pitch - I.my, -1.35, 1.3); const n = Math.max(1, Math.ceil(dt / .009)); for (let i = 0; i < n; i++) this.move(dt / n, i ? { ...I, jump: false, dash: false } : I);
     if (I.hand) { this.hand = -this.hand; this.g.audio.swap(); } const sp = Math.hypot(this.vel.x, this.vel.z), g = this.g;
     this.flow = clamp(this.flow + ((sp > 9 ? .16 + (sp - 9) * .02 : -.14) + (this.grounded ? 0 : .03)) * dt, 0, 1);
@@ -93,8 +94,8 @@ export class Player {
     // normal da superfície sob os pés: terreno, plataforma ou cúpula
     const N = this.N ||= new THREE.Vector3(0, 1, 0); if (this.sphN && this.grounded) N.copy(contactN); else if (this.grounded && !this.onWater) { const q = this.slope(); N.set(clamp(q.x, -1, 1), 1, clamp(q.z, -1, 1)).normalize(); } else N.set(0, 1, 0);
     const B = this.prancha(dt, sp);
-    this.rig.update(dt, { board: B.k > .01 ? B : null, normal: N, pos: (this.rp ||= new THREE.Vector3()).copy(this.pos).setY(this.pos.y - this.depth), vel: this.vel, yaw: this.yaw, pitch: this.pitch, grounded: this.grounded || !!this.wall, wall: this.wall, slide: this.sliding, surf: this.onWater && sp > 1, hand: this.hand, groundY: this.wall ? null : this.sphN ? (x, z) => this.pos.y - ((x - this.pos.x) * N.x + (z - this.pos.z) * N.z) / N.y : (x, z) => groundAt(x, z, this.pos.y).h - this.depth, dash: this.dashT > 0, ready: I.ads || I.fire || this.fireCd > -.5, onStep: () => { g.audio.step(this.wall || this.sphN ? 'vidro' : this.pos.y > heightAt(this.pos.x, this.pos.z) + .2 ? 'piso' : 'grama', Math.min(1, sp / 13)); if (this.wall && this.touch) this.wallRing(this.touch, 1.25, .5); } });
-    updateGun(this.rig.gun, dt, this.water, this.rig.lean, this.rig.kick); if (this.rig.gun2) updateGun(this.rig.gun2, dt, this.water, this.rig.lean, this.rig.kick);
+    this.rig.update(dt, { board: B.k > .01 ? B : null, normal: N, pos: (this.rp ||= new THREE.Vector3()).copy(this.pos).setY(this.pos.y - this.depth), vel: this.vel, yaw: this.yaw, pitch: this.pitch, grounded: this.grounded || !!this.wall, wall: this.wall, slide: this.sliding, surf: this.onWater && sp > 1, hand: this.hand, groundY: this.wall ? null : this.sphN ? (x, z) => this.pos.y - ((x - this.pos.x) * N.x + (z - this.pos.z) * N.z) / N.y : (x, z) => groundAt(x, z, this.pos.y).h - this.depth, dash: this.dashT > 0, baixa: this.baixa, ready: I.ads || I.fire || this.fireCd > -.5, onStep: () => { g.audio.step(this.wall || this.sphN ? 'vidro' : this.pos.y > heightAt(this.pos.x, this.pos.z) + .2 ? 'piso' : 'grama', Math.min(1, sp / 13)); if (this.wall && this.touch) this.wallRing(this.touch, 1.25, .5); } });
+    updateGun(this.rig.gun, dt, this.cheio, this.rig.lean, this.rig.kick); if (this.rig.gun2) updateGun(this.rig.gun2, dt, this.cheio, this.rig.lean, this.rig.kick);
   }
   // onde o voo atual termina: segundos até tocar e se é no mar. Refeito a cada quadro, porque pulo duplo, dash e jato mudam o destino
   pouso(max = 2.4) {
@@ -119,19 +120,35 @@ export class Player {
     if (mar && B.on && sp > 5 && Math.abs(B.roll) > .18) for (let i = 0; i < 5; i++) { const s = Math.sign(B.roll), c = Math.cos(B.yaw), n = Math.sin(B.yaw), z = Math.random() * .9; this.g.fx.drops.add(t1.set(p.x - c * s * .3 + n * z, .08, p.z + n * s * .3 + c * z), t2.set(c * s * (3 + Math.random() * 5) + v.x * .3, 2 + Math.random() * 4 * Math.abs(B.roll) * 2, -n * s * (3 + Math.random() * 5) + v.z * .3), .03 + Math.random() * .06, 1); } // leque de água para fora da curva
     this.g.audio.surf(mar && B.k > .3 && sp > .8 ? Math.min(1, sp / 16) : 0, Math.min(1, Math.abs(B.roll) * 2.2)); return B;
   }
+  // pente: cada arma tem o seu, e o que sobrou fica nela ao trocar
+  cabe(i = this.arm) { return Math.round(WEAPONS[i].pente * this.k.pente); }
+  get cheio() { return this.pente[this.arm] / this.cabe() * 100; }
+  recarrega() { if (this.rec || this.burst || this.pente[this.arm] >= this.cabe()) return; const w = WEAPONS[this.arm]; this.rec = { t: 0, d: w.cartucho ? Infinity : w.recarga, n: .4 }; this.g.audio.pente(0, w.passo); }
+  // a arma desce, enche e volta. Na de cartuchos entra um por vez, até encher ou até você atirar
+  recarregando(dt) {
+    const R = this.rec, w = WEAPONS[this.arm]; if (!R) { if (!this.pente[this.arm] && (this.fireCd <= 0 || this.fireCd < w.cd - .35)) this.recarrega(); return; } R.t += dt * this.k.pressa * (this.onWater && this.grounded ? 1.5 : 1); // dentro da água é mais rápido
+    if (w.cartucho && R.d === Infinity && R.t >= R.n) { R.n += w.cartucho; this.pente[this.arm]++; this.g.audio.pente(1, w.passo); this.rig.kick = .5; if (this.pente[this.arm] >= this.cabe()) this.paraRecarga(); }
+    if (R.t >= R.d) { if (!w.cartucho) this.pente[this.arm] = this.cabe(); this.rec = null; }
+    else if (!w.cartucho && !R.som && R.t > R.d - .42) { R.som = 1; this.g.audio.pente(2, w.passo); }
+  }
+  paraRecarga() { const R = this.rec; if (R?.d === Infinity) { R.d = R.t + .25; this.g.audio.pente(2, WEAPONS[this.arm].passo); } }
+  get baixa() { const R = this.rec; if (!R) return 0; const k = clamp(Math.min(R.t / .22, (R.d - R.t) / .25), 0, 1); return k * k * (3 - 2 * k); }
   // akimbo: uma segunda arma igual na outra mão
   dual(on) { const r = this.rig, w = on ? (this.guns2 ||= [])[this.arm] ||= makeGun(this.arm) : null; if (r.gun2 === w || (!w && !r.gun2)) return; r.gun2?.removeFromParent(); r.gun2 = w; if (w) r.root.add(w); }
   // empurrões da câmera: recuo do tiro, tranco do impulso, mergulho no pouso
   punchCam(back, up, fov = 0, roll = 0) { const c = this.cam; c.rb = (c.rb || 0) + back; c.rp = (c.rp || 0) + up; c.fk = Math.max(c.fk || 0, fov); c.rr = (c.rr || 0) + roll; }
-  pick(i) { i = (i + WEAPONS.length) % WEAPONS.length; if (i === this.arm) return; this.arm = i; this.rig.setGun(this.guns[i] ||= makeGun(i)); this.fireCd = Math.max(this.fireCd, .22); this.burst = 0; this.g.audio.swap(); this.g.onPick?.(i); }
+  // tecla de classe: a última arma usada nela; de novo na mesma classe, a seguinte
+  classe(c) { const L = daClasse(c), u = this.usada ||= {}; this.pick(WEAPONS[this.arm].classe === c ? L[(L.indexOf(this.arm) + 1) % L.length] : u[c] ?? L[0]); }
+  passa(n) { this.pick(ORDEM[(ORDEM.indexOf(this.arm) + n + ORDEM.length) % ORDEM.length]); }
+  pick(i) { if (i === this.arm) return; this.arm = i; (this.usada ||= {})[WEAPONS[i].classe] = i; this.rec = null; this.cam.mira = 0; this.rig.setGun(this.guns[i] ||= makeGun(i)); this.fireCd = Math.max(this.fireCd, .12 + WEAPONS[i].tMira * .45); this.burst = 0; this.g.audio.swap(); this.g.onPick?.(i); }
   camera(dt, cam, I) {
     { // inércia: a câmera é uma massa presa por mola ao personagem; fica para trás na arrancada e passa do ponto na freada
       const c = this.cam, v = this.vel; c.o ||= new THREE.Vector3(); c.ov ||= new THREE.Vector3(); c.pv ||= v.clone(); const m = c.motion ?? 1; t1.subVectors(v, c.pv).clampLength(0, 14); c.pv.copy(v); c.ov.x -= t1.x * .2 * m; c.ov.z -= t1.z * .2 * m; c.ov.y -= t1.y * .1 * m;
       const n = Math.ceil(dt / .008), h = dt / n; for (let i = 0; i < n; i++) { c.ov.addScaledVector(c.o, -75 * h).multiplyScalar(1 - 11 * h); c.o.addScaledVector(c.ov, h); for (const [a, k, d] of [['rb', 190, 19], ['rp', 240, 21], ['rr', 170, 16]]) { const q = a + 'v'; c[q] = (c[q] || 0) + (-(c[a] || 0) * k - (c[q] || 0) * d) * h; c[a] = (c[a] || 0) + c[q] * h; } } c.o.clampLength(0, .75);
       c.fk = (c.fk || 0) * Math.exp(-5.5 * dt); c.tr = damp(c.tr || 0, clamp(I.mx / Math.max(dt, .004), -6, 6), 7, dt); c.bt = (c.bt || 0) + dt * Math.hypot(v.x, v.z) * .95; c.bw = damp(c.bw || 0, this.grounded && !this.sliding && !this.onWater ? Math.min(1, Math.hypot(v.x, v.z) / 9) : 0, 8, dt);
     }
-    const c = this.cam, sp = Math.hypot(this.vel.x, this.vel.z), ads = I.ads, W = WEAPONS[this.arm]; this.scoped = !!(ads && W.luneta); c.sc = clamp((c.sc || 0) + (this.scoped ? dt / .2 : -dt / .13), 0, 1); const sc = c.sc * c.sc * (3 - 2 * c.sc); c.side = damp(c.side, this.wall ? (this.wall.side > 0 ? -1 : 1) : (ads ? .55 : .68) * this.hand, 9, dt); c.dist = damp(c.dist, ads ? 2.1 : 4 + sp * .035, 9, dt);
-    c.y = Math.abs(this.pos.y - c.y) > 4 ? this.pos.y - Math.sign(this.pos.y - c.y) * 4 : damp(c.y, this.pos.y - this.depth * .5, this.grounded ? 14 : 24, dt); c.fov = damp(c.fov, this.scoped ? W.luneta[this.zoomLv || 0].fov : ads ? W.zoom + 2 : 72 + Math.min(sp, 26) * .55, 8, dt); const mo = (c.motion ?? 1) * (ads ? .4 : 1); c.shake = Math.max(0, c.shake - dt * 2.2);
+    const c = this.cam, sp = Math.hypot(this.vel.x, this.vel.z), ads = I.ads, W = WEAPONS[this.arm]; this.scoped = !!(ads && W.luneta); c.mira = clamp((c.mira || 0) + (ads ? dt / W.tMira : -dt / .13), 0, 1); /* mira: quanto da arma já chegou ao olho */ c.sc = clamp((c.sc || 0) + (this.scoped ? dt / W.tMira : -dt / .13), 0, 1); const sc = c.sc * c.sc * (3 - 2 * c.sc); c.side = damp(c.side, this.wall ? (this.wall.side > 0 ? -1 : 1) : (ads ? .55 : .68) * this.hand, 9, dt); c.dist = damp(c.dist, ads ? 2.1 : 4 + sp * .035, ads ? 2.1 / W.tMira : 9, dt);
+    c.y = Math.abs(this.pos.y - c.y) > 4 ? this.pos.y - Math.sign(this.pos.y - c.y) * 4 : damp(c.y, this.pos.y - this.depth * .5, this.grounded ? 14 : 24, dt); c.fov = damp(c.fov, this.scoped ? W.luneta[this.zoomLv || 0].fov : ads ? W.zoom + 2 : 72 + Math.min(sp, 26) * .55, ads ? 1.9 / W.tMira : 8, dt); const mo = (c.motion ?? 1) * (ads ? .4 : 1); c.shake = Math.max(0, c.shake - dt * 2.2);
     const right = -(this.vel.x * Math.cos(this.yaw) - this.vel.z * Math.sin(this.yaw)) * .0016; c.roll = damp(c.roll, right + (this.wall ? this.wall.side * .2 : 0) + clamp(c.tr, -5, 5) * .012 * mo, 9, dt);
     cam.rotation.set(this.pitch + c.rp * mo, this.yaw, c.roll + c.rr * mo + Math.sin(c.bt) * .0035 * c.bw * mo, 'YXZ'); const piv = t1.set(this.pos.x, c.y + 1.62 + Math.abs(Math.sin(c.bt)) * .035 * c.bw * mo - (this.sliding ? .35 : 0), this.pos.z), rt = t2.set(Math.cos(this.yaw) * Math.sign(c.side), 0, -Math.sin(this.yaw) * Math.sign(c.side));
     const see = this.wall && !this.wall.c.tp ? this.wall.c : null; if (see) see.off = true; // câmera atravessa o vidro em que se corre
