@@ -271,7 +271,7 @@ async function prende(ultima) {
   free = false; try { await $('c').requestPointerLock({ unadjustedMovement: true }); } catch { try { await $('c').requestPointerLock(); } catch { if (!ultima && window.aplicativo) window.aplicativo.prende(); else free = true; } }
 }
 window.prendeMouse = () => { if (noMapa() && !document.pointerLockElement) prende(true); };
-const num = n => n.toLocaleString('en-US'), ui = new UI(g.audio, (a, x) => ({ play, home: lobby, exit: () => window.close(), sala: c => { salaUI(); return duelo.sala.cria(c); }, regra: r => { duelo.escolhe(r); localStorage.regras = JSON.stringify(duelo.regras); }, comeca: () => duelo.inicia(), volta: () => duelo.volta(), entrarSala: c => duelo.sala.entra(c), nome: n => duelo.nome = limpaNome(n) || 'Player', criar: () => duelo.rede.cria(), entrar: c => duelo.rede.entra(c), completar: c => duelo.rede.completa(c), desistir: () => duelo.desiste() })[a](x));
+const num = n => n.toLocaleString('en-US'), ui = new UI(g.audio, (a, x) => ({ play, home: lobby, exit: () => window.close(), sala: c => { salaUI(); return duelo.sala.cria(c); }, regra: r => { duelo.escolhe(r); localStorage.regras = JSON.stringify(duelo.regras); }, comeca: () => duelo.inicia(), aceita: () => duelo.aceita(!duelo.aceito), volta: () => duelo.volta(), entrarSala: c => duelo.sala.entra(c), nome: n => duelo.nome = limpaNome(n) || 'Player', criar: () => duelo.rede.cria(), entrar: c => duelo.rede.entra(c), completar: c => duelo.rede.completa(c), desistir: () => duelo.desiste() })[a](x));
 function lobby() { duelo.sai(); $('hud').classList.remove('duelo'); painel(); reset(); g.audio.quiet(); aimT = false; g.state = 'menu'; $('hud').hidden = true; ui.flash(); ui.show('menu'); }
 // morte em câmera lenta: o corpo vira vidro, racha, estoura e a água dele se espalha no chão
 const DIE = { t: 0, gm: null, lm: null, gun: null, crack: 0, broke: false }, dC = V(), dD = V(), dO = V();
@@ -325,7 +325,7 @@ ui.show('menu');
 // ---------- duelo 1 contra 1 ----------
 // quem está na frente vem primeiro; no empate de kills, quem morreu menos
 const tabela = () => [{ nome: duelo.nome, k: duelo.eu, d: duelo.mortesEu, eu: true }, { nome: duelo.dele, k: duelo.ele, d: duelo.mortesEle }].sort((a, b) => b.k - a.k || a.d - b.d);
-const salaUI = () => ui.sala({ lider: duelo.on ? duelo.criou : true, chegou: duelo.on && duelo.chegou, eu: duelo.nome, ele: duelo.dele, regras: duelo.regras }), relogio = s => { s = Math.ceil(s); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
+const salaUI = () => ui.sala({ lider: duelo.on ? duelo.criou : true, chegou: duelo.on && duelo.chegou, eu: duelo.nome, ele: duelo.dele, regras: duelo.regras, aceito: duelo.on && duelo.aceito }), relogio = s => { s = Math.ceil(s); return `${s / 60 | 0}:${String(s % 60).padStart(2, '0')}`; };
 let tabT = 0;
 function feito(valeu, k, fuiEu) { // lista de kills: quem, com qual arma, em quem
   const d = document.createElement('div'), n = (t, meu) => { const s = document.createElement('span'); s.textContent = t; s.className = meu ? 'meu' : ''; return s; }, morto = n(fuiEu ? duelo.nome : duelo.dele, fuiEu); if (valeu) { const img = $('arms').querySelectorAll('img')[k]; d.append(n(fuiEu ? duelo.dele : duelo.nome, !fuiEu), img ? img.cloneNode() : Object.assign(document.createElement('i'), { className: 'bomba' }), morto); } else d.append(morto, ' drowned');

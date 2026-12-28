@@ -61,12 +61,14 @@ export class Duelo {
     this.g = g; Object.assign(this, h); this.on = this.menu = this.eco = false; this.fila = []; this.pacote = new Float32Array(CAMPOS);
     this.nome = 'Player'; this.dele = 'Rival'; this.etapa = ''; this.regras = limpaRegras(); this.rede = new Rede({ aberta: () => { this.sala.fecha(); this.rede.manda({ t: 'oi', mapa: mapa(), nome: this.nome }); this.ligou(); }, certo: m => this.on && this.ouve(m), rapido: a => this.on && this.rival.chega(a), caiu: m => this.caiu(m) }); this.sala = new Sala(this.rede, f => this.fase(f));
   }
-  comeca(criou) { Object.assign(this, { on: true, dele: 'Rival', menu: false, etapa: 'sala', chegou: false, criou, eu: 0, ele: 0, mortesEu: 0, mortesEle: 0, vida: 0, envio: 0, t0: agora(), ult: agora(), ferido: -99, salvo: Infinity, morto: 0, ping: 0, pingT: 0, eco: false }); this.fila.length = 0; this.rival = new Rival(this); }
+  comeca(criou) { Object.assign(this, { on: true, dele: 'Rival', menu: false, etapa: 'sala', chegou: false, aceito: false, criou, eu: 0, ele: 0, mortesEu: 0, mortesEle: 0, vida: 0, envio: 0, t0: agora(), ult: agora(), ferido: -99, salvo: Infinity, morto: 0, ping: 0, pingT: 0, eco: false }); this.fila.length = 0; this.rival = new Rival(this); }
   // ---------- a partida, do começo ao fim ----------
   escolhe(r) { this.regras = limpaRegras({ ...this.regras, ...r }); if (this.on && this.criou) this.rede.manda({ t: 'l', ...this.regras }); this.mudou(); }
-  inicia() { if (!this.on || !this.criou || !this.chegou || this.etapa !== 'sala') return; this.rede.manda({ t: 's', ...this.regras }); this.comecou(); }
+  // o convidado diz que está pronto; sem isso o líder não começa. Vale para uma partida só
+  aceita(v) { if (!this.on || this.criou || this.etapa !== 'sala') return; this.aceito = v; this.rede.manda({ t: 'k', v: v ? 1 : 0 }); this.mudou(); }
+  inicia() { if (!this.on || !this.criou || !this.chegou || !this.aceito || this.etapa !== 'sala') return; this.rede.manda({ t: 's', ...this.regras }); this.comecou(); }
   comecou() {
-    const R = this.rival; Object.assign(this, { etapa: 'conta', relogio: CONTA, resta: this.regras.m * 60, eu: 0, ele: 0, mortesEu: 0, mortesEle: 0, menu: false, envio: 0 }); this.fila.length = R.fotos.length = 0; R.fim = R.vida; R.dead = true; R.rig.root.visible = R.bolha.visible = false; R.jato = null; R.levou.n = 0; R.levou.imp.set(0, 0, 0);
+    const R = this.rival; Object.assign(this, { etapa: 'conta', aceito: false, relogio: CONTA, resta: this.regras.m * 60, eu: 0, ele: 0, mortesEu: 0, mortesEle: 0, menu: false, envio: 0 }); this.fila.length = R.fotos.length = 0; R.fim = R.vida; R.dead = true; R.rig.root.visible = R.bolha.visible = false; R.jato = null; R.levou.n = 0; R.levou.imp.set(0, 0, 0);
     this.prepara(); this.nasce(true);
   }
   encerra(por) { if (this.etapa !== 'jogo') return; this.etapa = 'fim'; this.relogio = FIM; this.visto = false; if (this.criou) this.rede.manda({ t: 'f', a: this.eu, b: this.ele, p: por }); this.por = por; this.acabou(); }
@@ -99,6 +101,7 @@ export class Duelo {
     const P = this.g.player, R = this.rival;
     if (m.t === 'oi') { if (m.mapa !== mapa()) { this.rede.fecha(); this.caiu('Your maps are different. Update both games'); } else { this.dele = limpaNome(m.nome) || 'Rival'; this.chegou = true; if (this.criou) this.rede.manda({ t: 'l', ...this.regras }); this.mudou(); } }
     else if (m.t === 'l' && !this.criou) { this.regras = limpaRegras(m); this.mudou(); }
+    else if (m.t === 'k' && this.criou) { this.aceito = !!m.v; if (this.etapa === 'sala') { if (m.v) this.g.audio.full(); this.mudou(); } }
     else if (m.t === 's' && !this.criou && this.chegou) { this.regras = limpaRegras(m); this.comecou(); }
     else if (m.t === 'f' && !this.criou && this.etapa === 'jogo') { this.eu = num(m.b, 999) | 0; this.ele = num(m.a, 999) | 0; this.encerra(m.p === 'm' ? 'm' : 'k'); }
     else if (m.t === 'p') this.rede.manda({ t: 'r', k: num(m.k, 1e9) }); else if (m.t === 'r') this.ping = Math.max(0, Math.round((agora() - this.t0 - num(m.k, 1e9)) * 1000));

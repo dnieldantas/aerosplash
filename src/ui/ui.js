@@ -45,7 +45,7 @@ export class UI {
   async passo(p) {
     if (p === 'copia1' || p === 'copia2') { const t = $(p === 'copia1' ? 'dconvite' : 'dresposta'); if (!t.value) return; try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); } this.audio.select(); return this.avisa('Copied!', true); }
     if (p === 'copiasala') { try { await navigator.clipboard.writeText($('dnumero').textContent); this.avisa('Copied!', true); } catch { this.avisa('Could not copy. Read the code to your friend'); } return this.audio.select(); }
-    if (p === 'vaisala') return this.entraSala(); if (p === 'sala') { this.audio.select(); return this.abreSala(); } if (p === 'comeca') return this.act('comeca');
+    if (p === 'vaisala') return this.entraSala(); if (p === 'sala') { this.audio.select(); return this.abreSala(); } if (p === 'comeca') return this.act('comeca'); if (p === 'pronto') { this.audio.select(); return this.act('aceita'); }
     if (p === 'cola1' || p === 'cola2') { const t = $(p === 'cola1' ? 'dvolta' : 'dcodigo'); try { t.value = await navigator.clipboard.readText(); } catch { t.value = ''; } if (t.value.trim()) return this.codigo(t); t.focus(); return this.avisa('Click the box and press Ctrl+V'); }
     this.act('desistir'); this.avisa(''); for (const t of $('duelo').querySelectorAll('textarea')) t.value = ''; for (const s of $('duelo').querySelectorAll('.page')) s.hidden = s.id !== 'd-' + p; mark($('d-' + p).querySelector(p === 'entrasala' ? 'input' : 'button'));
     if (p === 'entrasala') { $('dsala').value = ''; $('dsala').disabled = false; }
@@ -53,12 +53,14 @@ export class UI {
   }
   // a sala: quem cria já entra nela e espera; quem chega vê as regras e espera o líder
   async abreSala(c, saiu = '') { this.criou = true; this.sigla = c || ''; this.saiu = saiu; this.avisa(saiu || 'Opening the room...', !saiu); try { this.sigla = await this.act('sala', c); $('dnumero').textContent = this.sigla; } catch (e) { if (e.message) this.avisa(e.message); } }
-  sala({ lider, chegou, eu, ele, regras }) {
+  sala({ lider, chegou, eu, ele, regras, aceito }) {
     const nova = this.kind !== 'sala', veio = chegou && !this.cheia; if (nova) { this.show('sala'); $('duelo').hidden = false; $('menu').classList.add('set'); for (const s of $('duelo').querySelectorAll('.page')) s.hidden = s.id !== 'd-sala'; } this.cheia = chegou;
     $('dsigla').hidden = !this.sigla && (chegou || !this.criou); $('dnumero').textContent = this.sigla || '······'; const L = [[eu, lider, true]]; if (chegou) L.push([ele, !lider, false]); if (!lider) L.reverse();
-    $('dgente').replaceChildren(...[0, 1].map(i => { const d = document.createElement('div'), b = document.createElement('b'), x = L[i]; d.className = x ? x[2] ? 'eu' : 'ele' : 'vago'; b.textContent = x ? x[0] : 'Waiting for player...'; d.append(b); if (x?.[1]) d.append(Object.assign(document.createElement('small'), { textContent: 'Host' })); return d; }));
+    $('dgente').replaceChildren(...[0, 1].map(i => { const d = document.createElement('div'), b = document.createElement('b'), x = L[i]; d.className = x ? x[2] ? 'eu' : 'ele' : 'vago'; b.textContent = x ? x[0] : 'Waiting for player...'; d.append(b); if (x) d.append(Object.assign(document.createElement('small'), x[1] ? { textContent: 'Host' } : { textContent: aceito ? 'Ready' : 'Not ready', className: aceito ? 'sim' : '' })); return d; }));
     for (const b of $('d-sala').querySelectorAll('[data-r]')) { const [k, v] = b.dataset.r.split(':'); b.classList.toggle('on', regras[k] === +v); b.disabled = !lider; b.onclick = () => { this.audio.select(); this.act('regra', { [k]: +v }); }; }
-    $('dcomeca').hidden = !lider; $('dcomeca').disabled = !chegou; if (chegou) this.avisa(lider ? '' : `Waiting for ${ele} to start...`, true); if ((nova || veio) && $('settings').hidden && $('ask').hidden) mark(lider && chegou ? $('dcomeca') : $('bars').firstElementChild);
+    $('dcomeca').hidden = !lider; $('dcomeca').disabled = !aceito; $('dpronto').hidden = lider || !chegou; $('dpronto').textContent = aceito ? 'Cancel ready' : 'Ready'; $('dpronto').classList.toggle('ja', aceito);
+    if (chegou) this.avisa(lider ? aceito ? '' : `Waiting for ${ele} to be ready...` : aceito ? `Waiting for ${ele} to start...` : '', true);
+    if ($('settings').hidden && $('ask').hidden) { if (nova || veio) mark(lider ? $('bars').firstElementChild : $('dpronto')); else if (lider && aceito && !$('duelo').contains(document.activeElement)) mark($('dcomeca')); }
   }
   tabela(onde, L) { onde.classList.add('tabela'); const l = (c, ...t) => { const d = document.createElement('div'); d.className = c; t.forEach((x, i) => d.append(Object.assign(document.createElement(i ? 'b' : 'span'), { textContent: x }))); return d; }; onde.replaceChildren(l('cab', 'Player', 'Kills', 'Deaths'), ...L.map(p => l(p.eu ? 'eu' : 'ele', p.nome, p.k, p.d))); }
   nome() { localStorage.nome = $('dnome').value; this.act('nome', $('dnome').value); }
