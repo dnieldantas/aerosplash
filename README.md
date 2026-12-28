@@ -62,11 +62,11 @@ Você leva duas, as do seu loadout.
 | Tipo | Armas |
 | --- | --- |
 | Pistolas | Droplet, Squirt (jato contínuo), Geyser (dois canos, forte na cabeça) |
-| Submetralhadoras | Brook (precisa), Drizzle (rápida), Fizz (bolhas) |
 | Fuzis de assalto | Tide, Pulse (rajadas de três), Current, Rapids |
+| Submetralhadoras | Brook (precisa), Drizzle (rápida), Fizz (bolhas) |
 | Metralhadoras leves | Torrent, Monsoon |
-| Rifles de caça | Heron (ferrolho), Crystal (semiautomático) |
 | Calibre 12 | Hydro (semiautomática), Surge (de bombear, o maior dano do jogo) |
+| Rifles de precisão (marksman) | Heron (ferrolho), Crystal (semiautomático) |
 | Snipers | Coral (leve), Abyss (pesado); a roda do mouse muda o zoom |
 | Especiais, só na secundária | Typhoon (lançador de foguete de água), Marlin (faca), Reef (escudo) |
 
