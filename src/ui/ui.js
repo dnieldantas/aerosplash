@@ -1,5 +1,5 @@
 // Menu, configurações e diálogos. Para criar uma barra lateral nova, basta acrescentar uma linha em BARS e tratar a ação em main.js.
-import { Logo } from './logo.js'; import { limpaCodigo } from '../sala.js'; import { ACESSORIOS, CORES } from '../visual.js';
+import { Logo } from './logo.js'; import { limpaCodigo } from '../sala.js'; import { ACESSORIOS, CORES, TONS } from '../visual.js';
 const escreve = e => e?.tagName === 'TEXTAREA' || (e?.tagName === 'INPUT' && e.type === 'text'), $ = id => document.getElementById(id), desktop = navigator.userAgent.includes('Electron');
 // quique: cresce, passa do ponto, recua e assenta
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), bounce = e => { if (e?.tagName !== 'BUTTON' || calm.matches) return; e.q?.cancel(); e.q = e.animate({ scale: [1, 1.12, .955, 1.035, .99, 1], offset: [0, .28, .52, .72, .87, 1], easing: 'ease-in-out' }, 520); };
@@ -94,12 +94,16 @@ export class UI {
   vaba(n) { this.va = n; for (const t of $('visual').querySelectorAll('[data-v]')) t.classList.toggle('on', t.dataset.v === n); this.vgrade(); mark($('visual').querySelector(`[data-v=${n}]`)); }
   // os quadros da aba aberta; o primeiro é sempre "nenhum" (nas cores, "automática")
   vgrade() {
-    const n = this.va, v = this.act('visual'), foco = $('vgrade').contains(document.activeElement) ? [...$('vgrade').children].indexOf(document.activeElement) : -1, L = n === 'cor' ? [[null, 'Auto'], ...CORES.map((c, i) => [i, c.nome, c])] : [['', 'None'], ...Object.entries(ACESSORIOS[n]).map(([k, a]) => [k, a.nome])];
-    if (n !== 'cor' && this.vfoto !== n + this.act('corAtual')) { this.vfoto = n + this.act('corAtual'); this.vf = this.act('fotos', n); }
+    const n = this.va, v = this.act('visual'), dono = document.activeElement?.parentElement, foco = dono === $('vgrade') || dono === $('vtons') ? [...dono.children].indexOf(document.activeElement) : -1, tom = 'tom' + n, L = n === 'cor' ? [[null, 'Auto'], ...CORES.map((c, i) => [i, c.nome, c])] : [['', 'None'], ...Object.entries(ACESSORIOS[n]).map(([k, a]) => [k, a.nome])];
+    const f = [n, v[tom], this.act('corAtual')].join(); if (n !== 'cor' && this.vfoto !== f) { this.vfoto = f; this.vf = this.act('fotos', n); }
     $('vgrade').replaceChildren(...L.map(([k, nome, c]) => {
       const b = document.createElement('button'), i = document.createElement(k && n !== 'cor' ? 'img' : 'i'), s = document.createElement('span'); s.textContent = nome; if (i.tagName === 'IMG') { i.src = this.vf[k]; i.alt = ''; } else if (c) { i.className = 'cor'; i.style.setProperty('--c', c.vidro); i.style.setProperty('--d', c.txt); } else i.className = n === 'cor' ? 'cor auto' : 'nada';
       b.className = v[n] === k ? 'on' : ''; b.setAttribute('aria-pressed', v[n] === k); b.append(i, s); b.onclick = () => { this.audio.select(); this.act('mudaVisual', { ...this.act('visual'), [n]: k }); this.vgrade(); }; return b;
-    })); if (foco >= 0) mark($('vgrade').children[Math.min(foco, L.length - 1)]);
+    })); // a cor do acessório: só aparece quando há um acessório naquele lugar
+    $('vtinta').hidden = n === 'cor'; const veste = n !== 'cor' && v[n]; $('vtom').textContent = veste ? `${ACESSORIOS[n][v[n]].nome} color` : '';
+    $('vtons').replaceChildren(...(veste ? [[null, 'Auto'], ...TONS.map((t, i) => [i, t.nome, '#' + t.hex.toString(16).padStart(6, '0')])] : []).map(([k, nome, c]) => {
+      const b = document.createElement('button'); b.className = (c ? 'tom' : 'tom auto') + (v[tom] === k ? ' on' : ''); if (c) b.style.setProperty('--c', c); b.title = nome; b.setAttribute('aria-label', nome); b.setAttribute('aria-pressed', v[tom] === k); b.onclick = () => { this.audio.select(); this.act('mudaVisual', { ...this.act('visual'), [tom]: k }); this.vgrade(); }; return b;
+    })); if (foco >= 0) mark(dono.children[Math.min(foco, dono.children.length - 1)]);
   }
   tab(n) { for (const t of $('settings').querySelectorAll('[data-tab]')) { const on = t.dataset.tab === n; t.classList.toggle('on', on); $('t-' + t.dataset.tab).hidden = !on; if (on) mark(t); } }
   ask(text, yes) { $('asktext').textContent = text; this.yes = yes; this.from = document.activeElement; $('ask').hidden = false; mark($('askno')); }
