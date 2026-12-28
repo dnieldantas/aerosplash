@@ -24,7 +24,7 @@
   </div>
   <div class="pod" id="info"><div><small>Wave</small><b id="wave">1</b></div><div><small>Enemies</small><b id="left">0</b></div><div><small>Score</small><b id="score">0</b></div></div>
   <div id="placa"></div>
-  <div class="pod" id="placar"><div><small id="eunome">You</small><b id="eu">0</b></div><i></i><div><b id="ele">0</b><small id="elenome">Rival</small></div><em id="ping"></em></div>
+  <div class="pod" id="placar"><div><small id="eunome">You</small><b id="eu">0</b></div><em id="tempo"></em><div><b id="ele">0</b><small id="elenome">Rival</small></div><em id="ping"></em></div>
   <div class="pod" id="flow"><div class="bar blue"><span id="fl"></span></div><b id="mult">x1</b></div>
   <div class="pod" id="boss" hidden><label id="bossn">Glass Giant</label><div class="bar red"><span id="bosshp"></span></div></div>
   <div class="pod" id="arms"></div>
@@ -34,6 +34,7 @@
   <div id="hurt"></div>
 </div>
 <div id="ups"></div>
+<div id="duelohud" hidden><div id="feed"></div><div id="conta" hidden><p id="contaq"></p><small id="contat"></small><b id="contan"></b></div><section class="panel" id="tab" hidden></section></div>
 <div id="menu">
   <canvas id="logo" role="img" aria-label="AeroSplash"></canvas>
   <h1 id="mtitle" hidden></h1>
@@ -71,9 +72,10 @@
       <dt>F11</dt><dd>Full screen</dd>
     </dl>
   </section>
-  <section class="panel" id="duelo" hidden aria-label="Duel 1v1">
-    <div class="page" id="d-inicio"><h2>Duel 1v1</h2><label class="campo"><span>Your name</span><input id="dnome" type="text" maxlength="14" placeholder="Player" autocomplete="off" spellcheck="false"></label><div class="lado"><button data-d="sala">Create room</button><button data-d="entrasala">Join room</button></div><p class="nota">Trouble connecting? <button data-d="longo">Use long codes</button></p></div>
-    <div class="page" id="d-sala" hidden><h2>Your room</h2><p>Tell your friend this code</p><div class="numero"><b id="dnumero"></b><button data-d="copiasala">Copy</button></div><button data-d="inicio">Back</button></div>
+  <section class="panel" id="duelo" hidden aria-label="Versus">
+    <div class="page" id="d-inicio"><h2>Versus</h2><label class="campo"><span>Your name</span><input id="dnome" type="text" maxlength="14" placeholder="Player" autocomplete="off" spellcheck="false"></label><div class="lado"><button data-d="sala">Create room</button><button data-d="entrasala">Join room</button></div><p class="nota">Trouble connecting? <button data-d="longo">Use long codes</button></p></div>
+    <div class="page" id="d-sala" hidden><h2>Free for All</h2><div class="numero" id="dsigla"><small>Room code</small><b id="dnumero"></b><button data-d="copiasala">Copy</button></div><div id="dgente"></div>
+      <div class="regra"><span>Kills to win</span><button data-r="k:5">5</button><button data-r="k:10">10</button><button data-r="k:20">20</button><button data-r="k:30">30</button></div><div class="regra"><span>Minutes</span><button data-r="m:5">5</button><button data-r="m:10">10</button><button data-r="m:15">15</button><button data-r="m:0">No limit</button></div><button id="dcomeca" data-d="comeca">Start match</button></div>
     <div class="page" id="d-entrasala" hidden><h2>Join room</h2><p>Type the code your friend sees</p><div class="numero"><input id="dsala" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Room code"><button data-d="vaisala">Join</button></div><button data-d="inicio">Back</button></div>
     <div class="page" id="d-longo" hidden><h2>Long codes</h2><p>These connect you without the lobby service. You send a code, your friend sends one back.</p><div class="lado"><button data-d="criar">Create match</button><button data-d="entrar">Join match</button></div><p class="nota">Long codes contain your network address. Only send them to people you trust.</p><p></p><button data-d="inicio">Back</button></div>
     <div class="page" id="d-criar" hidden><h3><b>1</b>Send this code to your friend</h3><div class="cod"><textarea id="dconvite" readonly spellcheck="false" aria-label="Match code"></textarea><button data-d="copia1">Copy</button></div><h3><b>2</b>Paste the reply they send back</h3><div class="cod"><textarea id="dvolta" spellcheck="false" aria-label="Reply code"></textarea><button data-d="cola1">Paste</button></div><button data-d="longo">Back</button></div>

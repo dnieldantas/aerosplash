@@ -37,8 +37,8 @@ export class Sala {
   async manda(m) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, this.chave, te.encode(JSON.stringify(m)))), d = new Uint8Array([...iv, ...c]); for (const q of this.q) q.publica(this.dele, d); }
   semServico(s) { clearTimeout(this.tempo); this.tempo = setTimeout(() => { if (!this.q.some(q => q.pronto)) this.avisa('fora'); }, s * 1000); }
   // quem cria: o código vale enquanto a tela estiver aberta. Cada pedido é respondido uma vez, e a resposta é repetida se o pedido se repetir
-  async cria() {
-    const codigo = novoCodigo(); await this.abre(codigo, true); let pedido = '', resposta = null; const vez = this.vez; this.semServico(14); for (const q of this.q) q.ligou = () => pedido || this.avisa('pronta');
+  async cria(codigo = novoCodigo()) { // com o código antigo, reabre a mesma sala depois que alguém sai
+    await this.abre(codigo, true); let pedido = '', resposta = null; const vez = this.vez; this.semServico(14); for (const q of this.q) q.ligou = () => pedido || this.avisa('pronta');
     this.ouve = async m => {
       if (m.t !== 'pede' || typeof m.c !== 'string') return; if (m.v !== PROTO) return this.manda({ t: 'nao', id: m.id, m: 'versao' });
       if (pedido && m.id !== pedido && performance.now() - this.desde < 12000) return this.manda({ t: 'nao', id: m.id, m: 'cheia' }); // já está ligando com outra pessoa
