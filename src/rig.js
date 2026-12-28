@@ -19,9 +19,9 @@ const G = { torso: [torsoG, V(0, .64, 0)], head: [headG, V(0, 1.63, 0)], legL: [
 for (const k in G) setRest(G[k][0], G[k][1]);
 // Gel com luz dinâmica: brilho oval na direção do sol, ciano onde a luz atravessa e sai do outro lado,
 // reflexo ao vivo do cenário (cubo renderizado em volta do jogador), sombras e clarão dos tiros.
-// tom: de que cor ficam o corpo, a luz que o atravessa e o brilho, e o tingimento do reflexo. Sem tom, o azul do jogador
+// tom: de que cor ficam o corpo, a luz que o atravessa e o brilho, o tingimento do reflexo e, se preciso, a cor de base. Sem tom, o azul do jogador
 export function gelMaterial(tom = null) {
-  const m = new THREE.MeshPhysicalMaterial({ color: 0x0a4cff, roughness: .5, specularIntensity: 0 });
+  const m = new THREE.MeshPhysicalMaterial({ color: tom?.[4] ?? 0x0a4cff, roughness: .5, specularIntensity: 0 });
   m.customProgramCacheKey = () => tom ? 'gel-tom' : 'gel'; // sem isto os dois dividiriam o mesmo programa
   m.onBeforeCompile = s => {
     s.uniforms.liveEnv = liveEnv; s.uniforms.sunDir = { value: SUN }; if (tom) { s.uniforms.tom = { value: new THREE.Matrix3().set(...[0, 1, 2].flatMap(i => [tom[2][i], tom[1][i], tom[0][i]])) }; s.uniforms.tomR = { value: V(...tom[3]) }; }
@@ -177,6 +177,7 @@ export class Rig {
       const g = this.gun2, H = -(this.hs ?? 1), side = H < 0 ? -1 : 1, O = this.sp[side < 0 ? 'armL' : 'armR']; g.position.copy(ch).addScaledVector(this.aim, .64 - this.kick * .14).add(this.sway).add(O.o); g.position.x += rx * .4 * H; g.position.z += rz * .4 * H; g.position.y += .02 + up2 * .1 * gait - this.swap * .42; g.quaternion.copy(this.gun.quaternion); if (!g.muzzle) g.scale.setScalar(1.2);
       const m = this.muzzle2 ||= V(); (g.muzzle ? m.copy(g.muzzle).multiply(g.scale) : m.set(0, .05, -.72)).applyQuaternion(g.quaternion).add(g.position).multiplyScalar(sc).add(s.pos); this.arm(side, sh(side), V(0, -.05, .1).applyQuaternion(g.quaternion).add(g.position), 1); O.squash(P[side < 0 ? 'armL' : 'armR']);
     }
+    if (this.visual) this.mexe?.(this, dt, { t, sp, ar: this.air, dx: this.lean.x * rx + this.lean.z * rz, dz: this.lean.x * fx + this.lean.z * fz }); // acessórios que se movem sozinhos
     if (this.glass) { this.gm.uniforms.flash.value *= Math.exp(-dt * 13); this.lm.uniforms.c0.value.set(s.pos.x, s.pos.z); this.lm.uniforms.slosh.value.set(-this.lean.x * 1.1, -this.lean.z * 1.1); }
   }
   arm(side, S, H, stick) { // stick=1: a ponta gruda em H; 0: o topo flutua junto do ombro
