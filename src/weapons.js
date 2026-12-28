@@ -70,12 +70,14 @@ const build = [
     return k.decal((x, w, h) => { x.fillStyle = '#fff'; x.fillRect(w * .04, h * .26, w * .5, h * .06); for (let i = 0; i < 9; i++) { x.beginPath(); const a = w * (.62 + i * .042); x.moveTo(a, h * .12); x.lineTo(a + w * .022, h * .12); x.lineTo(a - w * .0, h * .46); x.lineTo(a - w * .022, h * .46); x.fill(); } wave(x, w * .09, h * .76, h * .17, '#8fe6ff'); x.fillStyle = '#ffffffb0'; x.fillRect(w * .2, h * .68, w * .55, h * .03); x.fillRect(w * .2, h * .78, w * .4, h * .03); txt(x, 'H₂O 400', w * .2, h * .92, h * .12, '#fff', 500); }, .4, .075, .27, .13, .0735).end();
   },
 ];
-// as sete classes, na ordem das teclas 1 a 7
-export const CLASSES = ['Pistol', 'Submachine gun', 'Assault rifle', 'Light machine gun', 'Hunting rifle', 'Shotgun', 'Sniper rifle'];
+// as classes. A última, Special, só cabe na secundária: lançador, faca e escudo
+export const CLASSES = ['Pistol', 'Submachine gun', 'Assault rifle', 'Light machine gun', 'Hunting rifle', 'Shotgun', 'Sniper rifle', 'Special'];
 /* A ficha. notas, de 0 a 10: dano, cadência, precisão, alcance e mobilidade. Delas saem os números do jogo (ver ficha()), e o que vier escrito
    aqui vale por cima, porque a nota orienta, mas não conta tudo sobre a arma. A nota de dano compara armas da mesma classe.
    Os cinco primeiros usam os modelos deste arquivo; os outros, o de ARSENAL com o mesmo nome. A posição na lista vai pela rede.
    pente: tiros por carregador; cartucho: recarrega um por um, neste tempo cada, e atirar interrompe; cab: dano na cabeça, vezes o normal; eco: desconto na água por tiro; mira: tranco da retícula por tiro; n: jatos por disparo; rj: rajada; semi: um tiro por clique;
+   foguete: o tiro explode, com dano e raio vezes os da bomba de bolha; modo: jeito próprio de segurar (rig.js); corpo: não atira nem mira; golpe: ataque de perto, com alcance, metade da abertura (rad), segundos em que acerta e bote (até onde avança num alvo);
+   escudo: água gasta por ponto de dano que ele para; txt: o que aparece no loadout, no lugar dos attachments;
    rec: recuo; ret: escala do desenho da retícula; forma: desenho do tiro (shots.js); som: [voz, tom] (audio.js); r: raio do tiro; vel: velocidade */
 export const WEAPONS = [
   { nome: 'Droplet', classe: 0, notas: [5, 5, 9, 6, 8], tipo: 'Precision pistol', pente: 12, cd: .2, dmg: 24, mira: 430, vel: 110, r: .1, rec: 1.6, forma: 0, som: [0, 1], c: [.35, .95, 1, 1.4] },
@@ -96,31 +98,35 @@ export const WEAPONS = [
   { nome: 'Crystal', classe: 4, notas: [7, 5, 7, 8, 4], tipo: 'Semi-automatic', pente: 14, semi: 1, cd: .28, dmg: 35, mira: 480, vel: 165, r: .1, vida: 1.6, rec: 2.2, zoom: 36, forma: 0, som: [10, 1.28], c: [.75, 1, 1, 1.6] },
   { nome: 'Abyss', classe: 6, notas: [10, 1, 10, 10, 2], tipo: 'Heavy sniper', pente: 4, tMira: .48, cd: 1.5, dmg: 110, mira: 1000, vel: 240, r: .13, vida: 1.6, esp: [0, .03], rec: 7.5, luneta: [{ fov: 20.6, x: 4 }, { fov: 10.4, x: 8 }], forma: 5, som: [5, .82], c: [.4, .75, 1, 2.2] },
   { nome: 'Surge', classe: 5, notas: [10, 1, 3, 3, 4], tipo: 'Pump-action 12 gauge', pente: 6, cartucho: .46, cd: .95, bomba: 1, kb: 1.8, cai: [8, 28, .25], n: 14, dmg: 13.5, eco: .7, mira: 340, ret: .36, vel: 76, r: .16, vida: .55, esp: [.06, .09], rec: 8, zoom: 54, forma: 4, som: [4, .92], c: [.3, .75, 1, 1.6] },
+  { nome: 'Typhoon', classe: 7, notas: [10, 1, 6, 6, 3], tipo: 'Water rocket launcher', txt: 'One heavy water rocket that bursts on impact. Each one takes 30 water, and the blast also throws you if you are close.', modo: 'ombro', foguete: { dano: 1.35, raio: .82 }, pente: 1, recarga: 2.6, semi: 1, cd: .5, dmg: 130, agua: 30, mira: 700, vel: 46, grav: 3, r: .16, vida: 3, esp: [.002, .03], rec: 6, zoom: 50, forma: 7, som: [12, 1], c: [.35, .85, 1, 1.4] },
+  { nome: 'Marlin', classe: 7, notas: [10, 5, 10, 1, 10], tipo: 'Knife', txt: 'Breaks a rival in one hit, uses no water and makes you faster. It lunges at whoever is right in front of you.', modo: 'faca', corpo: 1, golpe: { alc: 2.5, abre: .62, t: [.07, .24], bote: 4.4 }, pente: 1, agua: 0, cd: .75, dmg: 105, kb: 2, mira: 260, esp: [.02, .02], rec: 0, forma: 8, som: [13, 1], c: [.5, 1, 1, 1.4] },
+  { nome: 'Reef', classe: 7, notas: [5, 4, 10, 1, 3], tipo: 'Shield', txt: 'Stops everything that comes from the front, but each hit it stops takes water from your tank. A bash breaks a rival in two hits.', modo: 'escudo', corpo: 1, escudo: .5, golpe: { alc: 2.1, abre: .55, t: [.07, .22], passo: 6 }, pente: 1, agua: 0, cd: .85, dmg: 55, kb: 9, mira: 260, esp: [.03, .03], rec: 0, forma: 9, som: [14, 1], c: [.5, 1, 1, 1.4] },
 ];
 // dano por tiro de cada classe automática: base + passo por nota
 const DANO = { 1: [6.8, .9], 2: [.3, 1.85], 3: [-1.6, 2.2] }, entre = (a, b, n) => a + (b - a) * n / 10;
 function ficha(w) {
   const [d, c, p, a, m] = w.notas, [b, q] = DANO[w.classe] || [0, 0], quadril = .0245 - .00225 * p;
   w.cd ??= 60 / (150 + 85 * c); w.dmg ??= b + q * d; w.esp ??= [quadril * .28, quadril]; w.cai ??= a > 9 ? null : [4 + 4 * a, 8 + 8 * a, .55]; w.vida ??= 1.4; w.zoom ??= entre(56, 42, a);
-  w.agua = w.dmg * (w.n || 1) * .06 * (w.eco || 1); // água por tiro: mesma água para o mesmo dano; quem espalha o tiro paga menos, porque de longe boa parte se perde
+  w.agua ??= w.dmg * (w.n || 1) * .06 * (w.eco || 1); // água por tiro: mesma água para o mesmo dano; quem espalha o tiro paga menos, porque de longe boa parte se perde
   w.passo = .64 + .06 * m; // peso: multiplica a velocidade ao correr, deslizar, surfar e dar o impulso. A nota 6 é a de sempre; a metralhadora mais pesada anda a 70% dela e a pistola a 112%
   w.tMira ??= .42 - .03 * m; // segundos para levar a arma ao olho
   w.recarga ??= 4 - 1 / 3 * m; // segundos: quanto mais pesada, mais demorada
 }
 WEAPONS.forEach(ficha);
 export const daClasse = c => WEAPONS.flatMap((w, i) => w.classe === c ? [i] : []), ORDEM = CLASSES.flatMap((_, c) => daClasse(c));
-export const makeGun = i => { const g = (build[i] || ARSENAL[WEAPONS[i].nome.toLowerCase()])(); if (WEAPONS[i].bomba) g.pump = 0; return g; };
+export const makeGun = i => { const g = (build[i] || ARSENAL[WEAPONS[i].nome.toLowerCase()])(); if (WEAPONS[i].bomba) g.pump = 0; g.modo = WEAPONS[i].modo; return g; };
 const p = V(), q = new THREE.Quaternion(), f = V();
 // nível e balanço do líquido; mola do ferrolho
 export function updateGun(g, dt, level, slosh, kick) {
   if (g.pump > 0) g.pump = Math.max(0, g.pump - dt / .42); const pu = g.pump > 0 ? Math.sin(Math.min(1, Math.max(0, (1 - g.pump) * 1.25 - .25)) * Math.PI) : 0; if (g.foreZ === undefined) g.foreZ = g.fore?.z;
   g.slide.position.z = g.pump !== undefined ? pu * .15 : Math.min(1.4, kick) * .055; if (g.pump !== undefined) g.fore.z = g.foreZ + pu * .15; const s = g.scale.x * (g.parent?.scale.x || 1); if (g.led) g.led.emissiveIntensity = .5 + level / 100 * 2.2 + kick * 2;
+  if (g.partes?.carga) g.partes.carga.visible = level > 1; // o foguete some do cano ao sair
   for (const t of g.tanks || []) { t.l.getWorldPosition(p); t.l.getWorldQuaternion(q); f.set(0, 0, -1).applyQuaternion(q); const h = (t.hv * (t.k || 1) * Math.hypot(f.x, f.z) + t.hl * Math.abs(f.y)) * s, u = t.l.material.uniforms; u.level.value = p.y + (level / 50 - 1) * h; u.c0.value.set(p.x, p.z); u.slosh.value.set(-slosh.x * 1.3, -slosh.z * 1.3); }
 }
 // fotos de lado, transparentes, renderizadas dos próprios modelos: modelos é uma lista de funções que montam o que vai na foto
 export function fotografa(renderer, env, modelos) {
   const W = 220, H = 110, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(20, W / H, .1, 20), rt = new THREE.WebGLRenderTarget(W * 2, H * 2, { samples: 4 }), px = new Uint8Array(W * H * 16), old = renderer.getRenderTarget(), tm = renderer.toneMapping, sh = renderer.shadowMap.autoUpdate; sc.environment = env; const l = new THREE.DirectionalLight(0xffffff, 3); l.position.set(2, 4, 1.5); sc.add(l); renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.autoUpdate = false; const ca = renderer.getClearAlpha(), cc = renderer.getClearColor(new THREE.Color());
-  const out = modelos.map(faz => { const g = faz(); g.scale.setScalar(1); sc.add(g); g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g), c = b.getCenter(V()), z = b.getSize(V()); cam.position.set(c.x + 6, c.y + 1.1, c.z - 1.5); cam.lookAt(c); cam.fov = 2 * Math.atan(Math.max(z.z / 2 * H / W, z.y / 2) * 1.12 / 6) * 57.3; cam.updateProjectionMatrix(); updateGun(g, 0, 75, V(), 0);
+  const out = modelos.map(faz => { const g = faz(); g.scale.setScalar(1); if (g.modo === 'escudo') g.rotation.y = -1.15; /* de lado não se veria o escudo */ sc.add(g); g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(g), c = b.getCenter(V()), z = b.getSize(V()); cam.position.set(c.x + 6, c.y + 1.1, c.z - 1.5); cam.lookAt(c); cam.fov = 2 * Math.atan(Math.max(z.z / 2 * H / W, z.y / 2) * 1.12 / 6) * 57.3; cam.updateProjectionMatrix(); updateGun(g, 0, 75, V(), 0);
     renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, W * 2, H * 2, px); const k = document.createElement('canvas'); k.width = W * 2; k.height = H * 2; const x = k.getContext('2d'), d = x.createImageData(W * 2, H * 2); for (let y = 0; y < H * 2; y++) for (let a = 0; a < W * 2; a++) { const s = ((H * 2 - 1 - y) * W * 2 + a) * 4, t = (y * W * 2 + a) * 4; for (let e = 0; e < 3; e++) d.data[t + e] = 255 * Math.pow(px[s + e] / 255, 1 / 2.2); d.data[t + 3] = px[s + 3]; } x.putImageData(d, 0, 0); g.removeFromParent(); g.traverse(o => o.geometry?.dispose()); return k.toDataURL(); });
   renderer.setRenderTarget(old); renderer.setClearColor(cc, ca); renderer.toneMapping = tm; renderer.shadowMap.autoUpdate = sh; rt.dispose(); return out;
 }

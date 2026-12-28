@@ -68,10 +68,11 @@ Você leva duas, as do seu loadout.
 | Rifles de caça | Heron (ferrolho), Crystal (semiautomático) |
 | Calibre 12 | Hydro (semiautomática), Surge (de bombear, o maior dano do jogo) |
 | Snipers | Coral (leve), Abyss (pesado); a roda do mouse muda o zoom |
+| Especiais, só na secundária | Typhoon (lançador de foguete de água), Marlin (faca), Reef (escudo) |
 
-O nível da água no carregador mostra quantos tiros restam. A água do tanque é a munição de todas as armas: `R` recarrega e tira dele a água que cabe nos tiros que faltavam, então armas de mais dano gastam mais. O tanque enche sozinho depois de 2 segundos sem atirar, e bem mais rápido no mar. Quanto mais pesada a arma, mais demora a recarga e mais devagar você corre, desliza e surfa com ela. As notas de cada arma ficam em `WEAPONS`, em `src/weapons.js`.
+O nível da água no carregador mostra quantos tiros restam. A água do tanque é a munição de todas as armas: `R` recarrega e tira dele a água que cabe nos tiros que faltavam, então armas de mais dano gastam mais. O tanque enche sozinho depois de 2 segundos sem atirar, e bem mais rápido no mar. Quanto mais pesada a arma, mais demora a recarga e mais devagar você corre, desliza e surfa com ela. A faca não gasta água; o escudo gasta a do tanque a cada golpe que para, e sem ela deixa de proteger. As notas de cada arma ficam em `WEAPONS`, em `src/weapons.js`.
 
-Em **Loadout**, no menu, na sala do Versus e na pausa da partida, você monta 5 loadouts, que valem na horda e no Versus: arma primária, secundária (pistola), um letal, um tático e perks. Uma troca no meio da partida vale a partir da próxima vida.
+Em **Loadout**, no menu, na sala do Versus e na pausa da partida, você monta 5 loadouts, que valem na horda e no Versus: arma primária, secundária (pistola, lançador, faca ou escudo), um letal, um tático e perks. Uma troca no meio da partida vale a partir da próxima vida.
 
 - **Attachments:** até 2 por arma, um por lugar: mira (Red Dot, Holographic, ACOG, Variable Zoom), cano (Silencer, Muzzle Brake), empunhadura (Foregrip), carregador (Extended Mag) e tiro (Rapid Fire, Slugs). A tela mostra só o que cabe na arma; as que têm mais de uma saída não recebem peça de cano. Ficam em `src/attach.js`.
 - **Letais:** Bubble Bomb, Frag Grenade, Semtex, Ice Knife e I.E.D. **Táticos:** Flashbang, Concussion, Fog Grenade, Motion Sensor e Trophy System. Cada um tem uma carga, que volta com o tempo (8 segundos na horda, 16 no Versus), e gasta água do tanque.

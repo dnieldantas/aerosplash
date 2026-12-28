@@ -114,8 +114,8 @@ export class Granadas {
       if (o.tipo === 'mina' && o.t > 1) { for (const e of g.enemies) { if (e.dead || e.salvo || e.nasce) continue; const c = V(e.pos.x, e.pos.y + e.s, e.pos.z), d = c.distanceTo(o.p) - (e.s - 1) * .6; if (d < F.sente) { const u = c.clone().sub(o.p), L = u.length(); u.divideScalar(L); if (castWorld(o.p.clone().addScaledVector(u, .35).add(V(0, .15, 0)), u, L - .35, 0, .3) >= L - 1.1) { this.solta(o); break; } } } }
       else if (o.tipo === 'sensor') { if ((o.pulso = (o.pulso ?? .4) - dt) < 0) { o.pulso = 1.3; let n = 0; for (const e of g.enemies) if (!e.dead && e.pos.distanceTo(o.p) < F.raio && this.marca(e, 1.5)) n++; g.fx.rings.add(o.p.x, o.p.y + .2, o.p.z, 0, 1, 0, 3.4, .7); if (n) this.som(o.p, u => u.beep(1.9), 45); } }
       else if (o.tipo === 'trofeu') {
-        const alvo = this.l.find(q => q.de && !q.gasta && !(q.F.dura && q.tipo !== 'faca') && q.p.distanceTo(o.p) < F.raio), tiro = !alvo && g.shots.find(s => s.foe && s.splash && !s.eco && s.p.distanceTo(o.p) < F.raio);
-        if (alvo || tiro) { const p = (alvo || tiro).p; this.raio(o.p, p); this.faisca(p); if (alvo) { this.some(alvo, false); this.manda({ t: 'gz', n: alvo.n, d: alvo.de.j.id, x: 1 }); } else g.shots.splice(g.shots.indexOf(tiro), 1); if (--o.cargas <= 0) { this.faisca(o.p); this.some(o); } }
+        const alvo = this.l.find(q => q.de && !q.gasta && !(q.F.dura && q.tipo !== 'faca') && q.p.distanceTo(o.p) < F.raio), tiro = !alvo && g.shots.find(s => s.foe && (s.eco ? s.fog : s.splash) && s.p.distanceTo(o.p) < F.raio);
+        if (alvo || tiro) { const p = (alvo || tiro).p; this.raio(o.p, p); this.faisca(p); if (alvo) { this.some(alvo, false); this.manda({ t: 'gz', n: alvo.n, d: alvo.de.j.id, x: 1 }); } else { g.shots.splice(g.shots.indexOf(tiro), 1); if (tiro.eco) this.manda({ t: 'bz', d: tiro.de.j.id, p: p.toArray().map(c => +c.toFixed(2)) }); } if (--o.cargas <= 0) { this.faisca(o.p); this.some(o); } }
       }
     }
     for (const c of [...this.nuvens]) {

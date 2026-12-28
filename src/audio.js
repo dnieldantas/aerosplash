@@ -97,6 +97,15 @@ export class Audio {
   w10(k, r) { const b = this.bus(.62, 3.4, .5); this.air(b, 'highpass', 6000, 1900, .8, .03, 1.2); this.osc(b, 1700 * r, 160, .07, .7); this.osc(b, 150 * r, 38, .26, 1.4); this.air(b, 'lowpass', 4600 * r, 260, .9, .3, .9); this.air(b, 'bandpass', 2800, 900, 3, .4, .25, .05, .02); }
   // Hydro: calibre 12 semiautomática; o mesmo estouro, mais curto e sem a bomba
   w11(k, r) { const b = this.bus(.62, 3.2, .2); this.air(b, 'highpass', 3400, 1500, .6, .04, 1); this.air(b, 'lowpass', 4200 * r, 170, .8, .22, 1.4); this.osc(b, 185 * r, 40, .24, 1.4); this.air(b, 'bandpass', 1700, 700, .8, .24, .3, .05, .03); this.clack(.12, 2300); }
+  // Typhoon: baque oco do tubo e o jorro que leva o foguete embora
+  w12(k, r) { const b = this.bus(.72, 3, .35); this.osc(b, 150 * r, 36, .3, 1.5); this.air(b, 'lowpass', 2400 * r, 200, .8, .3, 1.3); this.air(b, 'bandpass', 700, 3000, .8, .7, .6, .05, .06); this.osc(b, 340 * r, 900 * r, .4, .16, { at: .05, a: .08 }); this.clack(.02, 700); }
+  // Marlin: a lâmina corta o ar, com um brilho de vidro
+  w13(k, r) { const b = this.bus(.34, 1.8, .15); this.air(b, 'bandpass', 900 * r, 4200 * r, 1.4, .17, 1.3, .06); this.air(b, 'highpass', 5200, 7600, .8, .12, .4, .05, .03); this.osc(b, 2100 * r, 2600 * r, .16, .1, { at: .04, a: .03 }); }
+  // Reef: empurrão pesado
+  w14(k, r) { const b = this.bus(.42, 2, .15); this.air(b, 'lowpass', 500 * r, 1500 * r, .8, .2, 1.2, .05); this.osc(b, 130 * r, 70, .18, .8, { a: .02 }); }
+  // o escudo parou um golpe: vidro grosso cheio de água, mais grave quando o golpe é forte (k: 0 a 1); e o corte da faca que acertou
+  aparou(k = .3) { if (!this.c) return; const b = this.bus(.3 + k * .3, 2.2, .25), f = 760 - k * 330; this.osc(b, f, f * .92, .24, .8, { a: .002 }); this.osc(b, f * 2.41, f * 2.3, .14, .35, { a: .002 }); this.osc(b, 150, 60, .1 + k * .1, .9); this.air(b, 'bandpass', 2600, 1400, 1, .06, .6); }
+  cortou() { if (!this.c) return; const b = this.bus(.5, 2.6, .15); this.air(b, 'highpass', 2600, 6400, .8, .09, 1.2); this.osc(b, 520, 120, .11, 1.1); this.osc(b, 2700, 1900, .12, .25, { type: 'triangle' }); }
   // recarga: 0 o recipiente sai, 1 entra um cartucho, 2 encaixa e o líquido assenta. Arma pesada soa mais grave
   pente(k, leve = 1) { if (!this.c) return; const f = leve ** 2; if (k === 0) { this.clack(0, 1500 * f); this.clack(.09, 1050 * f); this.tone(520 * f, 260 * f, .14, .07, 'sine', .06); } else if (k === 1) { this.clack(0, 1900 * f); this.tone(420 * f, 900 * f, .08, .1); } else { this.tone(340 * f, 980 * f, .22, .09); this.clack(.16, 1300 * f); this.clack(.25, 2200 * f); } }
     clack(at, f) { if (!this.c) return; const c = this.c, n = c.currentTime + at, s = this.src(n), b = c.createBiquadFilter(), g = c.createGain(); b.type = 'bandpass'; b.Q.value = 2.5; b.frequency.value = f; g.gain.setValueAtTime(.45, n); g.gain.exponentialRampToValueAtTime(.0001, n + .06); s.connect(b).connect(g).connect(this.out); s.stop(n + .08); this.tone(f * .3, f * .2, .04, .12, 'square', at); }

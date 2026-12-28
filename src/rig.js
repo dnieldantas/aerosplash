@@ -63,6 +63,13 @@ export function makeBlaster(main = 0xffffff, accent = 0x1ba1e8) {
   g.traverse(x => x.layers.enable(0)); return g;
 }
 
+const q2 = new THREE.Quaternion();
+// rastro de água da faca: uma faixa em arco que acende atrás da lâmina e se apaga
+let arcoG; function arco(pai) {
+  if (!arcoG) { const n = 40, P = [], U = [], I = []; for (let i = 0; i <= n; i++) for (const r of [0, 1]) { const s = i / n, t = 1.25 - 2.5 * s, R = .72 + r * 1.05; P.push(Math.sin(t) * R, t * .4 + r * .16 - .02, -Math.cos(t) * R); U.push(s, r); } for (let i = 0; i < n; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); arcoG = new THREE.BufferGeometry(); arcoG.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); arcoG.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); arcoG.setIndex(I); }
+  const m = new THREE.Mesh(arcoG, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { a: { value: 0 }, k: { value: 1 } }, vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'varying vec2 u; uniform float a,k; void main(){ float d=a-u.x; if(d<0.)discard; float c=exp(-d*3.4),b=smoothstep(0.,.55,u.y)*(1.-smoothstep(.9,1.,u.y)),f=.65+.35*sin(u.y*34.+u.x*5.); vec3 o=mix(vec3(.12,.72,1.),vec3(.92,1.,1.),smoothstep(.55,.95,u.y)*.8+c*.25); gl_FragColor=vec4(o,c*b*f*k*.95);\n#include <colorspace_fragment>\n}' })); m.frustumCulled = false; m.renderOrder = 4; m.visible = false; pai.add(m); return m;
+}
 /* Corpo sem animação pronta. Cada pé fica plantado num ponto do mundo e decide quando e para onde dar o próximo
    passo; cada peça flutuante é uma mola com inércia própria; o corpo se alinha à superfície e à aceleração. */
 class Spring { // deslocamento de uma peça em relação à pose, empurrado pela mudança de velocidade do corpo
@@ -89,7 +96,9 @@ export class Rig {
     const B = s.board, k = B ? B.k : 0; this.bd = k; if (k < .01) { this.st = 0; return; } const quer = Math.sign(s.hand || 1), face = L => Math.cos(angDiff(B.yaw + L * Math.PI / 2, s.yaw)); if (!this.st) this.lado = this.st = quer;
     if (face(this.lado) < -.3) this.lado = -this.lado; else if (this.lado !== quer && face(quer) > -.05) this.lado = quer; this.st = damp(this.st, this.lado, 9, dt) || 1e-3; this.bh = B.yaw + this.st * Math.PI / 2;
   }
-  setGun(g) { this.gun?.removeFromParent(); this.gun = g; this.root.add(g); this.swap = 1; }
+  // golpe de perto (faca e escudo), de d segundos; a faca alterna o lado
+  golpeia(d) { this.corte = { t: 0, d, lado: this.vira = -(this.vira || -1) }; }
+  setGun(g) { this.gun?.removeFromParent(); this.corte = null; if (this.arco) this.arco.visible = false; this.gun = g; this.root.add(g); this.swap = 1; }
   land(k) { this.sv -= k; this.fv = (this.fv || 0) + (k > 0 ? k * 2.6 : k * .9); }
   update(dt, s) { // s: pos, vel, yaw, pitch, grounded, slide, surf, hand (1 direita, -1 esquerda), board (prancha: k, yaw, roll, pitch, y), groundY(x,z)
     const P = this.parts, sc = this.scale, vx = s.vel.x / sc, vz = s.vel.z / sc, sp = Math.hypot(vx, vz);
@@ -111,6 +120,7 @@ export class Rig {
     // quadril acompanha a direção real; andando para trás ele vira pelo outro lado
     let want = s.yaw; if (sp > .6) { let r = angDiff(s.yaw, Math.atan2(-vx, -vz)); if (Math.abs(r) > 1.85) r = angDiff(0, r + Math.PI); want = s.yaw + r * .72; } if (bd > .3) want = this.bh;
     this.hip += angDiff(this.hip, want) * (1 - Math.exp(-11 * dt)); this.tor += angDiff(this.tor, bd > .3 ? this.bh + THREE.MathUtils.clamp(angDiff(this.bh, s.yaw), -1.6, 1.6) * .5 : s.yaw + angDiff(s.yaw, this.hip) * .18) * (1 - Math.exp(-20 * dt));
+    const giro = this.golpe(dt); this.tor += giro; /* o tronco acompanha a faca; desfeito no fim */
     const dx = sp > .1 ? vx / sp : 0, dz = sp > .1 ? vz / sp : 0, hc = Math.cos(this.hip), hs = Math.sin(this.hip), t = this.time = (this.time || 0) + dt, free0 = Math.max(this.air, this.slide, this.surf, bd), ground = 1 - this.air;
     // passos: o pé fica preso ao mundo e pisa à frente do movimento, em qualquer direção. Andando, um relógio só dita a vez de cada pé, com meio ciclo entre eles; sem ele as pernas se juntam e o corpo galopa
     const reach = Math.min(.1 + sp * .062, .68), dur = THREE.MathUtils.clamp(.3 - sp * .015, .145, .3); let up2 = 0, shift = 0;
@@ -168,9 +178,10 @@ export class Rig {
       this.sway.x = damp(this.sway.x, vx * -.006, 8, dt); this.sway.y = damp(this.sway.y, -s.vel.y * .004, 8, dt); this.sway.z = damp(this.sway.z, vz * -.006, 8, dt);
       const g = this.gun; g.position.copy(ch).addScaledVector(this.aim, .64 - this.kick * .14); const H = this.hs, mid = 1 - H * H; g.position.x += rx * .4 * H + this.sway.x; g.position.y += .02 + this.sway.y + up2 * .1 * gait; g.position.z += rz * .4 * H + this.sway.z; g.position.addScaledVector(this.aim, mid * .1).addScaledVector(this.sp.armR.o, (1 + H) / 2).addScaledVector(this.sp.armL.o, (1 - H) / 2); this.swap = damp(this.swap, 0, 9, dt); const desce = this.swap * .42 + (s.baixa || 0) * .4; g.position.y -= desce; /* baixa: a arma desce para recarregar */
       g.quaternion.setFromEuler(new THREE.Euler(s.pitch * (1 - (s.baixa || 0) * .7) + this.kick * .12 - this.swap * 1.1 - (s.baixa || 0) * .75, s.yaw, mid * -.35 * Math.sign(s.hand || 1) - (vx * rx + vz * rz) * .012, 'YXZ')); if (!g.muzzle) g.scale.setScalar(1.2);
-      const hr = V(0, -.05, .1).applyQuaternion(g.quaternion).add(g.position); (g.muzzle ? this.muzzle.copy(g.muzzle).multiply(g.scale) : this.muzzle.set(0, .05, -.72)).applyQuaternion(g.quaternion).add(g.position).multiplyScalar(sc).add(s.pos);
+      if (g.modo) this.postura(g, s, ch, rx, rz, H, desce);
+      const hr = V(g.modo === 'escudo' ? .16 * Math.sign(s.hand || 1) : 0, -.05, g.modo === 'escudo' ? .08 : .1).applyQuaternion(g.quaternion).add(g.position); if (g.modo === 'escudo') g.fore.set(-.16 * Math.sign(s.hand || 1), 0, .08); (g.muzzle ? this.muzzle.copy(g.muzzle).multiply(g.scale) : this.muzzle.set(0, .05, -.72)).applyQuaternion(g.quaternion).add(g.position).multiplyScalar(sc).add(s.pos);
       // a mão da arma segura o punho; na troca, as duas ficam nele por um instante. A outra vai à frente da arma ao mirar, atirar ou andar devagar; correndo, ela se solta
-      this.hold = g.fore ? damp(this.hold, (s.ready || sp < 3) && bd < .3 && this.slide < .5 && !s.dash && !s.wall ? 1 : 0, 10, dt) : 0; const fore = this.hold > .01 && V(0, 0, 0).copy(g.fore).multiply(g.scale).add(a.set(0, -.05, 0)).applyQuaternion(g.quaternion).add(g.position);
+      this.hold = g.fore ? damp(this.hold, g.modo || (s.ready || sp < 3) && bd < .3 && this.slide < .5 && !s.dash && !s.wall ? 1 : 0, 10, dt) : 0; const fore = this.hold > .01 && V(0, 0, 0).copy(g.fore).multiply(g.scale).add(a.set(0, -.05, 0)).applyQuaternion(g.quaternion).add(g.position);
       const grab = (side, to, k) => { const m = side < 0 ? P.armL : P.armR, p0 = m.position.clone(), q0 = m.quaternion.clone(); this.arm(side, sh(side), to, 1); if (k < 1) { m.position.lerpVectors(p0, m.position.clone(), k); m.quaternion.copy(q0.slerp(m.quaternion.clone(), k)); } };
       for (const side of [1, -1]) { const w = THREE.MathUtils.smoothstep(H * side, -.7, .1); free(side); if (fore && w < 1) grab(side, fore, this.hold); if (w > 0) grab(side, hr, w); }
     } else { free(1); free(-1); this.muzzle.copy(ch).multiplyScalar(sc).add(s.pos); }
@@ -178,13 +189,30 @@ export class Rig {
       const g = this.gun2, H = -(this.hs ?? 1), side = H < 0 ? -1 : 1, O = this.sp[side < 0 ? 'armL' : 'armR']; g.position.copy(ch).addScaledVector(this.aim, .64 - this.kick * .14).add(this.sway).add(O.o); g.position.x += rx * .4 * H; g.position.z += rz * .4 * H; g.position.y += .02 + up2 * .1 * gait - this.swap * .42 - (s.baixa || 0) * .4; g.quaternion.copy(this.gun.quaternion); if (!g.muzzle) g.scale.setScalar(1.2);
       const m = this.muzzle2 ||= V(); (g.muzzle ? m.copy(g.muzzle).multiply(g.scale) : m.set(0, .05, -.72)).applyQuaternion(g.quaternion).add(g.position).multiplyScalar(sc).add(s.pos); this.arm(side, sh(side), V(0, -.05, .1).applyQuaternion(g.quaternion).add(g.position), 1); O.squash(P[side < 0 ? 'armL' : 'armR']);
     }
-    if (this.visual) this.mexe?.(this, dt, { t, sp, ar: this.air, dx: this.lean.x * rx + this.lean.z * rz, dz: this.lean.x * fx + this.lean.z * fz }); // acessórios que se movem sozinhos
+    this.tor -= giro; if (this.visual) this.mexe?.(this, dt, { t, sp, ar: this.air, dx: this.lean.x * rx + this.lean.z * rz, dz: this.lean.x * fx + this.lean.z * fz }); // acessórios que se movem sozinhos
     if (this.glass) { this.gm.uniforms.flash.value *= Math.exp(-dt * 13); this.lm.uniforms.c0.value.set(s.pos.x, s.pos.z); this.lm.uniforms.slosh.value.set(-this.lean.x * 1.1, -this.lean.z * 1.1); }
+  }
+  // anda o golpe e devolve quanto o tronco gira. th: ângulo da mão em volta do corpo, de fora (+) para dentro (-); k: quanto a pose de golpe vale
+  golpe(dt) {
+    const C = this.corte; this.recuo = damp(this.recuo || 0, 0, 10, dt); if (!C) return 0; C.t += dt; const p = C.t / C.d; if (p >= 1) { this.corte = null; if (this.arco) this.arco.visible = false; return 0; }
+    const e = x => x * x * (3 - 2 * x); C.p = p; C.k = Math.min(1, p / .1, (1 - p) / .3); C.th = (p < .16 ? 1.25 * e(p / .16) : p < .5 ? 1.25 - 2.5 * e((p - .16) / .34) : -1.25) * C.lado; C.bate = p < .26 ? e(p / .26) : 1 - e((p - .26) / .74); return this.gun?.modo === 'faca' ? -C.th * (this.hs < 0 ? -1 : 1) * .5 * C.k : 0;
+  }
+  // jeitos próprios de segurar: lançador no ombro, faca na mão e escudo diante do corpo
+  postura(g, s, ch, rx, rz, H, desce) {
+    const C = this.corte, lado = H < 0 ? -1 : 1, E = (x, y, z) => new THREE.Euler(x, y, z, 'YXZ');
+    if (g.modo === 'ombro') { g.position.y += .13; g.position.addScaledVector(this.aim, -.16); }
+    else if (g.modo === 'escudo') {
+      const f = .5 + (C ? C.bate * .5 : 0) - (this.recuo || 0) * .16; g.position.copy(ch).add(this.sway); g.position.x += -Math.sin(s.yaw) * f + rx * .05 * H; g.position.z += -Math.cos(s.yaw) * f + rz * .05 * H; g.position.y += .06 - desce * .7; g.quaternion.setFromEuler(E(s.pitch * .3 - (C ? C.bate * .22 : 0) + (this.recuo || 0) * .12, s.yaw, 0));
+    } else {
+      g.position.addScaledVector(this.aim, -.16); g.position.y -= .14; g.quaternion.multiply(q2.setFromEuler(E(.55, lado * .25, lado * -.2))); const A = this.arco ||= arco(this.root); A.visible = !!C && C.p > .16 && C.p < .8; if (!C) return;
+      const f = -C.th * lado, y = s.yaw + f, cp = Math.cos(s.pitch), alt = C.th * C.lado * .4; b.set(-Math.sin(y) * cp, Math.sin(s.pitch), -Math.cos(y) * cp).multiplyScalar(.74).add(ch); b.y += alt - .02; g.position.lerp(b, C.k); g.quaternion.slerp(q2.setFromEuler(E(s.pitch, s.yaw + f * 1.2, -1.35 * C.lado * lado)), C.k);
+      A.position.copy(ch); A.quaternion.setFromEuler(E(s.pitch, s.yaw, 0)); A.scale.set(C.lado * lado, 1, 1); const u = A.material.uniforms; u.a.value = THREE.MathUtils.clamp((1.25 - C.th * C.lado) / 2.5, 0, 1); u.k.value = 1 - THREE.MathUtils.smoothstep(C.p, .5, .8);
+    }
   }
   arm(side, S, H, stick) { // stick=1: a ponta gruda em H; 0: o topo flutua junto do ombro
     const m = this.parts[side < 0 ? 'armL' : 'armR']; a.subVectors(S, H).normalize(); m.quaternion.setFromUnitVectors(UP, a);
     d.copy(S).addScaledVector(a, -ARM / 2 - .03); e.copy(H).addScaledVector(a, ARM / 2); m.position.lerpVectors(d, e, stick);
   }
   setLevel(k) { this.lm.uniforms.level.value = this.root.position.y + (.02 + k * 1.86) * this.scale; }
-  dispose() { this.root.removeFromParent(); this.gm?.dispose(); this.lm?.dispose(); }
+  dispose() { this.arco?.material.dispose(); this.root.removeFromParent(); this.gm?.dispose(); this.lm?.dispose(); }
 }

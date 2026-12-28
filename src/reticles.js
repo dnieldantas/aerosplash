@@ -12,6 +12,9 @@ export const RETICLES = [
   svg(dot(2) + `<g class="z" style="--m:.8;stroke-width:2.8">${four(a => arc(20, a + 22, a + 68))}</g>` + `<g class="z" style="--m:.8">${four(a => arc(26, a - 8, a + 8, 'a'))}</g>`), // Hydro: anel duplo compacto
   svg(`<path d="M0 -4L4 0L0 4L-4 0Z"/><g class="e">${L(-8, 0, -24, 0)}</g><g class="r">${L(8, 0, 24, 0)}</g>`), // sniper no quadril: pouca ajuda, de propósito
   svg(dot(1.8) + `<g class="z" style="--m:.8">${[0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4; return `<circle cx="${(Math.cos(a) * 20).toFixed(1)}" cy="${(Math.sin(a) * 20).toFixed(1)}" r="2.6" class="a"/>`; }).join('')}</g>`), // bolhas em roda
+  svg(dot(2.4, 'a') + `<g class="z" style="--m:.7">${[45, 135, 225, 315].map(a => arc(26, a - 22, a + 22)).join('')}</g>` + L(0, 34, 0, 44) + L(-5, 38, 5, 38) + L(-3, 44, 3, 44)), // foguete: roda larga e marcas da queda
+  svg(dot(2) + `<g class="e"><path d="M-9 -9Q-15 0 -9 9"/></g><g class="r"><path d="M9 -9Q15 0 9 9"/></g>`), // faca: dois cortes
+  svg(dot(2) + `<path d="M-13 -12Q0 -17 13 -12V2Q12 12 0 18Q-12 12 -13 2Z"/>`), // escudo
 ];
 RETICLES.dot = svg('<circle r="3.4" class="rubi"/>');
 RETICLES.holo = svg(`<g class="rubi l"><circle r="24"/>${[0, 90, 180, 270].map(a => `<path d="M0 -24V-30" transform="rotate(${a})"/>`).join('')}</g><circle r="2.4" class="rubi"/>`);

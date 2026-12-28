@@ -37,7 +37,7 @@ export const PECAS = {
 };
 const IDS = Object.keys(PECAS), AUTO = 'dot holo acog silencer brake grip ext rapid', CACA = 'dot holo acog silencer brake grip ext', SNIPER = 'acog zoom silencer ext';
 // o que cabe em cada arma. Quem tem mais de uma saída (Geyser, Pulse e Fizz) não recebe nada no cano; a Geyser só guarda dois tiros, então também não aumenta
-const CABE = { Droplet: 'dot holo silencer brake ext', Squirt: 'dot ext', Geyser: 'dot holo', Brook: AUTO, Drizzle: AUTO, Fizz: 'dot holo ext rapid', Tide: AUTO, Pulse: 'dot holo acog grip ext rapid', Current: AUTO, Rapids: AUTO, Torrent: AUTO, Monsoon: AUTO, Heron: CACA, Crystal: CACA + ' rapid', Hydro: 'dot holo silencer brake grip ext slug', Surge: 'dot holo silencer brake ext slug', Coral: SNIPER, Abyss: SNIPER };
+const CABE = { Droplet: 'dot holo silencer brake ext', Squirt: 'dot ext', Geyser: 'dot holo', Brook: AUTO, Drizzle: AUTO, Fizz: 'dot holo ext rapid', Tide: AUTO, Pulse: 'dot holo acog grip ext rapid', Current: AUTO, Rapids: AUTO, Torrent: AUTO, Monsoon: AUTO, Heron: CACA, Crystal: CACA + ' rapid', Hydro: 'dot holo silencer brake grip ext slug', Surge: 'dot holo silencer brake ext slug', Coral: SNIPER, Abyss: SNIPER, Typhoon: '', Marlin: '', Reef: '' };
 export const pecasDe = i => IDS.filter(p => CABE[WEAPONS[i].nome].split(' ').includes(p));
 // qualquer coisa vinda do disco ou da rede vira uma lista válida: só o que cabe, uma por lugar, até max
 export const limpaLista = (i, l, max = 3) => { const usa = new Set(), c = pecasDe(i); return (Array.isArray(l) ? l : []).filter(p => c.includes(p) && !usa.has(PECAS[p].lugar) && usa.size < max && usa.add(PECAS[p].lugar)); };

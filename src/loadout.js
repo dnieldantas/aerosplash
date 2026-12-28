@@ -75,7 +75,7 @@ export const EQUIPA = { ...LETAIS, ...TATICOS }, TIPOS = Object.keys(EQUIPA); //
 
 // ---------- o que cabe num loadout ----------
 const nomes = c => c.flatMap(daClasse).map(i => WEAPONS[i].nome);
-export const PRIMARIAS = nomes([1, 2, 3, 4, 5, 6]), SECUNDARIAS = nomes([0]), indice = n => WEAPONS.findIndex(w => w.nome === n);
+export const PRIMARIAS = nomes([1, 2, 3, 4, 5, 6]), SECUNDARIAS = nomes([0, 7]), indice = n => WEAPONS.findIndex(w => w.nome === n);
 export const VAGAS = ['a', 'b', 'letal', 'tatico'], pontos = L => PONTOS + VAGAS.filter(v => !L[v]).length, gasto = l => l.reduce((s, p) => s + PERKS[p].custo, 0);
 export const maxPecas = L => L.perks.includes('maispeca') ? 3 : MAX, serveB = L => L.perks.includes('dupla') ? [...SECUNDARIAS, ...PRIMARIAS] : SECUNDARIAS;
 const PADRAO = [
