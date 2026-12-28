@@ -19,13 +19,14 @@ const G = { torso: [torsoG, V(0, .64, 0)], head: [headG, V(0, 1.63, 0)], legL: [
 for (const k in G) setRest(G[k][0], G[k][1]);
 // Gel com luz dinâmica: brilho oval na direção do sol, ciano onde a luz atravessa e sai do outro lado,
 // reflexo ao vivo do cenário (cubo renderizado em volta do jogador), sombras e clarão dos tiros.
-export function gelMaterial(rival = false) { // rival: o mesmo gel em laranja, para ninguém confundir os dois
+// tom: de que cor ficam o corpo, a luz que o atravessa e o brilho, e o tingimento do reflexo. Sem tom, o azul do jogador
+export function gelMaterial(tom = null) {
   const m = new THREE.MeshPhysicalMaterial({ color: 0x0a4cff, roughness: .5, specularIntensity: 0 });
-  m.customProgramCacheKey = () => rival ? 'gel-rival' : 'gel'; // sem isto os dois dividiriam o mesmo programa, e a mesma cor
+  m.customProgramCacheKey = () => tom ? 'gel-tom' : 'gel'; // sem isto os dois dividiriam o mesmo programa
   m.onBeforeCompile = s => {
-    s.uniforms.liveEnv = liveEnv; s.uniforms.sunDir = { value: SUN };
+    s.uniforms.liveEnv = liveEnv; s.uniforms.sunDir = { value: SUN }; if (tom) { s.uniforms.tom = { value: new THREE.Matrix3().set(...[0, 1, 2].flatMap(i => [tom[2][i], tom[1][i], tom[0][i]])) }; s.uniforms.tomR = { value: V(...tom[3]) }; }
     s.vertexShader = 'varying vec3 vWP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
-    s.fragmentShader = 'varying vec3 vWP; uniform samplerCube liveEnv; uniform vec3 sunDir;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+    s.fragmentShader = 'varying vec3 vWP; uniform samplerCube liveEnv; uniform vec3 sunDir;\n' + (tom ? 'uniform mat3 tom; uniform vec3 tomR;\n' : '') + s.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 N=inverseTransformDirection(normal,viewMatrix),Vw=normalize(cameraPosition-vWP),H=normalize(sunDir+Vw); float NV=max(dot(N,Vw),0.),NL=dot(N,sunDir),sh=1.;
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         sh=receiveShadow?getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,.0,3.,vDirectionalShadowCoord[0]):1.;
@@ -33,9 +34,9 @@ export function gelMaterial(rival = false) { // rival: o mesmo gel em laranja, p
       #endif
       vec3 inn=refract(-Vw,N,.72); float through=.75*smoothstep(-.25,.95,-NL)+.7*smoothstep(.35,-.85,N.y)+.6*pow(max(dot(inn,sunDir),0.),4.);
       vec3 amb=textureLod(liveEnv,N,5.).rgb;
-      vec3 c=mix(vec3(.02,.27,.95),vec3(.03,.11,.72),smoothstep(-.1,.9,NL)*.7); c=mix(c,vec3(0.,.88,1.),clamp(through,0.,1.)*mix(.55,1.,sh)); c=mix(c,vec3(.62,.97,1.),smoothstep(.95,1.7,through)*.6*mix(.5,1.,sh)); c*=.74+.4*amb; ${rival ? 'c=c.bgr*vec3(1.,1.15,.8);' : ''}
+      vec3 c=mix(vec3(.02,.27,.95),vec3(.03,.11,.72),smoothstep(-.1,.9,NL)*.7); c=mix(c,vec3(0.,.88,1.),clamp(through,0.,1.)*mix(.55,1.,sh)); c=mix(c,vec3(.62,.97,1.),smoothstep(.95,1.7,through)*.6*mix(.5,1.,sh)); c*=.74+.4*amb; ${tom ? 'c=tom*c;' : ''}
       c+=outgoingLight*.35;
-      vec3 rf=reflect(-Vw,N); float F=.05+.95*pow(1.-NV,4.); c=mix(c,textureLod(liveEnv,rf,.6).rgb${rival ? '*vec3(1.,.72,.42)' : ''},clamp(F*.8+.15,0.,.88));
+      vec3 rf=reflect(-Vw,N); float F=.05+.95*pow(1.-NV,4.); c=mix(c,textureLod(liveEnv,rf,.6).rgb${tom ? '*tomR' : ''},clamp(F*.8+.15,0.,.88));
       c=mix(c,vec3(0.,.05,.55),smoothstep(.42,.2,NV)*smoothstep(.05,.2,NV)*.3); c+=vec3(.45,.8,1.)*smoothstep(.2,.04,NV)*.35;
       float h=dot(N,H); float oval=smoothstep(.93,.965,h)*mix(.35,.9,smoothstep(.93,1.,h)); c=mix(c,vec3(.95,.98,1.),oval*sh); c+=pow(max(h,0.),900.)*5.*sh;
       outgoingLight=c;
