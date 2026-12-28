@@ -15,7 +15,7 @@ import { RETICLES } from './reticles.js';
 import { UI } from './ui/ui.js'; import { Shots } from './shots.js';
 import { WEAPONS, gunIcons, makeGun, updateGun } from './weapons.js';
 import { SUN, colliders, buildWorld, bubbleMaterial, liveEnv, castWorld, groundAt, heightAt, solidAt } from './world.js';
-import { FX, addCrack, crackMaterial, liquidMaterial } from './glass.js'; import { Player } from './player.js'; import { Enemy, spawnPoint, updateFalling } from './enemies.js'; import { Diretor, TYPES, chefeDa, grupoDe, intervaloDe, respiroDe } from './foes.js'; import { Entradas } from './entrada.js'; import { prepara } from './caminho.js'; import { Queda } from './fluid.js'; import { Cao, Chefe, aquece } from './matilha.js'; import { Golfinho, Palco } from './golfinho.js'; import { AVISO, perigoDe } from './perigo.js'; import { BICHOS, aqueceMar } from './mar.js'; import { John, aqueceJohn } from './john.js'; import { Audio } from './audio.js'; import { Duelo, VOLTA } from './duelo.js';
+import { FX, addCrack, crackMaterial, liquidMaterial } from './glass.js'; import { Player } from './player.js'; import { Enemy, spawnPoint, updateFalling } from './enemies.js'; import { Diretor, TYPES, chefeDa, grupoDe, intervaloDe, respiroDe } from './foes.js'; import { Entradas } from './entrada.js'; import { prepara } from './caminho.js'; import { Queda } from './fluid.js'; import { Cao, Chefe, aquece } from './matilha.js'; import { Golfinho, Palco } from './golfinho.js'; import { AVISO, perigoDe } from './perigo.js'; import { BICHOS, aqueceMar } from './mar.js'; import { John, aqueceJohn } from './john.js'; import { Audio } from './audio.js'; import { Duelo, VOLTA, limpaNome } from './duelo.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), powerPreference: 'high-performance' }); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -252,7 +252,7 @@ const say = (t, d = '') => {
 g.aviso = say;
 const cache = {}, set = (id, prop, v) => { if (cache[id + prop] !== v) { cache[id + prop] = v; prop === 't' ? $(id).textContent = v : prop[0] === '-' ? $(id).style.setProperty(prop, v) : $(id).style[prop] = v; } };
 function hud(dt) {
-  if (duelo.on) { set('eu', 't', duelo.eu + ''); set('ele', 't', duelo.ele + ''); set('ping', 't', duelo.ping + ' ms'); }
+  if (duelo.on) { set('eu', 't', duelo.eu + ''); set('ele', 't', duelo.ele + ''); set('ping', 't', duelo.ping + ' ms'); placa(); }
   golpes.update(dt); sayT -= dt; hurtA = Math.max(0, hurtA - dt * 2); if (g.stats.hit) { hitA = 1; set('hit', 'borderColor', g.stats.hit > 1 ? '#ffb02e' : '#baff4a'); g.stats.hit = 0; } hitA = Math.max(0, hitA - dt * 6);
   { const v = P.hp / P.k.vida, on = !P.dead && v <= PERIGO; perigo += ((on ? .75 + .25 * (1 - Math.max(0, v) / PERIGO) : 0) - perigo) * Math.min(1, dt * 5); set('perigo', 'opacity', perigo < .004 ? '0' : perigo.toFixed(3)); if (cache.perigo !== on) { cache.perigo = on; $('vitals').classList.toggle('perigo', on); } }
   if (sayT <= 0 && $('msg').classList.contains('entra')) $('msg').className = 'sai'; set('hurt', 'opacity', hurtA.toFixed(2)); set('hit', 'opacity', hitA.toFixed(2)); set('hit', 'transform', `scale(${(1.25 - hitA * .35).toFixed(2)})`); set('hp', 'width', Math.max(0, P.hp / P.k.vida * 100).toFixed(0) + '%'); set('hpn', 't', Math.max(0, Math.ceil(P.hp)) + ''); set('wt', 'width', P.water.toFixed(0) + '%'); set('wtn', 't', Math.floor(P.water) + ''); if (cache.wavet !== g.wave + '') { const e = $('wave').parentElement; e.classList.remove('pula'); void e.offsetWidth; e.classList.add('pula'); } set('wave', 't', g.wave + ''); { const surfa = P.k.prancha && !P.cansada, k = surfa ? 1 - P.fole : P.soak, sea = P.onWater && P.grounded, t = !sea ? '' : surfa ? k > .7 ? 'Board running out! Get to land' : '' : k > .55 ? k >= 1 ? 'Drowning! Get to land' : 'Sinking! Get to land' : ''; set('boia', 'opacity', k > .02 ? '1' : '0'); $('boia').className = k > .55 ? 'fim' : ''; $('boia').firstElementChild.style.width = ((1 - k) * 100).toFixed(0) + '%'; if (cache.terra !== t) { cache.terra = t; if (t) { $('terra').textContent = t; g.audio.sink(); } $('terra').className = t ? 'v' : ''; } } set('left', 't', g.enemies.length + g.queue.length + ''); set('score', 't', num(g.score)); set('mult', 't', 'x' + mult()); set('fl', 'width', (P.flow * 100).toFixed(0) + '%'); if ($('dashes').childElementCount !== P.k.impulsos) $('dashes').innerHTML = '<i></i>'.repeat(P.k.impulsos); if (P.k.escudo) $('up-escudo')?.classList.toggle('off', P.guard > 0); if (P.k.prancha) $('up-prancha')?.classList.toggle('off', P.cansada); [...$('dashes').querySelectorAll('i')].forEach((e, i) => e.className = i < P.dashes ? '' : 'off');
@@ -267,7 +267,7 @@ async function play() {
   const fresh = g.state !== 'pause' && !duelo.on; if (duelo.on) duelo.entra(); if (fresh) { reset(); aimT = false; ui.flash(); } for (const k in keys) keys[k] = false; for (const k in press) delete press[k]; // Enter que escolheu "Play" não vira tiro
   g.audio.start(); g.audio.quiet(); if (!P.dead) g.state = 'play'; ui.hide(); $('hud').hidden = P.dead; free = false; try { await $('c').requestPointerLock({ unadjustedMovement: true }); } catch { try { await $('c').requestPointerLock(); } catch { free = true; } }
 }
-const num = n => n.toLocaleString('en-US'), ui = new UI(g.audio, (a, x) => ({ play, home: lobby, exit: () => window.close(), criar: () => duelo.rede.cria(), entrar: c => duelo.rede.entra(c), completar: c => duelo.rede.completa(c), desistir: () => duelo.rede.fecha() })[a](x));
+const num = n => n.toLocaleString('en-US'), ui = new UI(g.audio, (a, x) => ({ play, home: lobby, exit: () => window.close(), sala: () => duelo.sala.cria(), entrarSala: c => duelo.sala.entra(c), nome: n => duelo.nome = limpaNome(n) || 'Player', criar: () => duelo.rede.cria(), entrar: c => duelo.rede.entra(c), completar: c => duelo.rede.completa(c), desistir: () => duelo.desiste() })[a](x));
 function lobby() { duelo.sai(); $('hud').classList.remove('duelo'); reset(); g.audio.quiet(); aimT = false; g.state = 'menu'; $('hud').hidden = true; ui.flash(); ui.show('menu'); }
 // morte em câmera lenta: o corpo vira vidro, racha, estoura e a água dele se espalha no chão
 const DIE = { t: 0, gm: null, lm: null, gun: null, crack: 0, broke: false }, dC = V(), dD = V(), dO = V();
@@ -319,15 +319,22 @@ $('sens').value = localStorage.sens || 1; $('cmove').value = localStorage.cmove 
 for (const k in g.audio.vol) { const id = k === 'geral' ? 'vol' : 'vol-' + k, i = $(id); let t; i.value = localStorage[id] ?? g.audio.vol[k]; g.audio.volume(k, +i.value); i.sync(); i.addEventListener('input', () => { g.audio.volume(k, +i.value); localStorage[id] = i.value; clearTimeout(t); t = setTimeout(() => g.audio.amostra(k), 90); }); }
 ui.show('menu');
 // ---------- duelo 1 contra 1 ----------
-const placar = () => [['You', duelo.eu], ['Rival', duelo.ele], ['Ping', duelo.ping + ' ms']];
+const placar = () => [[duelo.nome, duelo.eu], [duelo.dele, duelo.ele], ['Ping', duelo.ping + ' ms']];
 const duelo = new Duelo(g, {
   bolha: pelicula, dispara: b => { if (g.shots.length < NS) { g.shots.push(b); tiros.fired(b); } }, estoura: p => boom(p, true), morre: d => die(d), refaz: () => mend(), aviso: t => say(t),
   estilhaca: (R, d) => { const gm = DIE.rm ||= crackMaterial('#ff9a3c', 7); for (const m of Object.values(R.rig.parts)) m.material = gm; estilhaca(R.rig, R.pos, d); for (const m of Object.values(R.rig.parts)) m.material = R.gel; R.rig.root.visible = false; duelo.som(R.pos, u => u.shatter(), 120); },
   feriu: (n, d) => { hurtA = 1; P.cam.shake = Math.max(P.cam.shake, Math.min(.8, .2 + n / 50)); golpes.add(d, n); if (performance.now() - feriuT > 110) { feriuT = performance.now(); g.audio.hurt(); } },
   renasce: (x, y, z, yaw) => { undie(); P.reset(); P.pos.set(x, y, z); P.yaw = yaw; P.cam.y = y; P.cam.real = undefined; P.cam.sc = 0; P.rig.root.visible = true; drunk = 100; flash.intensity = hurtA = 0; golpes.clear(); g.state = 'play'; for (const k in press) delete press[k]; $('hud').hidden = duelo.menu; $('ups').hidden = false; if (!document.pointerLockElement && !free) pause(); }, // Esc durante a morte solta o mouse
-  ligou: () => { const criou = ui.criou; reset(); for (const o of cures.l) o.on = false; duelo.comeca(criou); $('hud').classList.add('duelo'); ui.flash(); ui.show('duelo', 'Rival connected!'); g.audio.chime(); }, // as cruzes verdes ficam de fora: cada PC as sortearia num lugar
-  caiu: m => { if (!duelo.on) return ui.avisa(m); document.exitPointerLock?.(); lobby(); ui.duelo(true); ui.avisa(m); },
-}); let feriuT = 0;
+  ligou: () => { const criou = ui.criou; reset(); for (const o of cures.l) o.on = false; duelo.comeca(criou); $('hud').classList.add('duelo'); ui.flash(); $('eunome').textContent = duelo.nome; $('elenome').textContent = duelo.dele; ui.show('duelo', 'Connected!'); g.audio.chime(); }, chegou: n => { $('elenome').textContent = n; if (duelo.fora) $('mtitle').textContent = `${n} is here!`; }, fase: f => ui.fase(f), // as cruzes verdes ficam de fora: cada PC as sortearia num lugar
+  caiu: m => { if (!duelo.on) return ui.avisa(m); m = m.replace('Your friend', duelo.dele); document.exitPointerLock?.(); lobby(); ui.duelo(true); ui.avisa(m); },
+}); let feriuT = 0; ui.nome();
+// o nome do rival aparece sobre ele quando a mira passa perto e não há nada na frente
+const plV = V(), plD = V(); let plA = 0;
+function placa() {
+  const R = duelo.rival; plV.copy(R.pos).setY(R.pos.y + 2.25).project(camera); let ve = !R.dead && !P.dead && plV.z < 1 && Math.hypot(plV.x * camera.aspect, plV.y) < .38;
+  if (ve) { plD.copy(R.pos).setY(R.pos.y + 1.2).sub(camera.position); const L = plD.length(); ve = L < 90 && castWorld(camera.position, plD.divideScalar(L), L, 0, .5) >= L - .6; }
+  plA += ((ve ? 1 : 0) - plA) * .2; set('placa', 'opacity', plA < .02 ? '0' : plA.toFixed(2)); if (plA >= .02) { set('placa', 't', duelo.dele); set('placa', 'transform', `translate(${((plV.x * .5 + .5) * innerWidth).toFixed(1)}px,${((.5 - plV.y * .5) * innerHeight).toFixed(1)}px) translate(-50%,-100%)`); }
+}
 
 const scope = new Scope(scene); let aimed = '';
 // retícula: a abertura mostra a dispersão real do tiro naquele zoom (menos na Hydro, cujo desenho é reduzido por `ret` para não cobrir o personagem)

@@ -3,7 +3,7 @@
    Dois canais: "certo" entrega tudo e em ordem (dano, mortes, tiros); "rapido" perde pacotes sem esperar por eles (posições). */
 import { version } from '../package.json';
 
-export const PROTO = version + '/1'; // muda junto com o formato das mensagens: versões diferentes não se conectam
+export const PROTO = version + '/2'; // muda junto com o formato das mensagens: versões diferentes não se conectam
 const MARCA = 'AERO', SALTOS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }]; // servidores públicos que só dizem a cada PC qual é o seu endereço na internet
 const b64 = b => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), de64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 export class ErroRede extends Error {} // mensagem pronta para mostrar ao jogador
@@ -32,7 +32,9 @@ export class Rede {
     this.certo.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (this.pc === pc && m && typeof m.t === 'string') this.ev.certo(m); }; this.rapido.onmessage = e => { if (this.pc === pc && e.data.byteLength % 4 === 0) this.ev.rapido(new Float32Array(e.data)); };
     pc.onconnectionstatechange = () => { if (this.on && pc.connectionState === 'failed') this.cai(pc, 'Connection lost'); }; return pc;
   }
-  async pronto(pc) { if (pc.iceGatheringState !== 'complete') await new Promise(r => { const t = setTimeout(r, 3000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); r(); } }); }); if (this.pc !== pc) erro(''); const d = pc.localDescription; return resume(d.sdp, d.type); }
+  async pronto(pc) { await new Promise(r => { // basta conhecer um endereço da internet; o resto quase sempre é repetição, e esperar por tudo custa segundos
+      if (pc.iceGatheringState === 'complete') return r(); setTimeout(r, 3000); pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && r()); pc.addEventListener('icecandidate', e => { if (e.candidate?.type === 'srflx') setTimeout(r, 150); }); });
+    if (this.pc !== pc) erro(''); const d = pc.localDescription; return resume(d.sdp, d.type); }
   // entre um código e outro passa o tempo de duas pessoas copiando e colando; as tentativas do navegador morrem antes, então os endereços são oferecidos de novo até ligar
   async tenta(pc, cand) { const vai = async () => { for (const c of cand) try { await pc.addIceCandidate(c); } catch { /* endereço que este PC não entende */ } }; await vai(); clearInterval(this.insiste); this.insiste = setInterval(() => { if (this.pc !== pc || this.on) return clearInterval(this.insiste); vai(); }, 4000); }
   async cria() { const pc = this.nova(); await pc.setLocalDescription(await pc.createOffer()); return this.pronto(pc); }

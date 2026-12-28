@@ -1,6 +1,6 @@
 // Menu, configurações e diálogos. Para criar uma barra lateral nova, basta acrescentar uma linha em BARS e tratar a ação em main.js.
-import { Logo } from './logo.js';
-const $ = id => document.getElementById(id), desktop = navigator.userAgent.includes('Electron');
+import { Logo } from './logo.js'; import { limpaCodigo } from '../sala.js';
+const escreve = e => e?.tagName === 'TEXTAREA' || (e?.tagName === 'INPUT' && e.type === 'text'), $ = id => document.getElementById(id), desktop = navigator.userAgent.includes('Electron');
 // quique: cresce, passa do ponto, recua e assenta
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), bounce = e => { if (e?.tagName !== 'BUTTON' || calm.matches) return; e.q?.cancel(); e.q = e.animate({ scale: [1, 1.12, .955, 1.035, .99, 1], offset: [0, .28, .52, .72, .87, 1], easing: 'ease-in-out' }, 520); };
 // destaque por classe: continua visível mesmo com a janela fora de foco
@@ -17,9 +17,9 @@ export class UI {
     this.audio = audio; this.act = act; this.open = true; this.lock = 0; this.pad = [];
     $('bars').onclick = e => { const b = e.target.closest('button'); if (b) this.pick(b.dataset.a); };
     for (const t of document.querySelectorAll('[data-tab]')) t.onclick = () => this.tab(t.dataset.tab);
-    $('setclose').onclick = () => this.settings(false); for (const b of $('duelo').querySelectorAll('[data-d]')) b.onclick = () => this.passo(b.dataset.d); for (const t of $('duelo').querySelectorAll('textarea:not([readonly])')) t.oninput = () => this.codigo(t); $('askno').onclick = () => this.answer(false); $('askyes').onclick = () => this.answer(true);
+    $('setclose').onclick = () => this.settings(false); for (const b of $('duelo').querySelectorAll('[data-d]')) b.onclick = () => this.passo(b.dataset.d); for (const t of $('duelo').querySelectorAll('textarea:not([readonly])')) t.oninput = () => this.codigo(t); $('dnome').value = localStorage.nome || ''; $('dnome').oninput = () => this.nome(); $('dsala').oninput = () => { const c = $('dsala').value = limpaCodigo($('dsala').value); if (c.length === 6) this.entraSala(); else this.avisa(''); }; $('askno').onclick = () => this.answer(false); $('askyes').onclick = () => this.answer(true);
     $('menu').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b && !b.contains(e.relatedTarget) && b.classList.contains('sel')) bounce(b); });
-    this.logo = new Logo($('logo')); $('menu').addEventListener('pointermove', e => { const b = e.target.closest('button,input'); if (b && b !== document.activeElement && !e.buttons && document.activeElement?.tagName !== 'TEXTAREA') mark(b); });
+    this.logo = new Logo($('logo')); $('menu').addEventListener('pointermove', e => { const b = e.target.closest('button,input:not([type=text])'); if (b && b !== document.activeElement && !e.buttons && !escreve(document.activeElement)) mark(b); });
     $('menu').addEventListener('focusin', e => { mark(e.target); this.audio.tick(); }); for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => this.audio.start(), { once: true }); if (desktop) this.audio.start(); // no aplicativo a música do menu já começa sozinha
     addEventListener('keydown', e => this.key(e)); for (const i of $('settings').querySelectorAll('input')) { const f = () => { const v = (i.value - i.min) / (i.max - i.min) * 100; i.style.setProperty('--v', v + '%'); i.nextElementSibling.textContent = i.id === 'sens' ? (+i.value).toFixed(1) : Math.round(i.value * 100) + '%'; }; i.addEventListener('input', f); i.sync = f; }
     const clock = () => { const d = new Date(); $('clock').textContent = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }); $('date').textContent = d.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }); }; clock(); setInterval(clock, 5000);
@@ -42,10 +42,17 @@ export class UI {
   avisa(m, bom = false) { $('dstatus').textContent = m; $('dstatus').className = m ? bom ? 'bom' : 'ruim' : ''; }
   async passo(p) {
     if (p === 'copia1' || p === 'copia2') { const t = $(p === 'copia1' ? 'dconvite' : 'dresposta'); if (!t.value) return; try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); } this.audio.select(); return this.avisa('Copied!', true); }
+    if (p === 'copiasala') { try { await navigator.clipboard.writeText($('dnumero').textContent); this.avisa('Copied!', true); } catch { this.avisa('Could not copy. Read the code to your friend'); } return this.audio.select(); }
+    if (p === 'vaisala') return this.entraSala();
     if (p === 'cola1' || p === 'cola2') { const t = $(p === 'cola1' ? 'dvolta' : 'dcodigo'); try { t.value = await navigator.clipboard.readText(); } catch { t.value = ''; } if (t.value.trim()) return this.codigo(t); t.focus(); return this.avisa('Click the box and press Ctrl+V'); }
-    this.act('desistir'); this.avisa(''); for (const t of $('duelo').querySelectorAll('textarea')) t.value = ''; for (const s of $('duelo').querySelectorAll('.page')) s.hidden = s.id !== 'd-' + p; mark($('d-' + p).querySelector('button'));
+    this.act('desistir'); this.avisa(''); for (const t of $('duelo').querySelectorAll('textarea')) t.value = ''; for (const s of $('duelo').querySelectorAll('.page')) s.hidden = s.id !== 'd-' + p; mark($('d-' + p).querySelector(p === 'entrasala' ? 'input' : 'button'));
+    if (p === 'sala') { this.criou = true; $('dnumero').textContent = '······'; this.avisa('Opening the room...', true); try { const c = await this.act('sala'); $('dnumero').textContent = c; } catch (e) { if (e.message) this.avisa(e.message); } }
+    if (p === 'entrasala') { $('dsala').value = ''; $('dsala').disabled = false; }
     if (p === 'criar') { this.criou = true; this.avisa('Creating the code...', true); try { $('dconvite').value = await this.act('criar'); this.avisa(''); } catch (e) { if (e.message) this.avisa(e.message); } }
   }
+  nome() { localStorage.nome = $('dnome').value; this.act('nome', $('dnome').value); }
+  async entraSala() { const t = $('dsala'), c = limpaCodigo(t.value); if (t.disabled) return; if (c.length < 6) return this.avisa('The code has 6 characters'); this.criou = false; t.disabled = true; this.audio.select(); this.avisa('Looking for the room...', true); try { await this.act('entrarSala', c); } catch (e) { if (!e.message) return; this.avisa(e.name === 'Error' ? e.message : 'Something went wrong. Try again'); t.disabled = false; t.focus(); t.select(); } }
+  fase(f) { const [m, bom] = { pronta: ['Waiting for your friend...', true], achou: ['Friend found! Connecting...', true], fora: ['Could not reach the lobby service. Try the long codes'], travou: ['Your networks blocked the connection. Try another network'] }[f] || ['']; if (!$('duelo').hidden) this.avisa(m, bom); if (f === 'travou') $('dsala').disabled = false; }
   async codigo(t) {
     const c = t.value.trim(); if (!c || t.ocupado) return; t.ocupado = true; this.audio.select();
     try { if (t.id === 'dvolta') { await this.act('completar', c); this.avisa('Connecting...', true); } else { this.criou = false; this.avisa('Creating the reply...', true); $('dresposta').value = await this.act('entrar', c); this.avisa('Send the reply. The match starts when your friend pastes it', true); } }
@@ -55,7 +62,7 @@ export class UI {
   tab(n) { for (const t of document.querySelectorAll('[data-tab]')) { const on = t.dataset.tab === n; t.classList.toggle('on', on); $('t-' + t.dataset.tab).hidden = !on; if (on) mark(t); } }
   ask(text, yes) { $('asktext').textContent = text; this.yes = yes; this.from = document.activeElement; $('ask').hidden = false; mark($('askno')); }
   answer(y) { $('ask').hidden = true; this.audio.select(); if (y) this.yes(); else if (this.from) mark(this.from); }
-  back() { if (!$('ask').hidden) this.answer(false); else if (!$('settings').hidden) this.settings(false); else if (!$('duelo').hidden) $('d-inicio').hidden ? this.passo('inicio') : this.duelo(false); }
+  back() { if (!$('ask').hidden) this.answer(false); else if (!$('settings').hidden) this.settings(false); else if (!$('duelo').hidden) $('d-inicio').hidden ? this.passo($('d-criar').hidden && $('d-entrar').hidden ? 'inicio' : 'longo') : this.duelo(false); }
   move(dx, dy) {
     const s = !$('ask').hidden ? $('ask') : !$('settings').hidden ? $('settings') : !$('duelo').hidden ? $('duelo') : $('bars'), a = document.activeElement, L = [...s.querySelectorAll('button,input')].filter(e => e.offsetParent), i = L.indexOf(a);
     if (i < 0) return L[0] && mark(L[0]); if (s === $('settings') && dx && a.dataset.tab) { const T = [...s.querySelectorAll('[data-tab]')]; return this.tab(T[(T.indexOf(a) + dx + T.length) % T.length].dataset.tab); }
@@ -64,7 +71,7 @@ export class UI {
     const d = s === $('ask') || s === $('duelo') ? dx || dy : dy; if (d) mark(L[(i + d + L.length) % L.length]);
   }
   key(e) {
-    if (!this.open) return; if (e.target.tagName === 'TEXTAREA' && e.code !== 'Escape') return; /* no campo de código as teclas são texto */ const m = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] }[e.code]; if (m) { e.preventDefault(); this.move(...m); }
+    if (!this.open) return; if (escreve(e.target) && !(e.code === 'Escape' || (e.target.tagName === 'INPUT' && /^Arrow(Up|Down)$/.test(e.code)))) { if (/Enter$/.test(e.code) && e.target.id === 'dsala') this.entraSala(); return; } /* nos campos as teclas são texto */ const m = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] }[e.code]; if (m) { e.preventDefault(); this.move(...m); }
     else if (e.code === 'Escape' && !e.repeat) this.back(); else if ((e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') && (e.repeat || performance.now() < this.lock)) e.preventDefault(); // tiro ainda pressionado não escolhe nada
   }
   gamepad() {
