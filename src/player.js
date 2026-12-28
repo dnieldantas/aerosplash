@@ -145,7 +145,11 @@ export class Player {
   get reserva() { return Math.floor(this.water / this.w.agua + 1e-6); }
   enche(n) { n = Math.min(n, this.reserva); this.pente[this.arm] += n; this.water = Math.max(0, this.water - n * this.w.agua); this.regen = Math.max(this.regen, ESPERA_AGUA); return n; }
   cabe(i = this.arm) { return Math.round(this.fichas[i].pente * this.k.pente); }
-  get cheio() { return this.pente[this.arm] / this.cabe() * 100; }
+  // escudo: na mão, à frente e com água, ele para o que vem de até 66° da direção do corpo. Cada ponto de dano parado custa água; sem ela, o resto passa
+  get erguido() { return !!this.w.escudo && !this.dead && this.water >= 1 && this.rig.swap < .35; }
+  tampa(d) { const l = Math.hypot(d.x, d.z); return this.erguido && l > .05 && (-Math.sin(this.yaw) * d.x - Math.cos(this.yaw) * d.z) / l < -.4; }
+  bloqueia(n) { const c = this.w.escudo, p = Math.min(n, this.water / c); this.water -= p * c; this.regen = Math.max(this.regen, ESPERA_AGUA); this.wet = Math.max(this.wet, .75); return n - p; }
+  get cheio() { return this.w.escudo ? this.water : this.pente[this.arm] / this.cabe() * 100; }
   recarrega() { if (this.rec || this.burst || this.pente[this.arm] >= this.cabe() || !this.reserva) return false; const w = this.w; this.rec = { t: 0, d: w.cartucho ? Infinity : w.recarga, n: .4 }; this.g.audio.pente(0, (1 + w.passo) / 2); return true; }
   // a arma desce, enche e volta. Na de cartuchos entra um por vez, até encher ou até você atirar
   recarregando(dt) {

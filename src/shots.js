@@ -16,6 +16,7 @@ const KIND = {
   4: { geo: blob, r: .13, l: .19 }, // bolas de água irregulares: calibre 12
   5: { geo: () => lathe(t => t < .9 ? t / .9 : Math.sqrt(Math.max(0, 1 - ((t - .9) / .1) ** 2))), r: .085, l: 1.9 }, // agulha: os snipers
   6: { geo: () => new THREE.SphereGeometry(1, 16, 12), r: .13, l: .13, bolha: 1 }, // bolha de sabão: Fizz
+  7: { geo: () => mergeGeometries([plain(lathe(t => t < .2 ? .5 + t * 2 : t < .6 ? .9 + .1 * Math.sin((t - .2) / .4 * Math.PI) : .9 * Math.sqrt(Math.max(0, 1 - ((t - .6) / .4) ** 2)), 30, 24)), plain(new THREE.TorusGeometry(1.12, .17, 10, 30).rotateX(Math.PI / 2).translate(0, -.25, 0)), plain(new THREE.TorusGeometry(.9, .13, 10, 30).rotateX(Math.PI / 2).translate(0, -.75, 0))]), r: .13, l: .34 }, // foguete de água: ogiva com dois anéis
   orb: { geo: () => new THREE.SphereGeometry(1, 14, 10) }, // inimigos
 };
 // água com corpo: refrata o cenário, mas mantém a cor da arma e um miolo claro, para se ler contra céu, mar e grama
