@@ -343,7 +343,7 @@ function limpaMapa() { g.enemies = g.enemies.filter(e => e !== duelo.rival); res
 function naSala() { limpaMapa(); $('hud').classList.remove('duelo'); $('hud').hidden = true; g.audio.quiet(); aimT = false; g.state = 'menu'; ui.flash(); }
 const duelo = new Duelo(g, {
   bolha: pelicula, dispara: b => { if (g.shots.length < NS) { g.shots.push(b); tiros.fired(b); } }, estoura: p => boom(p, true), morre: d => die(d), refaz: () => mend(), aviso: t => say(t),
-  estilhaca: (R, d) => { const gm = DIE.rm ||= crackMaterial('#ff9a3c', 7); for (const m of Object.values(R.rig.parts)) m.material = gm; estilhaca(R.rig, R.pos, d); for (const m of Object.values(R.rig.parts)) m.material = R.gel; R.rig.root.visible = false; duelo.som(R.pos, u => u.shatter(), 120); },
+  estilhaca: (R, d) => { const gm = DIE.rm ||= crackMaterial('#ff9a3c', 7); for (const m of Object.values(R.rig.parts)) m.material = gm; R.linha.mostra(0, 0); estilhaca(R.rig, R.pos, d); for (const m of Object.values(R.rig.parts)) m.material = R.gel; R.rig.root.visible = false; duelo.som(R.pos, u => u.shatter(), 120); },
   feriu: (n, d) => { hurtA = 1; P.cam.shake = Math.max(P.cam.shake, Math.min(.8, .2 + n / 50)); golpes.add(d, n); if (performance.now() - feriuT > 110) { feriuT = performance.now(); g.audio.hurt(); } },
   renasce: (x, y, z, yaw) => { undie(); P.reset(); P.pos.set(x, y, z); P.yaw = yaw; P.cam.y = y; P.cam.real = undefined; P.cam.sc = 0; P.rig.root.visible = true; drunk = 100; flash.intensity = hurtA = 0; golpes.clear(); g.state = 'play'; for (const k in press) delete press[k]; $('hud').hidden = duelo.menu; $('ups').hidden = false; if (duelo.etapa === 'jogo' && !document.pointerLockElement && !free) pause(); },
   ligou: () => { const criou = ui.criou; naSala(); duelo.comeca(criou); g.audio.chime(); }, mudou: () => { if (ui.kind === 'sala' || duelo.on) salaUI(); }, fase: f => ui.fase(f),
@@ -356,11 +356,11 @@ const duelo = new Duelo(g, {
   },
 }); let feriuT = 0; ui.nome(); try { duelo.regras = limpaRegras(JSON.parse(localStorage.regras)); } catch { /* fica o padrão */ }
 // o nome do rival aparece sobre ele quando a mira passa perto e não há nada na frente
-const plV = V(), plD = V(); let plA = 0;
+const plV = V(), plD = V(), NOME = [20, 28]; let plA = 0; // metros: até onde o nome aparece inteiro; onde ele some
 function placa() {
   const R = duelo.rival; plV.copy(R.pos).setY(R.pos.y + 2.25).project(camera); let ve = !R.dead && !P.dead && plV.z < 1 && Math.hypot(plV.x * camera.aspect, plV.y) < .38;
-  if (ve) { plD.copy(R.pos).setY(R.pos.y + 1.2).sub(camera.position); const L = plD.length(); ve = L < 90 && castWorld(camera.position, plD.divideScalar(L), L, 0, .5) >= L - .6; }
-  plA += ((ve ? 1 : 0) - plA) * .2; set('placa', 'opacity', plA < .02 ? '0' : plA.toFixed(2)); if (plA >= .02) { set('placa', 't', duelo.dele); set('placa', 'transform', `translate(${((plV.x * .5 + .5) * innerWidth).toFixed(1)}px,${((.5 - plV.y * .5) * innerHeight).toFixed(1)}px) translate(-50%,-100%)`); }
+  let q = 0; if (ve) { plD.copy(R.pos).setY(R.pos.y + 1.2).sub(camera.position); const L = plD.length(); ve = L < NOME[1] && castWorld(camera.position, plD.divideScalar(L), L, 0, .5) >= L - .6; q = 1 - THREE.MathUtils.smoothstep(L, ...NOME); }
+  plA += ((ve ? q : 0) - plA) * .2; set('placa', 'opacity', plA < .02 ? '0' : plA.toFixed(2)); if (plA >= .02) { set('placa', 't', duelo.dele); set('placa', 'transform', `translate(${((plV.x * .5 + .5) * innerWidth).toFixed(1)}px,${((.5 - plV.y * .5) * innerHeight).toFixed(1)}px) translate(-50%,-100%)`); }
 }
 
 const scope = new Scope(scene); let aimed = '';

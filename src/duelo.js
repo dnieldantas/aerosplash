@@ -2,7 +2,7 @@
    Quem atira decide se acertou, pelo que vê na própria tela; quem leva o tiro desconta a vida. Assim a mira não precisa adiantar o atraso
    da internet, e a conta fica igual para os dois lados. O rival entra na lista de inimigos e usa os mesmos tiros, bombas e tanques das hordas. */
 import * as THREE from 'three';
-import { Rig, gelMaterial } from './rig.js';
+import { Rig, contorno, gelMaterial } from './rig.js';
 import { crackMaterial } from './glass.js';
 import { Enemy, limpo } from './enemies.js';
 import { WEAPONS, makeGun, updateGun } from './weapons.js';
@@ -16,13 +16,14 @@ const num = (v, m = 1e4) => Number.isFinite(v) ? clamp(v, -m, m) : 0, vet = (l, 
 export const limpaNome = s => String(s ?? '').normalize('NFC').replace(/[\p{C}\p{Z}:]+/gu, ' ').trim().slice(0, 14).trim();
 // regras que o líder escolhe: kills para vencer e minutos de partida (0: sem limite)
 export const REGRAS = { k: [5, 10, 20, 30], m: [5, 10, 15, 0] }, limpaRegras = r => ({ k: REGRAS.k.includes(r?.k) ? r.k : 10, m: REGRAS.m.includes(r?.m) ? r.m : 10 });
+const PERTO = 14, LONGE = 38; // metros: até onde o contorno do rival aparece inteiro; onde ele some de vez
 const ADEUS = 1.8, FIM = 9; // depois do último ponto: segundos ainda no mapa; segundos até voltar à sala
 const mapa = () => colliders.reduce((s, c) => (s * 31 + Math.round(c.x * 10) * 7 + Math.round(c.z * 10) * 13 + Math.round((c.r || 0) * 10)) % 1e9, colliders.length); // os dois precisam ter o mesmo cenário
 
 class Rival {
   constructor(d) {
     const g = this.g = d.g; this.d = d; this.type = 'rival'; this.T = { nome: 'Rival', pts: 0 }; this.s = 1; this.pos = V(0, -99, 0); this.vel = V(); this.yaw = this.pitch = 0; this.dead = true; this.stun = 0; this.grounded = true; this.vida = -1; this.fotos = []; this.base = Infinity; this.jit = 0; this.espera = .08; this.arm = 2; this.agua = 100; this.jato = null; this.guns = []; this.f = 0;
-    this.gel = gelMaterial(true); this.rig = new Rig(g.scene, { mat: () => this.gel, gun: this.guns[2] = makeGun(2) }); this.rig.root.visible = false; this.bolha = d.bolha(); g.scene.add(this.bolha); this.levou = { n: 0, dir: V(), imp: V() };
+    this.gel = gelMaterial(true); this.rig = new Rig(g.scene, { mat: () => this.gel, gun: this.guns[2] = makeGun(2) }); this.rig.root.visible = false; this.linha = contorno(this.rig, '#ff3d14'); this.bolha = d.bolha(); g.scene.add(this.bolha); this.levou = { n: 0, dir: V(), imp: V() };
   }
   hitTest(p, r) { return this.salvo ? null : Enemy.prototype.hitTest.call(this, p, r); }
   // acerto na minha tela: junta o dano do quadro e manda de uma vez
@@ -47,8 +48,9 @@ class Rival {
     const parede = tem('parede') ? { nx: q[13], nz: q[14] } : null; this.jato = tem('jato') ? (this.jd ||= V()).set(m(16), m(17), m(18)).normalize() : null; if (this.jato) { this.rig.kick = Math.max(this.rig.kick, .4); if ((this.jt = (this.jt || 0) - dt) < 0) { this.jt = .085; this.d.som(P, u => u.noise(1500, .8, .12, .22, 'bandpass', 1100)); } }
     this.rig.update(dt, { pos: (this.rp ||= V()).copy(P).setY(P.y - fundo), vel: this.vel, yaw: this.yaw, pitch: this.pitch, grounded: this.grounded || !!parede, wall: parede, slide: tem('desliza'), surf: tem('mar') && sp > 1, hand: tem('destro') ? 1 : -1, dash: tem('dash'), ready: tem('pronto'), groundY: parede ? null : (x, z) => groundAt(x, z, P.y).h - fundo, onStep: () => this.d.som(P, u => u.step(parede ? 'vidro' : P.y > heightAt(P.x, P.z) + .2 ? 'piso' : 'grama', Math.min(1, sp / 13)), 26) });
     updateGun(this.rig.gun, dt, this.agua, this.rig.lean, this.rig.kick);
+    const o = this.g.lente, D = o.position.distanceTo(a1.copy(P).setY(P.y + 1)), px = 2 * D * Math.tan(o.fov * Math.PI / 360) / innerHeight; this.linha.mostra(.9 * (1 - THREE.MathUtils.smoothstep(D, PERTO, LONGE)), clamp(px * 2.2, .008, .04)); // cerca de 2 pixels em qualquer distância
   }
-  solta() { this.rig.dispose(); this.bolha.removeFromParent(); this.bolha.geometry.dispose(); this.bolha.material.dispose(); this.gel.dispose(); }
+  solta() { this.rig.dispose(); this.bolha.removeFromParent(); this.bolha.geometry.dispose(); this.bolha.material.dispose(); this.gel.dispose(); this.linha.m.dispose(); }
 }
 
 /* Etapas: 'sala' (os dois ligados, o líder escolhe as regras e começa), 'conta' (no mapa, sem andar nem atirar), 'jogo' e 'fim' (placar, e volta à sala).
@@ -82,7 +84,7 @@ export class Duelo {
   desiste() { this.sala.fecha(); this.rede.fecha(); }
   sai() { this.desiste(); if (!this.on) return; this.on = this.menu = false; this.etapa = ''; this.g.enemies = this.g.enemies.filter(e => e !== this.rival); this.rival.solta(); this.rival = null; }
   // na sala o rival fica ao seu lado
-  posa(dt, x, y, z, olho) { const R = this.rival; R.rig.root.visible = true; R.bolha.visible = false; R.pos.set(x, y, z); R.rig.update(dt, { pos: R.pos, vel: a1.set(0, 0, 0), yaw: Math.atan2(x - olho.x, z - olho.z) + .35, pitch: 0, grounded: true, ready: false }); updateGun(R.rig.gun, dt, 82, R.rig.lean, 0); }
+  posa(dt, x, y, z, olho) { const R = this.rival; R.rig.root.visible = true; R.bolha.visible = false; R.linha.mostra(0, 0); R.pos.set(x, y, z); R.rig.update(dt, { pos: R.pos, vel: a1.set(0, 0, 0), yaw: Math.atan2(x - olho.x, z - olho.z) + .35, pitch: 0, grounded: true, ready: false }); updateGun(R.rig.gun, dt, 82, R.rig.lean, 0); }
   // som vindo de um ponto do mapa: mais baixo de longe e do lado certo do ouvido
   som(p, f, alcance = 70) { const d = p.distanceTo(this.g.olho), v = clamp(1 - d / alcance, 0, 1) ** 1.6; if (v < .01) return; a1.copy(p).sub(this.g.olho).normalize(); this.g.audio.longe(v, d < 1 ? 0 : a1.dot(a2.set(1, 0, 0).applyQuaternion(this.g.lente.quaternion)), f); }
   // lugar para nascer: chão limpo, longe do rival e, quando dá, fora da vista dele

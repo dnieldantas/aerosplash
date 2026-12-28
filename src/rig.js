@@ -44,6 +44,15 @@ export function gelMaterial(rival = false) { // rival: o mesmo gel em laranja, p
   return m;
 }
 
+// contorno: uma casca um pouco maior, vista por dentro, que só aparece em volta da silhueta. O cenário continua podendo escondê-la
+export function contorno(rig, cor) {
+  const m = new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { cor: { value: new THREE.Color(cor) }, larg: { value: .015 }, alfa: { value: 0 } },
+    vertexShader: 'uniform float larg; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); p.xyz+=normalize(normalMatrix*normal)*larg; gl_Position=projectionMatrix*p; }',
+    fragmentShader: 'uniform vec3 cor; uniform float alfa; void main(){ gl_FragColor=vec4(cor,alfa);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' });
+  const L = Object.values(rig.parts).map(p => { const c = new THREE.Mesh(p.geometry, m); c.frustumCulled = false; c.visible = false; p.add(c); return c; });
+  return { m, mostra(alfa, larg) { m.uniforms.alfa.value = alfa; m.uniforms.larg.value = larg; for (const c of L) c.visible = alfa > .01; } };
+}
+
 export function makeBlaster(main = 0xffffff, accent = 0x1ba1e8) {
   const g = new THREE.Group(), w = gloss(main), bl = gloss(accent), o = gloss(0xff9a1f), add = (geo, m, x, y, z) => { const k = new THREE.Mesh(geo, m); k.position.set(x, y, z); k.castShadow = true; g.add(k); return k; };
   add(new THREE.CapsuleGeometry(.075, .34, 8, 20).rotateX(Math.PI / 2), w, 0, .04, -.08); add(new THREE.CylinderGeometry(.036, .046, .3, 18).rotateX(Math.PI / 2), bl, 0, .045, -.42);
