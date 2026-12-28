@@ -16,7 +16,7 @@ const KIND = {
   4: { geo: blob, r: .13, l: .19 }, // bolas de água irregulares: calibre 12
   5: { geo: () => lathe(t => t < .9 ? t / .9 : Math.sqrt(Math.max(0, 1 - ((t - .9) / .1) ** 2))), r: .085, l: 1.9 }, // agulha: os snipers
   6: { geo: () => new THREE.SphereGeometry(1, 16, 12), r: .13, l: .13, bolha: 1 }, // bolha de sabão: Fizz
-  orb: { geo: () => new THREE.SphereGeometry(1, 14, 10) }, // inimigos e bomba
+  orb: { geo: () => new THREE.SphereGeometry(1, 14, 10) }, // inimigos
 };
 // água com corpo: refrata o cenário, mas mantém a cor da arma e um miolo claro, para se ler contra céu, mar e grama
 const waterMaterial = () => new THREE.ShaderMaterial({ transparent: true, uniforms: { sun: { value: SUN }, liveEnv },
@@ -44,7 +44,7 @@ export class Shots {
     for (const b of shots) {
       const f = forma(b); if (f === 1) continue; // a Squirt é desenhada como corrente, em stream()
       const kd = K[f] ? f : 'orb', o = K[kd]; if (o.n >= this.N) continue; const sp = b.v.length(); D.copy(b.v).divideScalar(sp || 1); Q.setFromUnitVectors(UP, D); A.copy(b.p); b.a = (b.a || 0) + dt;
-      if (kd === 'orb') S.set(b.r, b.r * (b.foe || b.bomb ? (sp * sp > 3000 ? 9 : 1.1) : 5), b.r);
+      if (kd === 'orb') S.set(b.r, b.r * (b.foe ? (sp * sp > 3000 ? 9 : 1.1) : 5), b.r);
       else if (f === 6) { const z = b.z ||= RR(.55, 1.25), q = 1 + .1 * Math.sin(b.a * 22 + z * 30); S.set(o.r * z * q, o.r * z / q, o.r * z * q); }
       else {
         const w = o.r * (1 + .1 * Math.sin(b.a * 50)), l = f === 3 || f === 4 ? o.l : Math.max(.08, Math.min(o.l, b.p.distanceTo(b.o) / 2)); if (f !== 3 && f !== 4) A.addScaledVector(D, -l); // cresce saindo do cano, em vez de aparecer atrás dele

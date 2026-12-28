@@ -1,4 +1,4 @@
-/* Attachments: peças que se prendem às armas. Cada peça tem um lugar (grupo), um modelo e um efeito na ficha da arma; só cabe uma por lugar e MAX por arma.
+/* Attachments: peças que se prendem às armas. Cada peça tem um lugar (grupo), um modelo e um efeito na ficha da arma; só cabe uma por lugar, e quantas o loadout permitir (MAX, ou 3 com o perk).
    Os modelos usam os encaixes de cada arma (ver Kit) e a cor dela nos detalhes. Para criar outra: uma linha em PECAS e o nome dela em CABE.
    A posição na lista vai pela rede, como um bit: novas entram no fim. */
 import * as THREE from 'three';
@@ -6,7 +6,7 @@ import { Kit, V, lying, mats } from './kit.js';
 import { WEAPONS, makeGun } from './weapons.js';
 import { caixa, luneta } from './arsenal.js';
 
-export const MAX = 2, LUGARES = { mira: 'Sight', cano: 'Barrel', baixo: 'Grip', pente: 'Magazine', tiro: 'Fire' };
+export const MAX = 2, /* por arma; o perk Extra Attachment dá mais uma */ LUGARES = { mira: 'Sight', cano: 'Barrel', baixo: 'Grip', pente: 'Magazine', tiro: 'Fire' };
 const X25 = { fov: 32.4, x: 2.5 }, longe = (w, k) => w.cai = w.cai ? [w.cai[0] * k, w.cai[1] * k, w.cai[2]] : k < 1 ? [30, 70, .7] : null;
 const quadro = (w, h, t, d) => { const s = new THREE.Shape(), q = new THREE.Path(), f = (p, a, b, r) => { p.moveTo(-a + r, -b); p.lineTo(a - r, -b); p.quadraticCurveTo(a, -b, a, -b + r); p.lineTo(a, b - r); p.quadraticCurveTo(a, b, a - r, b); p.lineTo(-a + r, b); p.quadraticCurveTo(-a, b, -a, b - r); p.lineTo(-a, -b + r); p.quadraticCurveTo(-a, -b, -a + r, -b); }; f(s, w, h, .022); f(q, w - t, h - t, .014); s.holes.push(q); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: .005, bevelSize: .004, bevelOffset: -.004, bevelSegments: 3, curveSegments: 8 }).translate(0, 0, -d / 2); };
 const base = (k, m, h = .06) => k.side(m, [[-h, -.012], [-h + .012, .024], [h - .012, .024], [h, -.012]], .056, { b: .014, r: .014 });
@@ -39,8 +39,8 @@ const IDS = Object.keys(PECAS), AUTO = 'dot holo acog silencer brake grip ext ra
 // o que cabe em cada arma. Quem tem mais de uma saída (Geyser, Pulse e Fizz) não recebe nada no cano; a Geyser só guarda dois tiros, então também não aumenta
 const CABE = { Droplet: 'dot holo silencer brake ext', Squirt: 'dot ext', Geyser: 'dot holo', Brook: AUTO, Drizzle: AUTO, Fizz: 'dot holo ext rapid', Tide: AUTO, Pulse: 'dot holo acog grip ext rapid', Current: AUTO, Rapids: AUTO, Torrent: AUTO, Monsoon: AUTO, Heron: CACA, Crystal: CACA + ' rapid', Hydro: 'dot holo silencer brake grip ext slug', Surge: 'dot holo silencer brake ext slug', Coral: SNIPER, Abyss: SNIPER };
 export const pecasDe = i => IDS.filter(p => CABE[WEAPONS[i].nome].split(' ').includes(p));
-// qualquer coisa vinda do disco ou da rede vira uma lista válida: só o que cabe, uma por lugar, até MAX
-export const limpaLista = (i, l) => { const usa = new Set(), c = pecasDe(i); return (Array.isArray(l) ? l : []).filter(p => c.includes(p) && !usa.has(PECAS[p].lugar) && usa.size < MAX && usa.add(PECAS[p].lugar)); };
+// qualquer coisa vinda do disco ou da rede vira uma lista válida: só o que cabe, uma por lugar, até max
+export const limpaLista = (i, l, max = 3) => { const usa = new Set(), c = pecasDe(i); return (Array.isArray(l) ? l : []).filter(p => c.includes(p) && !usa.has(PECAS[p].lugar) && usa.size < max && usa.add(PECAS[p].lugar)); };
 export const limpaPecas = o => Object.fromEntries(WEAPONS.map((w, i) => [w.nome, limpaLista(i, o?.[w.nome])]));
 export const fichaCom = (i, l = []) => { const w = { ...WEAPONS[i] }; for (const p of l) PECAS[p].efeito(w); return w; };
 /* As notas da arma com as peças, de 0 a 100 (a nota da ficha vezes dez), na ordem de WEAPONS, e por último os tiros do pente.

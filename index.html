@@ -11,6 +11,10 @@
 <body>
 <canvas id="c"></canvas>
 <div id="hud" hidden>
+  <div id="bruma"></div>
+  <div id="clarao"></div>
+  <div id="zonzo"></div>
+  <div id="marcas"></div>
   <div id="perigo"></div>
   <div id="dano"></div>
   <div id="cross"></div>
@@ -28,6 +32,7 @@
   <div class="pod" id="flow"><div class="bar blue"><span id="fl"></span></div><b id="mult">x1</b></div>
   <div class="pod" id="boss" hidden><label id="bossn">Glass Giant</label><div class="bar red"><span id="bosshp"></span></div></div>
   <div class="pod" id="arms"></div>
+  <div id="meus"></div>
   <div id="temp"></div>
   <div id="pick"></div>
   <div id="msg"></div>
@@ -65,10 +70,10 @@
       <dt>Click / Enter</dt><dd>Fire</dd>
       <dt>Right click / X</dt><dd>Aim</dd>
       <dt>Arrows</dt><dd>Turn the camera</dd>
-      <dt>1 to 7</dt><dd>Weapon type, again for the next one</dd>
+      <dt>1 / 2</dt><dd>Primary / secondary weapon</dd>
       <dt>Wheel</dt><dd>Switch weapon</dd>
       <dt>R</dt><dd>Reload</dd>
-      <dt>F</dt><dd>Bubble bomb</dd>
+      <dt>F / G</dt><dd>Throw lethal / tactical</dd>
       <dt>Q</dt><dd>Switch gun hand and shoulder</dd>
       <dt>Esc</dt><dd>Pause</dd>
       <dt>F11</dt><dd>Full screen</dd>
@@ -78,9 +83,9 @@
     <header><div class="tabs"><button data-v="cor">Color</button><button data-v="cabeca">Head</button><button data-v="rosto">Face</button><button data-v="costas">Back</button></div><button class="close" id="visclose" aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
     <div id="vgrade"></div><div id="vtinta" hidden><span id="vtom"></span><div id="vtons"></div></div><button id="vsorte">Random</button>
   </section>
-  <section class="panel" id="armaria" hidden aria-label="Weapons">
-    <header><div class="tabs" id="aclasses"></div><button class="close" id="armaclose" aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
-    <div id="alista"></div><div id="aficha"><img id="afoto" alt=""><div id="anotas"></div></div><div id="apecas"></div><p id="atxt"></p>
+  <section class="panel" id="loadout" hidden aria-label="Loadout">
+    <header><button class="close" id="ldvolta" data-f="volta" aria-label="Back"><svg viewBox="0 0 24 24" class="tr"><path d="M15 4l-8 8 8 8"/></svg></button><div class="tabs" id="ldabas"></div><div id="ldpontos"></div><button class="close" id="ldclose" data-f="fecha" aria-label="Close"><svg><use href="#i-close"/></svg></button></header>
+    <div id="ldpag"></div><p id="ldtxt" role="status"></p>
   </section>
   <div id="dgente" hidden></div>
   <section class="panel" id="duelo" hidden aria-label="Versus">

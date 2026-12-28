@@ -47,8 +47,8 @@ O jogo é pesado para a placa de vídeo. Se estiver lento, feche outros programa
 | `Espaço` | Pular; no ar, pula de novo; segurado, plana |
 | `Shift` | Impulso |
 | `C` | Deslizar |
-| `1` a `6` ou roda do mouse | Trocar de arma |
-| `F` | Bomba de bolha |
+| `1` / `2` ou roda do mouse | Arma primária / secundária |
+| `F` / `G` | Jogar o letal / o tático |
 | `Q` | Trocar a arma de mão |
 | `Esc` | Pausar |
 | `F11` | Tela cheia |
@@ -57,23 +57,25 @@ Para **correr na parede**, pule de lado contra ela. Pule de novo para se lançar
 
 ### Armas
 
-Todas já vêm com você.
+Você leva duas, as do seu loadout.
 
-Cada tecla escolhe um tipo; apertar de novo passa para a próxima arma dele.
-
-| | Tipo | Armas |
-| --- | --- | --- |
-| `1` | Pistolas | Droplet, Squirt (jato contínuo), Geyser (dois canos, forte na cabeça) |
-| `2` | Submetralhadoras | Brook (precisa), Drizzle (rápida), Fizz (bolhas) |
-| `3` | Fuzis de assalto | Tide, Pulse (rajadas de três), Current, Rapids |
-| `4` | Metralhadoras leves | Torrent, Monsoon |
-| `5` | Rifles de caça | Heron (ferrolho), Crystal (semiautomático) |
-| `6` | Calibre 12 | Hydro (semiautomática), Surge (de bombear, o maior dano do jogo) |
-| `7` | Snipers | Coral (leve), Abyss (pesado); a roda do mouse muda o zoom |
+| Tipo | Armas |
+| --- | --- |
+| Pistolas | Droplet, Squirt (jato contínuo), Geyser (dois canos, forte na cabeça) |
+| Submetralhadoras | Brook (precisa), Drizzle (rápida), Fizz (bolhas) |
+| Fuzis de assalto | Tide, Pulse (rajadas de três), Current, Rapids |
+| Metralhadoras leves | Torrent, Monsoon |
+| Rifles de caça | Heron (ferrolho), Crystal (semiautomático) |
+| Calibre 12 | Hydro (semiautomática), Surge (de bombear, o maior dano do jogo) |
+| Snipers | Coral (leve), Abyss (pesado); a roda do mouse muda o zoom |
 
 O nível da água no carregador mostra quantos tiros restam. A água do tanque é a munição de todas as armas: `R` recarrega e tira dele a água que cabe nos tiros que faltavam, então armas de mais dano gastam mais. O tanque enche sozinho depois de 2 segundos sem atirar, e bem mais rápido no mar. Quanto mais pesada a arma, mais demora a recarga e mais devagar você corre, desliza e surfa com ela. As notas de cada arma ficam em `WEAPONS`, em `src/weapons.js`.
 
-Em **Weapons**, no menu e na sala do Versus, cada arma recebe até 2 **attachments**, um por lugar: mira (Red Dot, Holographic, ACOG, Variable Zoom), cano (Silencer, Muzzle Brake), empunhadura (Foregrip), carregador (Extended Mag) e tiro (Rapid Fire, Slugs). A tela mostra só o que cabe na arma; as que têm mais de uma saída não recebem peça de cano. Os modelos e os efeitos ficam em `src/attach.js`.
+Em **Loadout**, no menu, na sala do Versus e na pausa da partida, você monta 5 loadouts, que valem na horda e no Versus: arma primária, secundária (pistola), um letal, um tático e perks. Uma troca no meio da partida vale a partir da próxima vida.
+
+- **Attachments:** até 2 por arma, um por lugar: mira (Red Dot, Holographic, ACOG, Variable Zoom), cano (Silencer, Muzzle Brake), empunhadura (Foregrip), carregador (Extended Mag) e tiro (Rapid Fire, Slugs). A tela mostra só o que cabe na arma; as que têm mais de uma saída não recebem peça de cano. Ficam em `src/attach.js`.
+- **Letais:** Bubble Bomb, Frag Grenade, Semtex, Ice Knife e I.E.D. **Táticos:** Flashbang, Concussion, Fog Grenade, Motion Sensor e Trophy System. Cada um tem uma carga, que volta com o tempo (8 segundos na horda, 16 no Versus), e gasta água do tanque.
+- **Perks:** 35, em 7 categorias, com custo de 1 a 4. São 8 pontos, e cada espaço vazio (arma ou equipamento) dá mais um. Os que só fazem sentido contra outros jogadores aparecem como "Versus only". As regras ficam em `src/loadout.js`.
 
 ### Power-ups
 
@@ -145,6 +147,9 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/weapons.js` | ficha das armas (notas, pentes, recarga), modelos antigos e miniaturas |
 | `src/arsenal.js` | modelos das outras armas |
 | `src/attach.js` | attachments: modelos, efeitos e o que cabe em cada arma |
+| `src/loadout.js` | loadouts: letais, táticos, perks, pontos e o que cabe em cada espaço |
+| `src/granadas.js` | letais e táticos: modelos, física e efeitos |
+| `src/ui/icones.js` | desenhos dos perks |
 | `src/visor.js` | mirar em primeira pessoa pelas miras abertas |
 | `src/kit.js` | ferramentas e materiais para montar uma arma |
 | `src/fluid.js` | água que escorre, tanques, jatos, ondulações do mar |

@@ -5,7 +5,7 @@ import { WORLD_R, groundAt } from './world.js';
 
 export const BOLHAS = {
   dobro: { nome: 'Double Damage', txt: 'Your shots and bombs hit twice as hard', cor: ['#ffd0a0', '#ff8a3c', '#f0401c', '#c42410'], luz: [1, .45, .15] },
-  agua: { nome: 'Endless Water', txt: 'Shoot without reloading and throw bombs without using water', cor: ['#c8fbff', '#4fd4fa', '#1191dd', '#0a63b4'], luz: [.2, .8, 1] },
+  agua: { nome: 'Endless Water', txt: 'Shoot without reloading and throw equipment freely', cor: ['#c8fbff', '#4fd4fa', '#1191dd', '#0a63b4'], luz: [.2, .8, 1] },
   akimbo: { nome: 'Akimbo', txt: 'A second gun: 60% damage, no extra ammo', cor: ['#fff6b0', '#ffd83e', '#f5a412', '#dd7f0a'], luz: [1, .8, .15] },
   lento: { nome: 'Slow Tide', txt: 'Enemies and their shots move at half speed', cor: ['#f0d8ff', '#c08cff', '#8648e0', '#5c28b4'], luz: [.7, .4, 1] },
   jetpack: { nome: 'Jetpack', txt: 'Hold Space in the air to fly until the fuel runs out', cor: ['#dcffc0', '#a6ea3e', '#4fb31a', '#33850c'], luz: [.5, 1, .25], dura: 7 }, // combustível, gasto só ao voar (player.js)
