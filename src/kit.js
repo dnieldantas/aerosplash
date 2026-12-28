@@ -21,7 +21,7 @@ export function outline(pts, r, S = new THREE.Shape()) { // polígono de cantos 
 const fina = p => { let A = 0, L = 0; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; A += a[0] * b[1] - b[0] * a[1]; L += Math.hypot(a[0] - b[0], a[1] - b[1]); }); return Math.abs(A) / L; }; // largura média de um perfil
 // encaixes, em [u, v]: trilho (mira), boca (mais o raio do cano; quem tem várias saídas não tem) e baixo (empunhadura)
 // flanco: ponto na lateral do corpo (peças de tiro e garrafa extra); movel: a mira anda com o ferrolho; punho: garrafa extra embaixo do punho
-// cresce: [topo, escala, fundo] do carregador, montado como parte 'pente' (o que estica) e 'base' (a tampa, que só desce)
+// cresce: [topo, escala, fundo, u do eixo, se for um tambor] do carregador, montado como parte 'pente' (o que estica) e 'base' (a tampa, que só desce)
 // parte: nome do pedaço que está sendo montado, para poder tirá-lo depois, como a luneta de um sniper
 export class Kit {
   constructor(o) { this.g = new THREE.Group(); this.by = new Map(); this.parte = ''; this.tanks = []; Object.assign(this, o); }
