@@ -9,6 +9,11 @@ export class Audio {
   }
   // roda f com as saídas trocadas para as do canal; um som chamado por outro fica no canal de quem chamou
   em(canal, f) { if (!this.ch || this.preso) return f(); const { out, echo } = this; this.preso = true; this.out = this.ch[canal].seco; this.echo = this.ch[canal].eco; try { return f(); } finally { this.out = out; this.echo = echo; this.preso = false; } }
+  // som num ponto do mapa: v é o volume pela distância; lado vai de -1 (esquerda) a 1 (direita)
+  longe(v, lado, f) {
+    if (!this.c || this.preso) return; const c = this.c, k = this.ch.inimigos, p = c.createStereoPanner(), g = c.createGain(), e = c.createGain(), { out, echo } = this; g.gain.value = v; e.gain.value = v; p.pan.value = Math.max(-.85, Math.min(.85, lado)); g.connect(p).connect(k.seco); e.connect(k.eco);
+    this.preso = true; this.out = g; this.echo = e; try { f(this); } finally { this.out = out; this.echo = echo; this.preso = false; } setTimeout(() => { p.disconnect(); g.disconnect(); e.disconnect(); }, 4000);
+  }
   start() {
     if (this.c) return this.c.resume();
     const c = this.c = new AudioContext(), M = this.geral = c.createGain(), comp = c.createDynamicsCompressor(); M.connect(comp).connect(c.destination);

@@ -23,6 +23,7 @@
     <div id="dashes"><i></i><i></i></div>
   </div>
   <div class="pod" id="info"><div><small>Wave</small><b id="wave">1</b></div><div><small>Enemies</small><b id="left">0</b></div><div><small>Score</small><b id="score">0</b></div></div>
+  <div class="pod" id="placar"><div><small>You</small><b id="eu">0</b></div><i></i><div><b id="ele">0</b><small>Rival</small></div><em id="ping"></em></div>
   <div class="pod" id="flow"><div class="bar blue"><span id="fl"></span></div><b id="mult">x1</b></div>
   <div class="pod" id="boss" hidden><label id="bossn">Glass Giant</label><div class="bar red"><span id="bosshp"></span></div></div>
   <div class="pod" id="arms"></div>
@@ -69,6 +70,12 @@
       <dt>F11</dt><dd>Full screen</dd>
     </dl>
   </section>
+  <section class="panel" id="duelo" hidden aria-label="Duel 1v1">
+    <div class="page" id="d-inicio"><h2>Duel 1v1</h2><p>Play against a friend over the internet. One of you creates the match, the other joins.</p><div class="lado"><button data-d="criar">Create match</button><button data-d="entrar">Join match</button></div><p class="nota">The codes contain your network address. Only send them to people you trust.</p></div>
+    <div class="page" id="d-criar" hidden><h3><b>1</b>Send this code to your friend</h3><div class="cod"><textarea id="dconvite" readonly spellcheck="false" aria-label="Match code"></textarea><button data-d="copia1">Copy</button></div><h3><b>2</b>Paste the reply they send back</h3><div class="cod"><textarea id="dvolta" spellcheck="false" aria-label="Reply code"></textarea><button data-d="cola1">Paste</button></div><button data-d="inicio">Back</button></div>
+    <div class="page" id="d-entrar" hidden><h3><b>1</b>Paste the code from your friend</h3><div class="cod"><textarea id="dcodigo" spellcheck="false" aria-label="Match code"></textarea><button data-d="cola2">Paste</button></div><h3><b>2</b>Send this reply back</h3><div class="cod"><textarea id="dresposta" readonly spellcheck="false" aria-label="Reply code"></textarea><button data-d="copia2">Copy</button></div><button data-d="inicio">Back</button></div>
+    <p id="dstatus" role="status"></p>
+  </section>
   <footer id="shelf">
     <svg class="curve" viewBox="0 0 1000 100" preserveAspectRatio="none"><path class="fill" d="M0 12H215C300 12 300 50 385 50H615C700 50 700 12 785 12H1000V100H0Z"/><path class="line" d="M0 12H215C300 12 300 50 385 50H615C700 50 700 12 785 12H1000"/></svg>
     <div class="keys"><kbd>&uarr;</kbd><kbd>&darr;</kbd> Move <kbd>Enter</kbd> Select</div>
@@ -80,6 +87,7 @@
 <div id="fade"></div>
 <svg width="0" height="0" style="position:absolute"><defs>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.6c0-1 1-1.5 1.8-1L20 11c.8.5.8 1.500 0 2L8.800 20.400c-.8.5-1.800 0-1.800-1z"/></symbol>
+  <symbol id="i-duelo" viewBox="0 0 24 24"><circle cx="7.200" cy="7" r="3.600"/><path d="M1.200 20.500c0-5 2.300-8 6-8 1.900 0 3.400.8 4.400 2.200-1.300 1.500-2 3.500-2 5.800z"/><circle cx="17" cy="8.500" r="3.200"/><path d="M11.600 20.500c0-4.300 1.900-7 5.400-7s5.400 2.700 5.400 7z"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><path fill-rule="evenodd" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" d="M9.72 4.64L10.15 1.56L13.85 1.56L14.28 4.64L15.59 5.19L18.08 3.31L20.69 5.92L18.81 8.41L19.36 9.72L22.44 10.15L22.44 13.85L19.36 14.28L18.81 15.59L20.69 18.08L18.08 20.69L15.59 18.81L14.28 19.36L13.85 22.44L10.15 22.44L9.72 19.36L8.41 18.81L5.92 20.69L3.31 18.08L5.19 15.59L4.64 14.28L1.56 13.85L1.56 10.15L4.64 9.72L5.19 8.41L3.31 5.92L5.92 3.31L8.41 5.19ZM12 8.3a3.7 3.7 0 100 7.4 3.7 3.7 0 000-7.4z"/></symbol>
   <symbol id="i-exit" viewBox="0 0 24 24"><path d="M12 3.200V11M7.200 6.300a7.800 7.800 0 109.600 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M11 3.400a1.500 1.500 0 012 0l8 7.300c.9.8.3 2.300-.9 2.300H19v6.500a1.500 1.500 0 01-1.500 1.500H14v-5a1 1 0 00-1-1h-2a1 1 0 00-1 1v5H6.500A1.500 1.500 0 015 19.500V13H3.900c-1.200 0-1.800-1.500-.9-2.300z"/></symbol>
