@@ -15,6 +15,7 @@ app.whenReady().then(() => {
   const win = new BrowserWindow({ width: 1280, height: 800, fullscreen: !process.argv.includes('--janela'), backgroundColor: '#7fd0f5', title: 'AeroSplash', autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload.cjs'), autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false, contextIsolation: true, sandbox: true } });
   win.webContents.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'F11') { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); } });
   ipcMain.on('prende', () => win.webContents.executeJavaScript('window.prendeMouse?.()', true)); // true: conta como um clique da pessoa
+  ipcMain.on('cheia', (e, on) => win.setFullScreen(!!on));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.loadURL('jogo://app/index.html');
 });
