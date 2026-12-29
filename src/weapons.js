@@ -71,7 +71,7 @@ const build = [
   },
 ];
 // as classes. A última, Special, só cabe na secundária: lançador, faca e escudo
-export const CLASSES = ['Pistol', 'Submachine gun', 'Assault rifle', 'Light machine gun', 'Hunting rifle', 'Shotgun', 'Sniper rifle', 'Special'];
+export const CLASSES = ['Pistol', 'Submachine gun', 'Assault rifle', 'Light machine gun', 'Marksman rifle', 'Shotgun', 'Sniper rifle', 'Special'];
 /* A ficha. notas, de 0 a 10: dano, cadência, precisão, alcance e mobilidade. Delas saem os números do jogo (ver ficha()), e o que vier escrito
    aqui vale por cima, porque a nota orienta, mas não conta tudo sobre a arma. A nota de dano compara armas da mesma classe.
    Os cinco primeiros usam os modelos deste arquivo; os outros, o de ARSENAL com o mesmo nome. A posição na lista vai pela rede.
