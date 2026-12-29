@@ -4,22 +4,24 @@
 import * as THREE from 'three';
 import { Kit, V, lying, mats } from './kit.js';
 import { WEAPONS, makeGun } from './weapons.js';
-import { caixa, luneta } from './arsenal.js';
+import { caixa, luneta } from './arsenal.js'; import { vidroDe } from './otica.js';
 
 export const MAX = 2, /* por arma; o perk Extra Attachment dá mais uma */ LUGARES = { mira: 'Sight', cano: 'Barrel', baixo: 'Grip', pente: 'Magazine', tiro: 'Fire' };
 const X25 = { fov: 32.4, x: 2.5 }, longe = (w, k) => w.cai = w.cai ? [w.cai[0] * k, w.cai[1] * k, w.cai[2]] : k < 1 ? [30, 70, .7] : null;
 const quadro = (w, h, t, d) => { const s = new THREE.Shape(), q = new THREE.Path(), f = (p, a, b, r) => { p.moveTo(-a + r, -b); p.lineTo(a - r, -b); p.quadraticCurveTo(a, -b, a, -b + r); p.lineTo(a, b - r); p.quadraticCurveTo(a, b, a - r, b); p.lineTo(-a + r, b); p.quadraticCurveTo(-a, b, -a, b - r); p.lineTo(-a, -b + r); p.quadraticCurveTo(-a, -b, -a + r, -b); }; f(s, w, h, .022); f(q, w - t, h - t, .014); s.holes.push(q); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: .005, bevelSize: .004, bevelOffset: -.004, bevelSegments: 3, curveSegments: 8 }).translate(0, 0, -d / 2); };
+// forro de dentro da moldura: uma fita que acompanha o furo, virada para o centro
+const forro = (w, h, d, r = .014) => { const P = [], N = [], U = [], n = 8, c = [[w - r, h - r], [r - w, h - r], [r - w, r - h], [w - r, r - h]], q = []; c.forEach(([x, y], i) => { for (let j = 0; j <= n; j++) { const t = (i + j / n) * Math.PI / 2; q.push([x + Math.cos(t) * r, y + Math.sin(t) * r, -Math.cos(t), -Math.sin(t)]); } }); q.forEach((a, i) => { const b = q[(i + 1) % q.length]; for (const [p, z] of [[a, 1], [b, 1], [b, -1], [a, 1], [b, -1], [a, -1]]) { P.push(p[0], p[1], z * d / 2); N.push(p[2], p[3], 0); U.push(0, 0); } }); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); return g; };
 const base = (k, m, h = .06) => k.side(m, [[-h, -.012], [-h + .012, .024], [h - .012, .024], [h, -.012]], .056, { b: .014, r: .014 });
-let _p; export const ponto = () => _p ||= new THREE.MeshStandardMaterial({ color: 0xff5a4a, emissive: 0xff2a1a, emissiveIntensity: 2.6 });
+let _f; const fosco = () => _f ||= new THREE.MeshStandardMaterial({ color: 0x07090b, roughness: .95, envMapIntensity: .25 }); // tinta preta de dentro das miras: sem ela, a parede reflete e parece um véu
 
 // olho: altura do centro da mira, para as que se olha por dentro (visor.js)
 // monta(k, m, cor, r): r é o raio do cano; efeito(w): muda a cópia da ficha
 export const PECAS = {
   dot: { nome: 'Red Dot', lugar: 'mira', olho: .072, txt: 'Clear red dot, 20% faster to aim', efeito: w => { w.tMira *= .8; w.zoom *= .92; w.reticula = 'dot'; },
-    monta: (k, m, cor) => { base(k, m.dark, .05); k.turn(cor, [[-.032, .036], [-.034, .043], [-.028, .049], [.028, .049], [.034, .043], [.032, .036], [-.032, .036]], .072, 0, 36).tube(m.ice, .038, -.004, .004, .072).put(ponto(), new THREE.SphereGeometry(.0065, 12, 10).translate(0, .072, 0)).put(m.chrome, new THREE.CylinderGeometry(.011, .011, .012, 18).rotateZ(Math.PI / 2).translate(.053, .072, 0)); } },
+    monta: (k, m, cor) => { base(k, m.dark, .05); k.turn(cor, [[-.032, .036], [-.034, .043], [-.028, .049], [.028, .049], [.034, .043], [.032, .036], [-.032, .036]], .072, 0, 36).turn(fosco(), [[.0325, .0354], [-.0325, .0354]], .072, 0, 48).put(vidroDe('dot', .072), new THREE.CircleGeometry(.0356, 48).translate(0, .072, -.012)).put(m.chrome, new THREE.CylinderGeometry(.011, .011, .012, 18).rotateZ(Math.PI / 2).translate(.053, .072, 0)); } },
   holo: { nome: 'Holographic', lugar: 'mira', olho: .082, txt: 'Closer view, 30% steadier aim', efeito: w => { w.zoom *= .8; w.esp = [w.esp[0] * .7, w.esp[1]]; w.reticula = 'holo'; },
-    monta: (k, m, cor) => { base(k, m.dark, .062); k.side(cor, [[-.06, .012], [-.055, .04, .02], [.055, .04, .02], [.06, .012]], .078, { b: .016, r: .015 }).put(cor, quadro(.05, .042, .011, .05).translate(0, .082, -.012)).put(m.ice, new THREE.BoxGeometry(.08, .066, .003).translate(0, .082, -.022)).put(ponto(), new THREE.TorusGeometry(.013, .0022, 8, 24).translate(0, .082, -.02)).put(ponto(), new THREE.SphereGeometry(.0035, 10, 8).translate(0, .082, -.02)); } },
-  acog: { nome: 'ACOG', lugar: 'mira', txt: '2.5× scope', efeito: w => { w.tMira = w.luneta ? w.tMira * .75 : w.tMira + .05; w.luneta = [X25]; },
+    monta: (k, m, cor) => { base(k, m.dark, .062); k.side(cor, [[-.06, .012], [-.055, .04, .02], [.055, .04, .02], [.06, .012]], .078, { b: .016, r: .015 }).put(cor, quadro(.05, .042, .011, .05).translate(0, .082, -.012)).put(fosco(), forro(.0386, .0306, .06).translate(0, .082, -.012)).put(vidroDe('holo', .082), new THREE.PlaneGeometry(.079, .063).translate(0, .082, -.022)); } },
+  acog: { nome: 'ACOG', lugar: 'mira', txt: '2.5× scope', efeito: w => { w.tMira = w.luneta ? w.tMira * .75 : w.tMira + .05; w.luneta = [X25]; w.divisa = 1; },
     monta: (k, m, cor) => { base(k, m.dark, .07); luneta(k, m, m.dark, cor, 0, .08, .24, .036); k.side(m.orange, [[-.04, .108], [-.034, .122], [.034, .122], [.04, .108]], .014, { b: .005, r: .006 }); } },
   zoom: { nome: 'Variable Zoom', lugar: 'mira', txt: '4×, 8× and 12× scope, 10% slower to aim', efeito: w => { w.tMira *= 1.1; w.luneta = [...w.luneta, { fov: 6.93, x: 12 }]; },
     monta: (k, m, cor) => { base(k, m.dark, .12); luneta(k, m, m.pearl, cor, .02, .1, .58, .047); for (let i = 0; i < 3; i++) k.ring(m.yellow, .0375, .0055, -.11 + i * .02, .1); k.turn(m.dark, [[.2, .036], [.205, .044], [.235, .044], [.24, .036]], .1); } },
@@ -66,7 +68,7 @@ export function arma(i, l = []) {
   const lado = s => { const [u, v] = E.flanco; G.updateMatrixWorld(true); raio.set(G.localToWorld(a.set(s, v, -u)), b.set(-s, 0, 0)); const h = raio.intersectObject(G, true)[0]; return h ? G.worldToLocal(a.copy(h.point)).x : s * .06; }; // onde fica a lateral do corpo, medida no próprio modelo
   for (const p of l) {
     const q = PECAS[p];
-    if (q.lugar === 'mira') { G.partes?.luneta?.removeFromParent(); poe(peca(p, cor), E.trilho[0], E.trilho[1], 0, E.movel ? G.slide : G); }
+    if (q.lugar === 'mira') { G.partes?.luneta?.removeFromParent(); G.partes?.ferro?.removeFromParent(); /* a mira de ferro ficaria no meio do vidro */ poe(peca(p, cor), E.trilho[0], E.trilho[1], 0, E.movel ? G.slide : G); }
     else if (q.lugar === 'cano') { const [u, v, r] = E.boca; poe(peca(p, cor, r), u, v); G.muzzle.z -= q.cano; }
     else if (q.lugar === 'baixo') { poe(peca(p, cor), ...E.baixo); G.fore = V(0, E.baixo[1] - .05, -E.baixo[0]); }
     else if (q.lugar === 'tiro') poe(peca(p, cor), ...E.flanco, lado(1) - .004);
