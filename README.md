@@ -53,7 +53,7 @@ O jogo é pesado para a placa de vídeo. Se estiver lento, feche outros programa
 | `Esc` | Pausar |
 | `F11` | Tela cheia |
 
-Para **correr na parede**, pule de lado contra ela. Pule de novo para se lançar para longe. A sensibilidade do mouse e os volumes ficam em **Settings**.
+Para **correr na parede**, pule de lado contra ela. Pule de novo para se lançar para longe. Em **Settings** você muda todas as teclas e botões do controle (até dois por ação), sensibilidade, campo de visão, imagem e volumes.
 
 ### Armas
 
@@ -180,6 +180,8 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/dogs.js` | modelos dos cães |
 | `src/foes.js` | tipos de inimigo, armas deles e montagem das ondas |
 | `src/main.js` | entrada, tiro, ondas, lobby, HUD |
+| `src/comandos.js` | ações, teclas e botões do controle, e o que o jogador trocou |
+| `src/ui/ajustes.js` | páginas de Settings e a edição dos comandos |
 | `src/ui/` | menu, configurações, estilo, logo 3D com água dentro e fonte Michroma (licença OFL 1.1) |
 | `electron/main.cjs` | janela do aplicativo |
 | `tools/logo.html` | gera `assets/logo.png`, `assets/logo.glb` e `build/icon.png` do modelo da logo |
