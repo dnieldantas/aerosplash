@@ -7,19 +7,24 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), bounce = e => { if 
 // destaque por classe: continua visível mesmo com a janela fora de foco
 const mark = e => { if (!e.classList.contains('sel')) { document.querySelector('#menu .sel')?.classList.remove('sel'); e.classList.add('sel'); bounce(e); } if (document.activeElement !== e) e.focus({ preventScroll: true }); e.closest('#setpags') && e.scrollIntoView({ block: 'nearest' }); };
 export const BARS = {
-  menu: [['play', 'Play', 'play'], ['duelo', 'Versus', 'duelo'], ['loadout', 'Loadout', 'armas'], ['visual', 'Customize', 'visual'], ['settings', 'Settings', 'gear'], ['exit', 'Exit', 'exit']],
+  menu: [['jogar', 'Play', 'play'], ['loadout', 'Loadout', 'armas'], ['visual', 'Customize', 'visual'], ['settings', 'Settings', 'gear'], ['exit', 'Exit', 'exit']],
   pause: [['play', 'Resume', 'play'], ['settings', 'Settings', 'gear'], ['leave', 'Main Menu', 'home']],
   sala: [['loadout', 'Loadout', 'armas'], ['visual', 'Customize', 'visual'], ['settings', 'Settings', 'gear'], ['leave', 'Leave Room', 'home']],
   duelo: [['play', 'Resume', 'play'], ['loadout', 'Loadout', 'armas'], ['settings', 'Settings', 'gear'], ['leave', 'Leave Match', 'home']],
   fim: [['volta', 'Back to Lobby', 'duelo'], ['leave', 'Leave Room', 'home']],
   over: [['play', 'Play Again', 'redo'], ['loadout', 'Loadout', 'armas'], ['settings', 'Settings', 'gear'], ['home', 'Main Menu', 'home']],
 };
+/* A escolha do modo: retângulos lado a lado, com um print do jogo no fundo (src/ui/modos). [id, nome, descrição, print] */
+const TELAS = {
+  Play: [['versus', 'Versus', 'Online matches for up to 6 players', 'times'], ['horda', 'Horde', 'Endless waves of glass and a boss every five', 'horda']],
+  Versus: [['livre', MODOS[0], 'Everyone for themselves', 'livre'], ['times', MODOS[1], 'Two teams, one shared score', 'times']],
+};
 export class UI {
   // act(nome): play, leave, home, exit
   constructor(audio, act) {
     this.audio = audio; this.act = act; this.open = true; this.lock = 0; this.pad = []; this.tags = new Map(); // tags: a etiqueta sobre cada boneco da sala, por número
     $('bars').onclick = e => { const b = e.target.closest('button'); if (b) this.pick(b.dataset.a); };
-    $('setclose').onclick = () => this.settings(false); $('visclose').onclick = () => this.visual(false); $('ldclose').onclick = () => this.loadout(false); $('ldvolta').onclick = () => { this.audio.select(); this.ldAbre('main'); }; for (const t of $('visual').querySelectorAll('[data-v]')) t.onclick = () => { this.audio.select(); this.vaba(t.dataset.v); }; $('vsorte').onclick = () => { this.audio.select(); this.act('mudaVisual', this.act('sorteia')); this.vgrade(); }; for (const b of $('duelo').querySelectorAll('[data-d]')) b.onclick = () => this.passo(b.dataset.d); for (const t of $('duelo').querySelectorAll('textarea:not([readonly])')) t.oninput = () => this.codigo(t); $('dnome').value = localStorage.nome || ''; $('dnome').oninput = () => this.nome(); $('dsala').oninput = () => { const c = $('dsala').value = limpaCodigo($('dsala').value); if (c.length === 6) this.procura(c); else { this.vi = null; $('dachou').hidden = true; this.act('desistir'); this.avisa(''); } }; $('askno').onclick = () => this.answer(false); $('askyes').onclick = () => this.answer(true);
+    $('mvolta').onclick = () => this.back(); $('mlista').onclick = e => { const b = e.target.closest('button'); if (b) this.modo(b.dataset.m); }; $('setclose').onclick = () => this.settings(false); $('visclose').onclick = () => this.visual(false); $('ldclose').onclick = () => this.loadout(false); $('ldvolta').onclick = () => { this.audio.select(); this.ldAbre('main'); }; for (const t of $('visual').querySelectorAll('[data-v]')) t.onclick = () => { this.audio.select(); this.vaba(t.dataset.v); }; $('vsorte').onclick = () => { this.audio.select(); this.act('mudaVisual', this.act('sorteia')); this.vgrade(); }; for (const b of $('duelo').querySelectorAll('[data-d]')) b.onclick = () => this.passo(b.dataset.d); for (const t of $('duelo').querySelectorAll('textarea:not([readonly])')) t.oninput = () => this.codigo(t); $('dnome').value = localStorage.nome || ''; $('dnome').oninput = () => this.nome(); $('dsala').oninput = () => { const c = $('dsala').value = limpaCodigo($('dsala').value); if (c.length === 6) this.procura(c); else { this.vi = null; $('dachou').hidden = true; this.act('desistir'); this.avisa(''); } }; $('askno').onclick = () => this.answer(false); $('askyes').onclick = () => this.answer(true);
     $('menu').addEventListener('pointerover', e => { const b = e.target.closest('button'); if (b && !b.contains(e.relatedTarget) && b.classList.contains('sel')) bounce(b); });
     this.logo = new Logo($('logo')); $('menu').addEventListener('pointermove', e => { const b = e.target.closest('button,input:not([type=text])'); if (b && b !== document.activeElement && !e.buttons && !escreve(document.activeElement)) mark(b); });
     $('menu').addEventListener('focusin', e => { mark(e.target); this.audio.tick(); }); for (const k of ['pointerdown', 'keydown']) addEventListener(k, () => this.audio.start(), { once: true }); if (desktop) this.audio.start(); // no aplicativo a música do menu já começa sozinha
@@ -27,7 +32,7 @@ export class UI {
     const clock = () => { const d = new Date(); $('clock').textContent = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false }); $('date').textContent = d.toLocaleDateString('en-US', { weekday: 'short', month: 'numeric', day: 'numeric' }); }; clock(); setInterval(clock, 5000);
   }
   show(kind, title = '', stats = null) {
-    this.open = true; this.kind = kind; this.lock = performance.now() + (kind === 'over' ? 600 : 150); $('menu').hidden = false; $('menu').className = kind; $('results').classList.remove('tabela'); const casa = kind === 'menu' || kind === 'sala'; $('logo').hidden = !casa; casa ? this.logo.start() : this.logo.on = false; $('mtitle').hidden = casa; $('mtitle').textContent = title; $('ask').hidden = $('settings').hidden = $('visual').hidden = $('loadout').hidden = $('duelo').hidden = $('dgente').hidden = true; $('menu').classList.remove('set', 'prova');
+    this.open = true; this.kind = kind; this.lock = performance.now() + (kind === 'over' ? 600 : 150); $('menu').hidden = false; $('menu').className = kind; $('results').classList.remove('tabela'); const casa = kind === 'menu' || kind === 'sala'; $('logo').hidden = !casa; casa ? this.logo.start() : this.logo.on = false; $('mtitle').hidden = casa; $('mtitle').textContent = title; $('ask').hidden = $('settings').hidden = $('visual').hidden = $('loadout').hidden = $('duelo').hidden = $('modos').hidden = $('dgente').hidden = true; $('menu').classList.remove('set', 'prova');
     $('bars').innerHTML = BARS[kind].filter(b => b[0] !== 'exit' || desktop).map(([a, t, i], n) => `<button data-a="${a}" id="b-${a}" style="--n:${n}"><i><svg><use href="#i-${i}"/></svg></i><span>${t}</span></button>`).join('');
     this.stats = stats; $('results').hidden = !stats; if (stats?.[0]?.nome !== undefined) this.tabela($('results'), stats); else $('results').innerHTML = (stats || []).map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join(''); $('best').textContent = (+localStorage.best || 0).toLocaleString('en-US');
     mark($('bars').firstElementChild);
@@ -36,11 +41,21 @@ export class UI {
   // clarão branco entre telas
   flash() { const f = $('fade'); f.className = ''; void f.offsetWidth; f.className = 'go'; }
   pick(a) {
-    if (performance.now() < this.lock) return; if (a === 'settings') return this.settings($('settings').hidden); if (a === 'visual') return this.visual(true); if (a === 'loadout') return this.loadout(true); if (a === 'duelo') return this.duelo($('duelo').hidden); this.audio.select();
+    if (performance.now() < this.lock) return; if (a === 'settings') return this.settings($('settings').hidden); if (a === 'visual') return this.visual(true); if (a === 'loadout') return this.loadout(true); if (a === 'jogar') { this.audio.select(); if (!$('duelo').hidden) { this.act('desistir'); $('duelo').hidden = true; } $('menu').classList.remove('set'); return this.modos('Play'); } this.audio.select();
     if (a === 'leave') return this.kind === 'sala' && !this.cheia ? this.act('home') : this.ask({ sala: 'Leave the room?', duelo: this.criou ? 'Leave the match? It will end for everyone.' : 'Leave the match?', fim: 'Leave the room?' }[this.kind] || 'Return to the main menu? Your current run will be lost.', () => this.act('home')); if (a === 'exit') return this.ask('Exit AeroSplash?', () => this.act('exit')); this.act(a);
   }
+  // ---------- escolha do modo ----------
+  // tela: 'Play', 'Versus' ou nada (fecha); em: o retângulo que começa escolhido
+  modos(tela, em) {
+    this.tela = tela; $('modos').hidden = !tela; $('menu').classList.toggle('modos', !!tela); if (!tela) return mark($('b-jogar')); $('mnome').textContent = tela;
+    $('mlista').replaceChildren(...TELAS[tela].map(([id, nome, txt, img], i) => { const b = document.createElement('button'); b.dataset.m = id; b.style.setProperty('--n', i); b.innerHTML = `<i class="m-${img}"></i><span><b>${nome}</b><small>${txt}</small></span>`; return b; })); mark($('mlista').querySelector(`[data-m=${em || TELAS[tela][0][0]}]`));
+  }
+  modo(id) {
+    if (performance.now() < this.lock) return; this.audio.select(); if (id === 'horda') return this.act('play'); if (id === 'versus') return this.modos('Versus');
+    this.eq = +(id === 'times'); $('modos').hidden = true; $('menu').classList.remove('modos'); $('dtitulo').textContent = MODOS[this.eq]; this.duelo(true);
+  }
   // ---------- duelo: troca de códigos ----------
-  duelo(on) { this.audio.select(); if (on) { $('settings').hidden = true; this.passo('inicio'); } else this.act('desistir'); $('duelo').hidden = !on; $('menu').classList.toggle('set', on); if (!on) mark($('b-duelo')); }
+  duelo(on) { if (on) { $('settings').hidden = true; this.passo('inicio'); } else this.act('desistir'); $('duelo').hidden = !on; $('menu').classList.toggle('set', on); if (!on) { this.audio.select(); this.modos('Versus', this.eq ? 'times' : 'livre'); } }
   avisa(m, bom = false) { $('dstatus').textContent = m; $('dstatus').className = m ? bom ? 'bom' : 'ruim' : ''; }
   async passo(p) {
     if (p === 'copia1' || p === 'copia2') { const t = $(p === 'copia1' ? 'dconvite' : 'dresposta'); if (!t.value) return; try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); } this.audio.select(); return this.avisa('Copied!', true); }
@@ -49,10 +64,10 @@ export class UI {
     if (p === 'cola1' || p === 'cola2') { const t = $(p === 'cola1' ? 'dvolta' : 'dcodigo'); try { t.value = await navigator.clipboard.readText(); } catch { t.value = ''; } if (t.value.trim()) return this.codigo(t); t.focus(); return this.avisa('Click the box and press Ctrl+V'); }
     this.act('desistir'); this.avisa(''); for (const t of $('duelo').querySelectorAll('textarea')) t.value = ''; for (const s of $('duelo').querySelectorAll('.page')) s.hidden = s.id !== 'd-' + p; mark($('d-' + p).querySelector(p === 'entrasala' ? 'input' : 'button'));
     if (p === 'entrasala') { $('dsala').value = ''; $('dsala').disabled = false; $('dachou').hidden = true; this.vi = null; }
-    if (p === 'criar' || p === 'entrar') this.sigla = ''; if (p === 'criar') { this.criou = true; this.avisa('Creating the code...', true); try { $('dconvite').value = await this.act('criar'); this.avisa(''); } catch (e) { if (e.message) this.avisa(e.message); } }
+    if (p === 'criar' || p === 'entrar') this.sigla = ''; if (p === 'criar') { this.criou = true; this.avisa('Creating the code...', true); try { $('dconvite').value = await this.act('criar', this.eq); this.avisa(''); } catch (e) { if (e.message) this.avisa(e.message); } }
   }
   // a sala: quem cria já entra nela e espera; quem chega vê as regras, marca que está pronto e espera o líder
-  async abreSala() { this.criou = true; this.sigla = ''; this.avisa('Opening the room...', true); try { this.sigla = await this.act('sala'); $('dnumero').textContent = this.sigla; } catch (e) { if (e.message) this.avisa(e.message); } }
+  async abreSala() { this.criou = true; this.sigla = ''; this.avisa('Opening the room...', true); try { this.sigla = await this.act('sala', this.eq); $('dnumero').textContent = this.sigla; } catch (e) { if (e.message) this.avisa(e.message); } }
   sala({ lider, regras, prontos, aceito, gente, cheios }) {
     const nova = this.kind !== 'sala' || !this.open, chegou = gente.length > 1; if (nova) { this.show('sala'); $('duelo').hidden = false; $('menu').classList.add('set'); for (const s of $('duelo').querySelectorAll('.page')) s.hidden = s.id !== 'd-sala'; } this.cheia = chegou;
     $('dsigla').hidden = !this.sigla && !(lider && this.criou && !chegou); $('dnumero').textContent = this.sigla || '······';
@@ -152,7 +167,7 @@ export class UI {
   tab(n) { for (const t of $('settings').querySelectorAll('[data-tab]')) { const on = t.dataset.tab === n; t.classList.toggle('on', on); $('t-' + t.dataset.tab).hidden = !on; if (on) mark(t); } this.ajustes.fecha(); this.ajustes.aba = n; $('cheia')?.sync(); /* o F11 também muda a tela cheia */ $('setpags').scrollTop = 0; this.ajustes.diz(); }
   ask(text, yes) { $('asktext').textContent = text; this.yes = yes; this.from = document.activeElement; $('ask').hidden = false; mark($('askno')); }
   answer(y) { $('ask').hidden = true; this.audio.select(); if (y) this.yes(); else if (this.from) mark(this.from); }
-  back() { if (!$('ask').hidden) this.answer(false); else if (!$('settings').hidden) this.settings(false); else if (!$('visual').hidden) this.visual(false); else if (!$('loadout').hidden) { if (this.lp === 'main') this.loadout(false); else $('ldvolta').click(); } else if (this.kind === 'sala') this.pick('leave'); else if (!$('duelo').hidden) $('d-inicio').hidden ? this.passo($('d-criar').hidden && $('d-entrar').hidden ? 'inicio' : 'longo') : this.duelo(false); }
+  back() { if (!$('ask').hidden) this.answer(false); else if (!$('settings').hidden) this.settings(false); else if (!$('visual').hidden) this.visual(false); else if (!$('loadout').hidden) { if (this.lp === 'main') this.loadout(false); else $('ldvolta').click(); } else if (this.kind === 'sala') this.pick('leave'); else if (!$('duelo').hidden) $('d-inicio').hidden ? this.passo($('d-criar').hidden && $('d-entrar').hidden ? 'inicio' : 'longo') : this.duelo(false); else if (!$('modos').hidden) this.tela === 'Versus' ? this.modos('Play', 'versus') : (this.audio.select(), this.modos()); }
   move(dx, dy) {
     const grade = [$('visual'), $('loadout'), $('settings')].find(e => !e.hidden), foco = document.activeElement; if ($('ask').hidden && grade === $('settings') && dx) { // nas configurações, os lados mudam a página ou o valor
       if (foco.dataset.tab) { const T = [...grade.querySelectorAll('[data-tab]')]; return this.tab(T[(T.indexOf(foco) + dx + T.length) % T.length].dataset.tab); } if (foco.passa) { this.audio.tick(); return foco.passa(dx); }
@@ -161,9 +176,9 @@ export class UI {
     if ($('ask').hidden && grade) { // grade: vai ao botão mais próximo naquela direção
       const c = e => { const q = e.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]; }, L = [...grade.querySelectorAll('button,input')].filter(e => e.offsetParent), a = document.activeElement; if (!L.includes(a)) return mark(L[0]); const [x, y] = c(a); let m = null, mn = 1e9; for (const e of L) { const [X, Y] = c(e), f = (X - x) * dx + (Y - y) * dy, l = Math.abs((X - x) * dy) + Math.abs((Y - y) * dx); if (e !== a && f > 6 && f + l * 2.5 < mn && !(dx && l > 20)) { mn = f + l * 2.5; m = e; } } return m && mark(m);
     }
-    const s = !$('ask').hidden ? $('ask') : !$('duelo').hidden ? $('duelo') : $('bars'), a = document.activeElement, L = [...s.querySelectorAll('button,input'), ...(this.kind === 'sala' && s === $('duelo') ? $('bars').children : [])].filter(e => e.offsetParent && !e.disabled), i = L.indexOf(a);
+    const s = !$('ask').hidden ? $('ask') : !$('duelo').hidden ? $('duelo') : !$('modos').hidden ? $('mlista') : $('bars'), a = document.activeElement, L = [...s.querySelectorAll('button,input'), ...(this.kind === 'sala' && s === $('duelo') ? $('bars').children : [])].filter(e => e.offsetParent && !e.disabled), i = L.indexOf(a);
     if (i < 0) return L[0] && mark(L[0]);
-    const d = s === $('ask') || s === $('duelo') ? dx || dy : dy; if (d) mark(L[(i + d + L.length) % L.length]);
+    const d = s === $('ask') || s === $('duelo') || s === $('mlista') ? dx || dy : dy; if (d) mark(L[(i + d + L.length) % L.length]);
   }
   key(e) {
     if (!this.open) return; if (escreve(e.target) && !(e.code === 'Escape' || (e.target.tagName === 'INPUT' && /^Arrow(Up|Down)$/.test(e.code)))) { if (/Enter$/.test(e.code) && e.target.id === 'dsala') this.entraSala(); return; } /* nos campos as teclas são texto */ const m = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] }[e.code]; if (m) { e.preventDefault(); this.move(...m); }
