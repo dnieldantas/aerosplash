@@ -11,6 +11,7 @@ export const BARS = {
   pause: [['play', 'Resume', 'play'], ['settings', 'Settings', 'gear'], ['leave', 'Main Menu', 'home']],
   sala: [['loadout', 'Loadout', 'armas'], ['visual', 'Customize', 'visual'], ['settings', 'Settings', 'gear'], ['leave', 'Leave Room', 'home']],
   duelo: [['play', 'Resume', 'play'], ['loadout', 'Loadout', 'armas'], ['settings', 'Settings', 'gear'], ['leave', 'Leave Match', 'home']],
+  solo: [['play', 'Resume', 'play'], ['volta', 'Back to Lobby', 'duelo'], ['loadout', 'Loadout', 'armas'], ['settings', 'Settings', 'gear']],
   fim: [['volta', 'Back to Lobby', 'duelo'], ['leave', 'Leave Room', 'home']],
   over: [['play', 'Play Again', 'redo'], ['loadout', 'Loadout', 'armas'], ['settings', 'Settings', 'gear'], ['home', 'Main Menu', 'home']],
 };
@@ -42,7 +43,7 @@ export class UI {
   flash() { const f = $('fade'); f.className = ''; void f.offsetWidth; f.className = 'go'; }
   pick(a) {
     if (performance.now() < this.lock) return; if (a === 'settings') return this.settings($('settings').hidden); if (a === 'visual') return this.visual(true); if (a === 'loadout') return this.loadout(true); if (a === 'jogar') { this.audio.select(); if (!$('duelo').hidden) { this.act('desistir'); $('duelo').hidden = true; } $('menu').classList.remove('set'); return this.modos('Play'); } this.audio.select();
-    if (a === 'leave') return this.kind === 'sala' && !this.cheia ? this.act('home') : this.ask({ sala: 'Leave the room?', duelo: this.criou ? 'Leave the match? It will end for everyone.' : 'Leave the match?', fim: 'Leave the room?' }[this.kind] || 'Return to the main menu? Your current run will be lost.', () => this.act('home')); if (a === 'exit') return this.ask('Exit AeroSplash?', () => this.act('exit')); this.act(a);
+    if (a === 'leave') return this.kind === 'sala' && !this.cheia ? this.act('home') : this.ask({ sala: 'Leave the room?', duelo: this.criou ? 'Leave the match? It will end for everyone.' : 'Leave the match?', fim: 'Leave the room?', solo: 'Leave the room?' }[this.kind] || 'Return to the main menu? Your current run will be lost.', () => this.act('home')); if (a === 'exit') return this.ask('Exit AeroSplash?', () => this.act('exit')); this.act(a);
   }
   // ---------- escolha do modo ----------
   // tela: 'Play', 'Versus' ou nada (fecha); em: o retângulo que começa escolhido
@@ -74,7 +75,7 @@ export class UI {
     this.tags.clear(); $('dgente').hidden = !$('settings').hidden || !$('visual').hidden || !$('loadout').hidden; $('dquantos').textContent = `${gente.length} of 6 players`; $('dmodo').textContent = MODOS[regras.eq]; $('dtroca').hidden = !regras.eq; $('dmapas').hidden ||= false; if (!$('dmapas').childElementCount) $('dmapas').innerHTML = '<span>Map</span>' + NOMES.map((n, i) => `<button data-r="mp:${i}">${n}</button>`).join('');
     $('dgente').replaceChildren(...gente.map(x => { const d = document.createElement('div'), b = document.createElement('b'), t = document.createElement('small'); d.style.setProperty('--c', x.cor); d.className = x.eu ? 'eu' : ''; b.textContent = x.nome; t.textContent = x.lider ? 'Host' : x.aceito ? 'Ready' : 'Not ready'; if (x.aceito && !x.lider) t.className = 'sim'; d.append(b, t); this.tags.set(x.id, d); return d; }));
     for (const b of $('d-sala').querySelectorAll('[data-r]')) { const [k, v] = b.dataset.r.split(':'); b.classList.toggle('on', regras[k] === +v); b.disabled = !lider; b.onclick = () => { this.audio.select(); this.act('regra', { [k]: +v }); }; }
-    $('dcomeca').hidden = !lider; $('dcomeca').disabled = !prontos; $('dpronto').hidden = lider; $('dpronto').textContent = aceito ? 'Cancel ready' : 'Ready'; $('dpronto').classList.toggle('ja', aceito); const falta = gente.filter(x => !x.lider && !x.aceito);
+    $('dcomeca').hidden = !lider; $('dcomeca').disabled = !prontos; $('dcomeca').textContent = chegou ? 'Start match' : 'Explore map'; $('dpronto').hidden = lider; $('dpronto').textContent = aceito ? 'Cancel ready' : 'Ready'; $('dpronto').classList.toggle('ja', aceito); const falta = gente.filter(x => !x.lider && !x.aceito);
     if (chegou && !cheios) this.avisa('Each team needs at least one player'); else if (chegou) this.avisa(lider ? falta.length ? `Waiting for ${falta.length > 2 ? falta.length + ' players' : falta.map(x => x.nome).join(' and ')} to be ready...` : '' : aceito ? falta.length ? 'Waiting for the others...' : `Waiting for ${gente[0].nome} to start...` : '', true); else if (!nova && lider && this.sigla) this.avisa('Tell your friends the code', true);
     if ($('settings').hidden && $('visual').hidden && $('loadout').hidden && $('ask').hidden) { if (nova) mark(lider ? $('bars').firstElementChild : $('dpronto')); else if (lider && prontos && !$('duelo').contains(document.activeElement)) mark($('dcomeca')); }
   }

@@ -82,7 +82,7 @@ export class Duelo {
   aliados(a, b) { return !!this.regras.eq && !!a && !!b && a.time === b.time; } get inimigos() { return this.rivais.filter(R => !R.aliado); }
   doTime(t) { return [...this.gente.values()].filter(j => j.time === t); } soma(t) { return this.doTime(t).reduce((n, j) => n + j.k, 0); }
   get cheios() { return !this.regras.eq || TIMES.every(t => this.doTime(t).length); } // nenhum time vazio
-  get prontos() { return this.gente.size > 1 && this.cheios && this.outros.every(j => j.aceito); } get chegou() { return this.gente.size > 1; }
+  get prontos() { return this.gente.size === 1 || this.cheios && this.outros.every(j => j.aceito); } get chegou() { return this.gente.size > 1; }
   mudou() { if (this.on && this.etapa === 'sala') this.h.mudou(); }
   // ---------- quem está na sala ----------
   // o cartão da sala, antes de entrar: o que veio da rede passa pela mesma limpeza do resto
@@ -118,13 +118,14 @@ export class Duelo {
   aceita(v) { if (!this.on || this.lider || this.etapa !== 'sala') return; this.eu.aceito = v; this.malha.manda({ t: 'k', v: v ? 1 : 0 }, 0); this.mudou(); }
   inicia() { if (!this.on || !this.lider || !this.prontos || this.etapa !== 'sala') return; const o = [...this.gente.keys()].sort(() => Math.random() - .5); if (this.regras.eq) o.sort((a, b) => this.gente.get(a).time - this.gente.get(b).time); /* cada time começa junto, num lado da praça */ this.malha.manda({ t: 's', ...this.regras, o }); this.comecou(o); }
   comecou(o) {
-    Object.assign(this, { etapa: 'conta', relogio: CONTA, tanqueT: TANQUES, resta: this.regras.m * 60, menu: false, envio: 0, golpe: null }); for (const j of this.gente.values()) { j.k = j.d = 0; j.aceito = false; }
+    Object.assign(this, { so: this.gente.size === 1, etapa: 'conta', relogio: CONTA, tanqueT: TANQUES, resta: this.regras.m * 60, menu: false, envio: 0, golpe: null }); for (const j of this.gente.values()) { j.k = j.d = 0; j.aceito = false; }
     for (const R of this.rivais) { R.fila.length = R.fotos.length = 0; R.fim = R.vida; R.dead = true; R.rig.root.visible = R.bolha.visible = false; R.jato = null; R.levou.n = R.levou.esc = 0; R.levou.imp.set(0, 0, 0); }
     this.vaga = Math.max(0, o.indexOf(this.malha.eu)) / Math.max(1, o.length) * 6.283; this.prepara(); this.nasce(true);
   }
   encerra() { if (this.etapa !== 'jogo') return; this.etapa = 'fim'; this.relogio = FIM; this.visto = false; if (this.lider) this.malha.manda({ t: 'f', g: [...this.gente.values()].map(j => [j.id, j.k, j.d]) }); this.acabou(); }
-  volta() { if (this.etapa !== 'fim') return; this.etapa = 'sala'; this.menu = false; this.voltou(); }
-  confere() { if (this.lider && this.etapa === 'jogo' && ((this.regras.eq ? !this.cheios || TIMES.some(t => this.soma(t) >= this.regras.k) : [...this.gente.values()].some(j => j.k >= this.regras.k)) || (this.regras.m && this.resta <= 0))) this.encerra(); }
+  get limite() { return this.so ? 0 : this.regras.m; } // minutos de partida; sozinho, para conhecer o mapa, não há fim
+  volta() { if (this.etapa !== 'fim' && !this.so) return; this.etapa = 'sala'; this.menu = false; this.voltou(); }
+  confere() { if (this.lider && !this.so && this.etapa === 'jogo' && ((this.regras.eq ? !this.cheios || TIMES.some(t => this.soma(t) >= this.regras.k) : [...this.gente.values()].some(j => j.k >= this.regras.k)) || (this.regras.m && this.resta <= 0))) this.encerra(); }
   // lugar na tabela; empatados dividem o mesmo
   get lugarFinal() {
     if (this.regras.eq) { const t = this.eu.time, a = this.soma(t), b = this.soma(1 - t), so = !this.doTime(1 - t).length; return { n: so || a >= b ? 1 : 2, empate: !so && a === b }; }
@@ -135,7 +136,7 @@ export class Duelo {
     if ((this.pingT -= dt) < 0) { this.pingT = 1; this.malha.manda({ t: 'p', k: this.hora }); }
     if (this.morto > 0) this.morto -= dt;
     if (this.etapa === 'conta') { if ((this.relogio -= dt) <= 0) { this.etapa = 'jogo'; this.salvo = PROTEGE; this.valendo(); } }
-    else if (this.etapa === 'jogo') { if (this.lider && (this.tanqueT -= dt) < 0) { this.tanqueT = TANQUES; this.malha.manda({ t: 'n' }); this.refaz(); } if (this.regras.m) this.resta = Math.max(0, this.resta - dt); this.confere(); }
+    else if (this.etapa === 'jogo') { if (this.lider && (this.tanqueT -= dt) < 0) { this.tanqueT = TANQUES; this.malha.manda({ t: 'n' }); this.refaz(); } if (this.limite) this.resta = Math.max(0, this.resta - dt); this.confere(); }
     else if (this.etapa === 'fim') { this.relogio -= dt; if (!this.visto && this.relogio < FIM - ADEUS) { this.visto = true; this.resultado(); } else if (this.relogio <= 0) this.volta(); }
   }
   desiste() { this.sala.fecha(); this.malha.fecha(); }
