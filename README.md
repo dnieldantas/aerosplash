@@ -72,6 +72,8 @@ Você leva duas, as do seu loadout.
 
 O nível da água no carregador mostra quantos tiros restam. A água do tanque é a munição de todas as armas: `R` recarrega e tira dele a água que cabe nos tiros que faltavam, então armas de mais dano gastam mais. O tanque enche sozinho depois de 2 segundos sem atirar, e bem mais rápido no mar. Quanto mais pesada a arma, mais demora a recarga e mais devagar você corre, desliza e surfa com ela. A faca não gasta água; o escudo gasta a do tanque a cada golpe que para, e sem ela deixa de proteger. As notas de cada arma ficam em `WEAPONS`, em `src/weapons.js`.
 
+**Play** abre a escolha do modo: **Horde** ou **Versus**, e no Versus **Free for All** ou **Team Deathmatch** (dois times, placar somado, sem fogo amigo). O minimapa mostra os aliados sempre e os rivais só quando atiram sem silenciador.
+
 Em **Loadout**, no menu, na sala do Versus e na pausa da partida, você monta 5 loadouts, que valem na horda e no Versus: arma primária, secundária (pistola, lançador, faca ou escudo), um letal, um tático e perks. Uma troca no meio da partida vale a partir da próxima vida.
 
 - **Attachments:** até 2 por arma, um por lugar: mira (Red Dot, Holographic, ACOG, Variable Zoom), cano (Silencer, Muzzle Brake), empunhadura (Foregrip), carregador (Extended Mag) e tiro (Rapid Fire, Slugs). A tela mostra só o que cabe na arma; as que têm mais de uma saída não recebem peça de cano. Ficam em `src/attach.js`.
