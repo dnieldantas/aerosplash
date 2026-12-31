@@ -74,6 +74,12 @@ O nível da água no carregador mostra quantos tiros restam. A água do tanque �
 
 **Play** abre a escolha do modo: **Horde** ou **Versus**, e no Versus **Free for All** ou **Team Deathmatch** (dois times, placar somado, sem fogo amigo). O minimapa mostra os aliados sempre e os rivais só quando atiram sem silenciador.
 
+O líder da sala também escolhe o mapa. Além do **Garden**, o Versus tem três arenas simétricas, sem vantagem para nenhum lado, todas com torres de água, água para recarregar o tanque, bolhas de pulo e cruzes de vida, que voltam 20 segundos depois de apanhadas:
+
+- **Twin Villas:** duas casas com terraço, frente a frente, e uma praça no meio. A menor e mais corrida.
+- **Marina Club:** três rotas em volta de um pavilhão elevado, com piscinas e quadras.
+- **Canal Market:** um canal cruzado por três pontes, com feira, salões e uma linha longa para sniper.
+
 Em **Loadout**, no menu, na sala do Versus e na pausa da partida, você monta 5 loadouts, que valem na horda e no Versus: arma primária, secundária (pistola, lançador, faca ou escudo), um letal, um tático e perks. Uma troca no meio da partida vale a partir da próxima vida.
 
 - **Attachments:** até 2 por arma, um por lugar: mira (Red Dot, Holographic, ACOG, Variable Zoom), cano (Silencer, Muzzle Brake), empunhadura (Foregrip), carregador (Extended Mag) e tiro (Rapid Fire, Slugs). A tela mostra só o que cabe na arma; as que têm mais de uma saída não recebem peça de cano. Ficam em `src/attach.js`.
@@ -183,7 +189,8 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/foes.js` | tipos de inimigo, armas deles e montagem das ondas |
 | `src/main.js` | entrada, tiro, ondas, lobby, HUD |
 | `src/comandos.js` | ações, teclas e botões do controle, e o que o jogador trocou |
-| `src/mapa.js` | minimapa: o jardim visto de cima e quem aparece nele |
+| `src/mapa.js` | minimapa: o mapa visto de cima e quem aparece nele |
+| `src/arena.js` | arenas do Versus: as peças de construção e os três mapas |
 | `src/ui/ajustes.js` | páginas de Settings e a edição dos comandos |
 | `src/ui/` | menu, configurações, estilo, logo 3D com água dentro e fonte Michroma (licença OFL 1.1) |
 | `electron/main.cjs` | janela do aplicativo |

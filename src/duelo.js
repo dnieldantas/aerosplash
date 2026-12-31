@@ -6,7 +6,7 @@ import { Rig, contorno } from './rig.js'; import { CORES, PADRAO, despe, gelDe, 
 import { crackMaterial } from './glass.js';
 import { Enemy, limpo } from './enemies.js';
 import { WEAPONS, makeGun, updateGun } from './weapons.js'; import { arma as comPecas, deBits, paraBits } from './attach.js';
-import { LETAIS, bitsDe, temBit } from './loadout.js'; import { colliders, groundAt, heightAt, solidAt } from './world.js';
+import { LETAIS, bitsDe, temBit } from './loadout.js'; import { colliders, emArena, groundAt, heightAt, solidAt } from './world.js'; import { ARENAS } from './arena.js';
 import { Malha, VAGAS } from './malha.js'; import { Sala } from './sala.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, a1 = V(), a2 = V(), agora = () => performance.now() / 1000, giro = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -16,12 +16,12 @@ const TAXA = 1 / 40, CAMPOS = 20, PRACA = 30, BIT = { chao: 1, desliza: 2, mar: 
 const num = (v, m = 1e4) => Number.isFinite(v) ? clamp(v, -m, m) : 0, vet = (l, m) => Array.isArray(l) ? V(num(l[0], m), num(l[1], m), num(l[2], m)) : V(), r3 = v => [v.x, v.y, v.z].map(k => Math.round(k * 1000) / 1000);
 export const limpaNome = s => String(s ?? '').normalize('NFC').replace(/[\p{C}\p{Z}:]+/gu, ' ').trim().slice(0, 14).trim();
 // regras que o líder escolhe: em times (1) ou todos contra todos (0); kills para vencer, somadas no time; e minutos de partida (0: sem limite)
-export const TIMES = [0, 1], /* a cor de cada time, em CORES */ MODOS = ['Free for All', 'Team Deathmatch'], REGRAS = { k: [5, 10, 20, 30], m: [5, 10, 15, 0] }, limpaRegras = r => ({ eq: r?.eq === 1 ? 1 : 0, k: REGRAS.k.includes(r?.k) ? r.k : 10, m: REGRAS.m.includes(r?.m) ? r.m : 10 });
+export const TIMES = [0, 1], /* a cor de cada time, em CORES */ MODOS = ['Free for All', 'Team Deathmatch'], REGRAS = { k: [5, 10, 20, 30], m: [5, 10, 15, 0] }, limpaRegras = r => ({ mp: ARENAS.length > r?.mp && r.mp > 0 ? r.mp | 0 : 0, eq: r?.eq === 1 ? 1 : 0, k: REGRAS.k.includes(r?.k) ? r.k : 10, m: REGRAS.m.includes(r?.m) ? r.m : 10 });
 const corCerta = (c, id) => Number.isInteger(c) && CORES[c] ? c : id;
 const PERTO = 14, LONGE = 38; // metros: até onde o contorno do rival aparece inteiro; onde ele some de vez
 const TANQUES = 25; // segundos entre uma volta e outra dos tanques quebrados, na mesma hora para todos
 const ADEUS = 1.8, FIM = 9; // depois do último ponto: segundos ainda no mapa; segundos até voltar à sala
-const mapa = () => colliders.reduce((s, c) => (s * 31 + Math.round(c.x * 10) * 7 + Math.round(c.z * 10) * 13 + Math.round((c.r || 0) * 10)) % 1e9, colliders.length); // os dois precisam ter o mesmo cenário
+let digital; const mapa = () => digital ??= colliders.reduce((s, c) => (s * 31 + Math.round(c.x * 10) * 7 + Math.round(c.z * 10) * 13 + Math.round((c.r || 0) * 10)) % 1e9, colliders.length); // os dois precisam ter o mesmo cenário
 
 class Rival {
   constructor(d, j) {
@@ -73,7 +73,7 @@ class Rival {
 export class Duelo {
   // h: o que a partida empresta. bolha(), dispara(tiro), estilhaca(rival, dir), granada(rival, mensagem, vet), aparou(rival ou null se foi o seu escudo, dano, ponto, dir), estourou(rival, ponto) e abateu(ponto) do foguete, foi(rival), morre(dir), feriu(n, dir, semDirecao), vesteEu(), renasce(x, y, z, yaw), refaz(), aviso(t), ligou(), mudou(), prepara(), valendo(), matou(quem ou null, arma, quem morreu), saiu(jogador), acabou(), resultado(), voltou(), fase(f), caiu(motivo)
   constructor(g, h) {
-    this.g = g; this.h = h; for (const k in h) if (k !== 'mudou') this[k] = h[k]; this.on = this.menu = this.eco = false; this.pacote = new Float32Array(CAMPOS); this.nome = 'Player'; this.visual = PADRAO; this.etapa = ''; this.regras = limpaRegras(); this.gente = new Map();
+    this.g = g; this.h = h; mapa(); /* a impressão digital do cenário é sempre a do jardim */ for (const k in h) if (k !== 'mudou') this[k] = h[k]; this.on = this.menu = this.eco = false; this.pacote = new Float32Array(CAMPOS); this.nome = 'Player'; this.visual = PADRAO; this.etapa = ''; this.regras = limpaRegras(); this.gente = new Map();
     this.malha = new Malha({ aberta: () => { this.sala.fecha(); this.malha.manda({ t: 'oi', mapa: mapa(), nome: this.nome, v: this.visual }, 0); }, veio() {}, saiu: id => this.perdeu(id), certo: (de, m) => this.ouve(de, m), rapido: (de, a) => this.on && this.gente.get(de)?.rival?.chega(a), caiu: m => this.caiu(m), pode: () => this.on && this.etapa !== 'sala' ? 'jogo' : '' });
     this.sala = new Sala(this.malha, f => this.fase(f), () => ({ nome: this.eu?.nome || this.nome, g: this.gente.size, ...this.regras, e: this.etapa === 'sala' ? 0 : 1 }));
   }
@@ -147,24 +147,28 @@ export class Duelo {
   // quanto de longe se vê o contorno e o nome de um rival: Incog encurta, Keen Eye alonga
   nitido(R) { return (R.perk('incognito') ? .28 : 1) * (this.g.player.perk('olhos') ? 2 : 1); }
   // no começo, todos em roda, à mesma distância uns dos outros
-  roda() { for (let i = 0; i < 80; i++) { const a = this.vaga + Math.sin(i * 2.4) * i * .006, r = PRACA + Math.cos(i * 2.4) * i * .25, x = Math.sin(a) * r, z = Math.cos(a) * r; if (heightAt(x, z) >= 1 && limpo(x, z, 1.4)) return [x, z]; } return [Math.sin(this.vaga) * PRACA, Math.cos(this.vaga) * PRACA]; }
+  roda() {
+    const N = ARENAS[this.regras.mp]?.nasce; if (N) { const L = this.regras.eq ? this.doTime(this.eu.time) : [...this.gente.values()], i = Math.max(0, L.sort((a, b) => a.id - b.id).indexOf(this.eu)); return this.regras.eq ? N[this.eu.time][i % N[0].length] : N[i % 2][(i >> 1) % N[0].length]; } // arena: cada um no seu lugar marcado
+    for (let i = 0; i < 80; i++) { const a = this.vaga + Math.sin(i * 2.4) * i * .006, r = PRACA + Math.cos(i * 2.4) * i * .25, x = Math.sin(a) * r, z = Math.cos(a) * r; if (heightAt(x, z) >= 1 && limpo(x, z, 1.4)) return [x, z]; } return [Math.sin(this.vaga) * PRACA, Math.cos(this.vaga) * PRACA];
+  }
   // lugar para renascer: chão limpo, longe dos rivais e, quando dá, fora da vista deles
   lugar() {
     const L = this.inimigos.filter(R => !R.dead); let m = null, mn = -1e9;
-    for (let i = 0; i < 160; i++) {
-      const a = Math.random() * 6.283, r = 16 + Math.random() * 38, x = Math.cos(a) * r, z = Math.sin(a) * r; if (heightAt(x, z) < 1 || !limpo(x, z, 1.4)) continue; const y = heightAt(x, z) + 1.4; let n = Math.random() * 6, perto = 60;
+    const F = ARENAS[this.regras.mp]?.nasce?.flat(); for (let i = 0; i < (F ? F.length : 160); i++) {
+      const a = Math.random() * 6.283, r = 16 + Math.random() * 38, [x, z] = F ? F[i] : [Math.cos(a) * r, Math.sin(a) * r]; if (!F && (heightAt(x, z) < 1 || !limpo(x, z, 1.4))) continue; const y = heightAt(x, z) + 1.4; let n = Math.random() * 6, perto = 60;
       for (const { pos: q } of L) { const d = Math.hypot(x - q.x, z - q.z); perto = Math.min(perto, d); if (d < 60) { let ve = true; for (let k = 1; k < 24 && ve; k++) if (solidAt(x + (q.x - x) * k / 24, y + (q.y + 1.4 - y) * k / 24, z + (q.z - z) * k / 24)) ve = false; if (ve) n -= 18; } }
       n += Math.min(perto, 42) - (perto < 22 ? 60 : 0); if (n > mn) { mn = n; m = [x, z]; }
     }
     return m || this.roda();
   }
-  nasce(primeiro) { const [x, z] = primeiro ? this.roda() : this.lugar(), R = primeiro ? null : this.inimigos.filter(R => !R.dead).sort((a, b) => Math.hypot(a.pos.x - x, a.pos.z - z) - Math.hypot(b.pos.x - x, b.pos.z - z))[0]; this.vida++; this.morto = 0; this.salvo = this.etapa === 'conta' ? Infinity : PROTEGE; this.ferido = -99; this.golpe = null; this.renasce(x, groundAt(x, z, 60).h, z, Math.atan2(x - (R?.pos.x || 0), z - (R?.pos.z || 0))); }
+  nasce(primeiro) { const [x, z] = primeiro ? this.roda() : this.lugar(), R = primeiro ? null : this.inimigos.filter(R => !R.dead).sort((a, b) => Math.hypot(a.pos.x - x, a.pos.z - z) - Math.hypot(b.pos.x - x, b.pos.z - z))[0]; this.vida++; this.morto = 0; this.salvo = this.etapa === 'conta' ? Infinity : PROTEGE; this.ferido = -99; this.golpe = null; this.renasce(x, groundAt(x, z, emArena() ? heightAt(x, z) + 1 : 60).h, z, Math.atan2(x - (R?.pos.x || 0), z - (R?.pos.z || 0))); }
   // ---------- o que chega dos outros PCs ----------
   ouve(de, m) {
     if (this.lider && m.t === 'oi') { if (m.mapa !== mapa()) return this.conta(); if (!this.on) { this.ligou(); this.comeca(); } /* códigos longos: a sala nasce quando alguém chega */ if (this.gente.has(de)) return; { const v = limpaVisual(m.v); this.poe(de, this.livre(limpaNome(m.nome) || 'Player', de), false, v, v.cor ?? this.vaga1()); } this.conta(); this.g.audio.chime(); return this.mudou(); }
     if (!this.lider && de === 0 && m.t === 'l') return this.lista(m); const j = this.gente.get(de), R = j?.rival, P = this.g.player; if (!this.on || !R) return;
     if (m.t === 'v' && this.lider) { if (this.etapa === 'sala') { j.visual = limpaVisual(m.v); this.conta(); this.mudou(); R.veste(); } }
     else if (m.t === 'k' && this.lider) { j.aceito = !!m.v; if (m.v && this.etapa === 'sala') this.g.audio.full(); this.conta(); this.mudou(); }
+    else if (m.t === 'cu') this.pegou(m.i | 0);
     else if (m.t === 'tm' && this.lider) { if (this.etapa === 'sala' && this.regras.eq) this.mudaTime(j); }
     else if (m.t === 's' && !this.lider && de === 0 && Array.isArray(m.o)) { this.regras = limpaRegras(m); this.comecou(m.o); }
     else if (m.t === 'f' && !this.lider && de === 0 && Array.isArray(m.g)) { for (const x of m.g) { const q = this.gente.get(x?.[0]); if (q) { q.k = num(x[1], 999) | 0; q.d = num(x[2], 999) | 0; } } this.encerra(); }

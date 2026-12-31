@@ -7,8 +7,9 @@ import { colliders, glass, gloss, groundAt, heightAt, pads, rel, solidAt } from 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 export const CURA = 25, ATIVAS = 3, FOLEGO = 15; // quanto cura; quantas por onda; o mínimo que volta ao fim de cada onda
 export class Pickups {
-  constructor(scene, N = 11) {
-    let sd = 4177; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; this.l = [];
+  // pontos: lugares marcados de uma arena, [x, y, z]; sem eles, sorteia N no jardim
+  constructor(scene, pontos = null, N = pontos ? 0 : 11) {
+    let sd = 4177; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647; this.l = (pontos || []).map(([x, y, z]) => ({ x, y, z, on: false, k: 1 }));
     for (let t = 0; t < 6000 && this.l.length < N; t++) {
       const a = rnd() * 6.283, d = 17 + rnd() * 46, x = Math.cos(a) * d, z = Math.sin(a) * d, y = heightAt(x, z); if (y < 1 || solidAt(x, y + 1, z, .9) || groundAt(x, z, y + 1).h > y + .05) continue;
       if (Math.abs(heightAt(x + 1, z) - heightAt(x - 1, z)) + Math.abs(heightAt(x, z + 1) - heightAt(x, z - 1)) > .8 || this.l.some(o => Math.hypot(o.x - x, o.z - z) < 17) || pads.some(o => Math.hypot(o.x - x, o.z - z) < 5)) continue;
@@ -18,8 +19,9 @@ export class Pickups {
     this.cross = inst(mergeGeometries([new RoundedBoxGeometry(.2, .6, .2, 4, .07), new RoundedBoxGeometry(.6, .2, .2, 4, .07)]), green); this.cross.castShadow = true;
     this.orb = inst(new THREE.SphereGeometry(.52, 32, 22), glass(0xd4ffe0, .13), 3); this.base = inst(new THREE.CylinderGeometry(.55, .75, .22, 40), gloss(0xf4f6fa)); this.trim = inst(new THREE.TorusGeometry(.6, .045, 8, 40).rotateX(Math.PI / 2), gloss(0x8be02c, { emissive: 0x4a9a00, emissiveIntensity: .5 }));
     this.beam = inst(new THREE.CylinderGeometry(.34, .5, 9, 24, 1, true).translate(0, 4.5, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { k: { value: .3 } }, vertexShader: 'varying float h; varying vec3 n,v; void main(){ h=uv.y; vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); n=normalize(mat3(modelMatrix)*normal); v=normalize(cameraPosition-w.xyz); gl_Position=projectionMatrix*viewMatrix*w; }', fragmentShader: 'varying float h; varying vec3 n,v; uniform float k; void main(){ gl_FragColor=vec4(vec3(.45,1.,.3)*pow(1.-h,1.6)*pow(abs(dot(normalize(n),normalize(v))),1.5)*k,1.); }' }), 4); this.beam.layers.set(1); this.time = 0;
-    this.l.forEach((o, i) => { this.base.setMatrixAt(i, M.makeTranslation(o.x, o.y + .06, o.z)); this.trim.setMatrixAt(i, M.makeTranslation(o.x, o.y + .13, o.z)); }); this.reset();
+    this.l.forEach((o, i) => { this.base.setMatrixAt(i, M.makeTranslation(o.x, o.y + .06, o.z)); this.trim.setMatrixAt(i, M.makeTranslation(o.x, o.y + .13, o.z)); }); this.reset(); this.partes = [this.cross, this.orb, this.base, this.trim, this.beam];
   }
+  mostra(on) { for (const p of this.partes) p.visible = on; }
   // três cruzes por onda: a apanhada só volta na próxima, em outra base; a que sobrou continua onde estava
   reset() { for (const o of this.l) o.on = o.usada = false; this.repoe(); }
   repoe() { for (let n = this.l.filter(o => o.on).length; n < ATIVAS; n++) { const l = this.l.filter(o => !o.on && !o.usada); if (!l.length) break; l[Math.random() * l.length | 0].on = true; } for (const o of this.l) o.usada = false; }

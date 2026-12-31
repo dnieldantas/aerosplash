@@ -1,18 +1,19 @@
 // Fluidos: água que escorre no chão, líquido dentro dos tanques, jatos e ondulações do mar.
 import * as THREE from 'three';
-import { NOISE, SUN, colliders, heightAt, liveEnv, nt, uTime } from './world.js';
+import { NOISE, SUN, colliders, heightAt, liveEnv, nt, rel, uTime } from './world.js';
 
 const mod = (a, n) => ((a % n) + n) % n, floatTex = (d, w, h, f, wrap) => { const t = new THREE.DataTexture(d, w, h, f, THREE.FloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
 
 // leito do chão: terreno, pisos baixos e obstáculos altos (parede)
+const cobre = (c, x, z) => { if ((x - c.x) ** 2 + (z - c.z) ** 2 > c.r * c.r) return false; if (!c.q) return true; const o = rel(c, x, z); return o.dx * o.dx + o.dz * o.dz <= c.t * c.t; };
 function bedAt(x, z) {
   const h0 = heightAt(x, z); let h = Math.max(0, h0);
-  for (const c of colliders) { if (c.off || c.w) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > c.r * c.r) continue; if (c.s) { if (Math.abs(c.y - h0) < 1) return [h0 + 4, 1, Math.max(0, h0)]; } else if (c.y0 <= h0 + .6) { if (c.y1 > h0 + 1.6) return [h0 + 4, 1, Math.max(0, h0)]; h = Math.max(h, c.y1); } }
+  for (const c of colliders) { if (c.off || c.w || !cobre(c, x, z)) continue; if (c.s) { if (Math.abs(c.y - h0) < 1) return [h0 + 4, 1, Math.max(0, h0)]; } else if (c.y0 <= h0 + .6) { if (c.y1 > h0 + 1.6) return [h0 + 4, 1, Math.max(0, h0)]; h = Math.max(h, c.y1); } }
   return [h, h0 < -.05 && h <= 0 ? 2 : 0]; // [altura, tipo, chão desenhado]; tipo 1 parede, 2 mar ou beira de plataforma
 }
 // leito de uma plataforma na altura y; passando da beira, a água cai e some
 function bedAlto(x, z, y) {
-  let h = -1; for (const c of colliders) { if (c.off || c.w) continue; const dx = x - c.x, dz = z - c.z; if (dx * dx + dz * dz > c.r * c.r) continue; if (c.s) { if (Math.abs(c.y - y) < 1) return [y + 4, 1, y]; } else if (c.y0 <= y + .6) { if (c.y1 > y + 1.6) return [y + 4, 1, y]; if (c.y1 > y - 1.2) h = Math.max(h, c.y1); } }
+  let h = -1; for (const c of colliders) { if (c.off || c.w || !cobre(c, x, z)) continue; if (c.s) { if (Math.abs(c.y - y) < 1) return [y + 4, 1, y]; } else if (c.y0 <= y + .6) { if (c.y1 > y + 1.6) return [y + 4, 1, y]; if (c.y1 > y - 1.2) h = Math.max(h, c.y1); } }
   return h < 0 ? [y - .5, 2] : [h, 0];
 }
 
@@ -69,6 +70,8 @@ export class GroundFluid {
     for (let j = nz; j < nz + N; j++) { const oldJ = !all && j >= pz && j < pz + N; if (!oldJ) { for (let i = nx; i < nx + N; i++) this.cell(i, j); continue; } for (let i = nx; i < Math.min(px, nx + N); i++) this.cell(i, j); for (let i = Math.max(px + N, nx); i < nx + N; i++) this.cell(i, j); }
     this.o.value.set(nx, nz); if (this.box) { const B = this.box; B[0] = Math.max(B[0], nx); B[1] = Math.max(B[1], nz); B[2] = Math.min(B[2], nx + N - 1); B[3] = Math.min(B[3], nz + N - 1); if (B[0] > B[2] || B[1] > B[3]) this.box = null; this.tex.needsUpdate = true; }
   }
+  // o mapa mudou: esquece a água e mede o leito de novo
+  seca() { this.d.fill(0); this.box = this.feita = null; this.mesh.visible = false; if (!this.fixa) this.ox = this.oz = 1e6; }
   refresh(x, z, r) { const C = this.C, F = this.feita; if (this.fixa && !F) return; for (let j = Math.floor((z - r) / C); j <= (z + r) / C; j++) for (let i = Math.floor((x - r) / C); i <= (x + r) / C; i++) if (this.inside(i, j) && (!this.fixa || (i >= F[0] && j >= F[1] && i <= F[2] && j <= F[3]))) this.cell(i, j, true); }
   inside(i, j) { return i >= this.ox + 1 && j >= this.oz + 1 && i < this.ox + this.N - 1 && j < this.oz + this.N - 1; }
   // despeja volume (m³) num disco

@@ -1,25 +1,29 @@
 /* Minimapa: o jardim visto de cima, girando com a câmera, com você no centro. O fundo é pintado uma vez só, a partir do relevo e dos obstáculos
    de verdade; por quadro só entram os pontos. Na horda, os inimigos sempre aparecem. No Versus, um rival só vira ponto vermelho enquanto atira
    (e o silenciador esconde isso) ou enquanto está marcado. */
-import { WORLD_R, colliders, heightAt } from './world.js';
+import { WORLD_R, colliders, emArena, heightAt } from './world.js';
 
 const ALCANCE = 44, LADO = WORLD_R * 2, PX = 1.6, SOME = 2.2, TAU = Math.PI * 2; // metros do centro à borda; metros e pixels por metro do fundo; segundos até o ponto de um tiro sumir
 function pinta() {
-  const n = Math.round(LADO * PX), c = Object.assign(document.createElement('canvas'), { width: n, height: n }), x = c.getContext('2d'), m = LADO / 2, q = LADO / 2 | 0, b = Object.assign(document.createElement('canvas'), { width: q, height: q }), y = b.getContext('2d'), I = y.createImageData(q, q);
-  for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const u = i * 2 - m, v = j * 2 - m, h = heightAt(u, v), k = Math.max(0, Math.min(1, h / 11)), [r, g, a] = u * u + v * v < 231 ? [236, 246, 250] : h < -4 ? [66, 178, 226] : h < 0 ? [112, 214, 240] : h < .9 ? [240, 232, 196] : [150 - 46 * k, 214 - 26 * k, 92 - 14 * k]; I.data.set([r, g, a, 255], (j * q + i) * 4); }
+  const arena = emArena(), n = Math.round(LADO * PX), c = Object.assign(document.createElement('canvas'), { width: n, height: n }), x = c.getContext('2d'), m = LADO / 2, q = LADO / 2 | 0, b = Object.assign(document.createElement('canvas'), { width: q, height: q }), y = b.getContext('2d'), I = y.createImageData(q, q);
+  for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const u = i * 2 - m, v = j * 2 - m, h = heightAt(u, v), k = Math.max(0, Math.min(1, h / 11)), [r, g, a] = !arena && u * u + v * v < 231 ? [236, 246, 250] : h < -4 ? [66, 178, 226] : h < 0 ? [112, 214, 240] : h < (arena ? .5 : .9) ? [240, 232, 196] : [150 - 46 * k, 214 - 26 * k, 92 - 14 * k]; I.data.set([r, g, a, 255], (j * q + i) * 4); }
   y.putImageData(I, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, n, n); x.scale(PX, PX); x.translate(m, m); x.lineCap = x.lineJoin = 'round';
+  const caixa = (o, cor, borda) => { const [a, b] = o.q, t = o.t; x.beginPath(); x.roundRect(o.x - a - t, o.z - b - t, 2 * (a + t), 2 * (b + t), t); x.fillStyle = cor; x.fill(); if (borda) { x.lineWidth = .3; x.strokeStyle = borda; x.stroke(); } };
+  for (const o of colliders) if (o.piso) caixa(o, '#e6f2f7', '#b9d3de');
   for (const o of colliders) { // obstáculos no chão; o que flutua fica de fora
-    if (o.s || o.y1 - o.y0 < 1.2 || o.y0 > Math.max(0, heightAt(o.x, o.z)) + 4) continue;
+    if (o.s || o.y1 - o.y0 < 1.2 || o.y0 > Math.max(0, heightAt(o.x, o.z)) + 3.2) continue;
+    if (o.q) { if (!o.piso) caixa(o, o.y1 > heightAt(o.x, o.z) + 2.6 ? '#4f9dbd' : '#8fc3d8', '#2f7f9f'); continue; }
     if (o.w) { x.beginPath(); o.w.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.lineWidth = 1.9; x.strokeStyle = '#3c86a8'; x.stroke(); x.lineWidth = 1; x.strokeStyle = '#d8f6ff'; x.stroke(); }
     else { const arvore = !!o.tp; x.beginPath(); x.arc(o.x, o.z, Math.max(.8, arvore ? o.r * 2.4 : o.r), 0, TAU); x.fillStyle = arvore ? '#3f9a3a' : '#f7fbfd'; x.fill(); x.lineWidth = .4; x.strokeStyle = arvore ? '#2d7a33' : '#6c93a6'; x.stroke(); }
   }
   return c;
 }
 export class Mapa {
-  constructor(el) { this.el = el; this.x = el.getContext('2d'); this.t = 0; }
+  constructor(el) { this.el = el; this.x = el.getContext('2d'); this.t = 0; this.id = 0; this.fundos = []; }
+  troca(id) { this.id = id; }
   // P: jogador; yaw: para onde a câmera olha; L: pontos { x, z, cor, r, a (0 a 1), preso (fica na borda quando está longe), dir (seta) }; T: tanques
   desenha(dt, P, yaw, L, T) {
-    if ((this.t -= dt) > 0) return; this.t = 1 / 40; const { el, x } = this, n = Math.round(el.clientWidth * Math.min(2, devicePixelRatio || 1)) || 0; if (!n) return; if (el.width !== n) el.width = el.height = n; this.fundo ||= pinta();
+    if ((this.t -= dt) > 0) return; this.t = 1 / 40; const { el, x } = this, n = Math.round(el.clientWidth * Math.min(2, devicePixelRatio || 1)) || 0; if (!n) return; if (el.width !== n) el.width = el.height = n; this.fundo = this.fundos[this.id] ||= pinta();
     const m = n / 2, k = m / ALCANCE, R = m * .9; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, n, n); x.save(); x.beginPath(); x.arc(m, m, m, 0, TAU); x.clip(); x.fillStyle = '#42b2e2'; x.fillRect(0, 0, n, n);
     x.translate(m, m); x.rotate(yaw); x.scale(k, k); x.translate(-P.x, -P.z); x.drawImage(this.fundo, -LADO / 2, -LADO / 2, LADO, LADO);
     for (const t of T) { if (Math.abs(t.x - P.x) > ALCANCE + 4 || Math.abs(t.z - P.z) > ALCANCE + 4) continue; x.beginPath(); x.arc(t.x, t.z, t.r, 0, TAU); x.fillStyle = t.alive ? '#23b4ea' : '#23b4ea55'; x.fill(); x.lineWidth = .7; x.strokeStyle = '#fff'; x.stroke(); }
