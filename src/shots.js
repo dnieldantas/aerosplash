@@ -8,7 +8,8 @@ const lathe = (f, n = 22, s = 14) => new THREE.LatheGeometry([...Array(n + 1)].m
 const blob = () => { const g = new THREE.SphereGeometry(1, 18, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) { D.fromBufferAttribute(p, i); D.multiplyScalar(1 + .16 * Math.sin(D.x * 2.4 + 1) * Math.cos(D.y * 2.1) + .08 * Math.sin(D.z * 3 + D.y * 1.6)); p.setXYZ(i, D.x, D.y, D.z); } g.computeVertexNormals(); return g; };
 const plain = g => { const q = g.index ? g.toNonIndexed() : g; q.deleteAttribute('uv'); return q; };
 const forma = b => WEAPONS[b.k]?.forma; // o desenho é da arma que atirou; bombas e tiros de inimigos não têm
-// forma; r = raio, l = meio comprimento, em metros
+const pontas = (g, n, f) => mergeGeometries([plain(g), ...Array.from({ length: n }, (_, i) => plain(f(i)).rotateY(i * 6.2832 / n))]);
+// a chave é o `tiro` da arma ou, sem ele, a `forma`. gira: voltas por segundo; r = raio, l = meio comprimento, em metros
 const KIND = {
   0: { geo: () => lathe(t => t < .72 ? (t / .72) ** 1.5 : Math.sqrt(Math.max(0, 1 - ((t - .72) / .28) ** 2))), r: .1, l: .55 }, // gota com cauda: pistolas e rifles de caça
   2: { geo: () => lathe(t => Math.sin(Math.PI * t) ** .55 * (.72 + .34 * Math.cos(t * 18.8)), 34), r: .1, l: .62 }, // dardo ondulado: as automáticas
@@ -17,6 +18,18 @@ const KIND = {
   5: { geo: () => lathe(t => t < .9 ? t / .9 : Math.sqrt(Math.max(0, 1 - ((t - .9) / .1) ** 2))), r: .085, l: 1.9 }, // agulha: os snipers
   6: { geo: () => new THREE.SphereGeometry(1, 16, 12), r: .13, l: .13, bolha: 1 }, // bolha de sabão: Fizz
   7: { geo: () => mergeGeometries([plain(lathe(t => t < .2 ? .5 + t * 2 : t < .6 ? .9 + .1 * Math.sin((t - .2) / .4 * Math.PI) : .9 * Math.sqrt(Math.max(0, 1 - ((t - .6) / .4) ** 2)), 30, 24)), plain(new THREE.TorusGeometry(1.12, .17, 10, 30).rotateX(Math.PI / 2).translate(0, -.25, 0)), plain(new THREE.TorusGeometry(.9, .13, 10, 30).rotateX(Math.PI / 2).translate(0, -.75, 0))]), r: .13, l: .34 }, // foguete de água: ogiva com dois anéis
+  // desenhos próprios
+  8: { geo: () => mergeGeometries([-1, 1].map(s => plain(lathe(t => .62 * (t < .6 ? (t / .6) ** 1.2 : Math.sqrt(Math.max(0, 1 - ((t - .6) / .4) ** 2)))).translate(s * .55, s * .12, 0)))), r: .13, l: .42, gira: 5 }, // Geyser: duas gotas gordas rodando juntas
+  9: { geo: () => pontas(lathe(t => t < .86 ? .34 : .62 * (1 - t) / .14), 3, () => new THREE.BoxGeometry(.09, .42, .85).translate(0, -.72, .55)), r: .1, l: .95, gira: 2.5 }, // Heron: flecha com três penas
+  10: { geo: () => { const g = new THREE.CylinderGeometry(.75, .18, 1.5, 6, 1).translate(0, -.25, 0), p = new THREE.ConeGeometry(.75, .5, 6, 1).translate(0, .75, 0), q = mergeGeometries([plain(g), plain(p)]); q.computeVertexNormals(); return q; }, r: .12, l: .5, gira: 1.5 }, // Crystal: lasca facetada
+  11: { geo: () => mergeGeometries([plain(lathe(t => t < .55 ? .5 + .2 * t : .61 * Math.sqrt(Math.max(0, 1 - ((t - .55) / .45) ** 2)))), plain(new THREE.TorusGeometry(.82, .2, 10, 26).rotateX(Math.PI / 2).scale(1, .5, 1).translate(0, -.45, 0))]), r: .12, l: .42 }, // Current: bala redonda com um anel na base
+  12: { geo: () => { const c = new THREE.CatmullRomCurve3(Array.from({ length: 22 }, (_, i) => V(Math.cos(i * .75) * .6 * Math.sin((i + 1) / 23 * Math.PI), i / 21 * 2 - 1, Math.sin(i * .75) * .6 * Math.sin((i + 1) / 23 * Math.PI)))); return new THREE.TubeGeometry(c, 64, .3, 8).scale(1, 1, 1); }, r: .11, l: .55, gira: 9 }, // Rapids: saca-rolhas
+  13: { geo: () => lathe(t => .62 * Math.sin(Math.PI * t) ** 1.1, 26), r: .095, l: .72 }, // Brook: fuso liso e fino
+  14: { geo: () => mergeGeometries([[.5, .5], [-.35, .36], [-.9, .2]].map(([y, r]) => plain(new THREE.SphereGeometry(1, 12, 9).scale(r * 1.4, r * .55, r * 1.4).translate(0, y, 0)))), r: .075, l: .36 }, // Drizzle: três pingos em fila
+  15: { geo: () => lathe(t => t < .62 ? .66 + .1 * Math.sign(Math.sin(t * 30)) : t < .68 ? 1 : Math.sqrt(Math.max(0, 1 - ((t - .68) / .32) ** 2)), 40), r: .135, l: .4 }, // Torrent: projétil grosso, de cabeça larga e corpo com frisos
+  16: { geo: () => pontas(new THREE.SphereGeometry(.62, 14, 10).scale(1, .5, 1), 3, () => new THREE.SphereGeometry(.42, 12, 9).scale(1, .55, 1).translate(.72, -.25, 0)), r: .15, l: .3, gira: 6 }, // Monsoon: bola grande com três menores em volta
+  17: { geo: () => pontas(new THREE.SphereGeometry(.72, 14, 10), 5, i => new THREE.ConeGeometry(.3, .8, 8).rotateZ(-1.57 + (i % 2 ? .5 : -.5)).translate(.8, i % 2 ? .3 : -.3, 0)), r: .15, l: .15 }, // Surge: respingos com pontas
+  18: { geo: () => mergeGeometries([plain(lathe(t => t < .88 ? .5 * t / .88 : .5 * Math.sqrt(Math.max(0, 1 - ((t - .88) / .12) ** 2)))), ...[.55, .25, -.05].map((y, i) => plain(new THREE.TorusGeometry(1.15 - i * .28, .15, 8, 26).rotateX(Math.PI / 2).scale(1, .18, 1).translate(0, y, 0)))]), r: .14, l: 2.2 }, // Abyss: lança com três anéis de pressão
   orb: { geo: () => new THREE.SphereGeometry(1, 14, 10) }, // inimigos
 };
 // água com corpo: refrata o cenário, mas mantém a cor da arma e um miolo claro, para se ler contra céu, mar e grama
@@ -44,7 +57,7 @@ export class Shots {
     this.t += dt; const K = this.k; for (const k in K) K[k].n = 0;
     for (const b of shots) {
       const f = forma(b); if (f === 1) continue; // a Squirt é desenhada como corrente, em stream()
-      const kd = K[f] ? f : 'orb', o = K[kd]; if (o.n >= this.N) continue; const sp = b.v.length(); D.copy(b.v).divideScalar(sp || 1); Q.setFromUnitVectors(UP, D); A.copy(b.p); b.a = (b.a || 0) + dt;
+      const td = WEAPONS[b.k]?.tiro ?? f, kd = K[td] ? td : 'orb', o = K[kd]; if (o.n >= this.N) continue; const sp = b.v.length(); D.copy(b.v).divideScalar(sp || 1); Q.setFromUnitVectors(UP, D); A.copy(b.p); b.a = (b.a || 0) + dt;
       if (kd === 'orb') S.set(b.r, b.r * (b.foe ? (sp * sp > 3000 ? 9 : 1.1) : 5), b.r);
       else if (f === 6) { const z = b.z ||= RR(.55, 1.25), q = 1 + .1 * Math.sin(b.a * 22 + z * 30); S.set(o.r * z * q, o.r * z / q, o.r * z * q); }
       else {
@@ -53,6 +66,7 @@ export class Shots {
         else if (f === 3) { const z = 1 + .22 * Math.sin(b.a * 42); S.set(o.r * z, o.l, o.r * z); if (Math.random() < dt * 20) this.drip(b.p, C.copy(b.v).multiplyScalar(.05), .8, .022, .35); }
         else { S.set(w, l, w); if (f !== 5 && Math.random() < dt * 24) this.drip(A, C.copy(b.v).multiplyScalar(.2), .8, RR(.014, .03), .4); }
       }
+      if (o.gira) Q.multiply(Q2.setFromAxisAngle(UP, b.a * o.gira * 6.2832));
       o.m.setMatrixAt(o.n, M.compose(A, Q, S)); o.a.array.set(b.c, o.n * 4); o.n++;
     }
     for (const k in K) { const o = K[k]; o.m.count = o.n; o.m.visible = o.n > 0; if (o.n) { o.m.instanceMatrix.needsUpdate = true; o.a.needsUpdate = true; } }
