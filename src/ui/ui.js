@@ -1,6 +1,6 @@
 // Menu, configurações e diálogos. Para criar uma barra lateral nova, basta acrescentar uma linha em BARS e tratar a ação em main.js.
 import { Logo } from './logo.js'; import { limpaCodigo } from '../sala.js'; import { ACESSORIOS, CORES, TONS } from '../visual.js'; import { PECAS, LUGARES, limpaLista, notasCom, pecasDe } from '../attach.js'; import { WEAPONS, daClasse } from '../weapons.js';
-import { EQUIPA, GRUPOS, LETAIS, PERKS, PRIMARIAS, TATICOS, gasto, indice, limpaLoadout, maxPecas, mudaPerk, pontos, serveB } from '../loadout.js'; import { icone } from './icones.js';
+import { EQUIPA, GRUPOS, LETAIS, PERKS, PRIMARIAS, TATICOS, gasto, indice, limpaLoadout, maxPecas, mudaPerk, pontos, serveB } from '../loadout.js'; import { icone } from './icones.js'; import { MODOS } from '../duelo.js';
 const escreve = e => e?.tagName === 'TEXTAREA' || (e?.tagName === 'INPUT' && e.type === 'text'), $ = id => document.getElementById(id), desktop = navigator.userAgent.includes('Electron');
 // quique: cresce, passa do ponto, recua e assenta
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), bounce = e => { if (e?.tagName !== 'BUTTON' || calm.matches) return; e.q?.cancel(); e.q = e.animate({ scale: [1, 1.12, .955, 1.035, .99, 1], offset: [0, .28, .52, .72, .87, 1], easing: 'ease-in-out' }, 520); };
@@ -45,7 +45,7 @@ export class UI {
   async passo(p) {
     if (p === 'copia1' || p === 'copia2') { const t = $(p === 'copia1' ? 'dconvite' : 'dresposta'); if (!t.value) return; try { await navigator.clipboard.writeText(t.value); } catch { t.select(); document.execCommand('copy'); } this.audio.select(); return this.avisa('Copied!', true); }
     if (p === 'copiasala') { try { await navigator.clipboard.writeText($('dnumero').textContent); this.avisa('Copied!', true); } catch { this.avisa('Could not copy. Read the code to your friend'); } return this.audio.select(); }
-    if (p === 'vaisala') return this.entraSala(); if (p === 'sala') { this.audio.select(); return this.abreSala(); } if (p === 'comeca') return this.act('comeca'); if (p === 'pronto') { this.audio.select(); return this.act('aceita'); }
+    if (p === 'vaisala') return this.entraSala(); if (p === 'sala') { this.audio.select(); return this.abreSala(); } if (p === 'comeca') return this.act('comeca'); if (p === 'troca') { this.audio.select(); return this.act('trocaTime'); } if (p === 'pronto') { this.audio.select(); return this.act('aceita'); }
     if (p === 'cola1' || p === 'cola2') { const t = $(p === 'cola1' ? 'dvolta' : 'dcodigo'); try { t.value = await navigator.clipboard.readText(); } catch { t.value = ''; } if (t.value.trim()) return this.codigo(t); t.focus(); return this.avisa('Click the box and press Ctrl+V'); }
     this.act('desistir'); this.avisa(''); for (const t of $('duelo').querySelectorAll('textarea')) t.value = ''; for (const s of $('duelo').querySelectorAll('.page')) s.hidden = s.id !== 'd-' + p; mark($('d-' + p).querySelector(p === 'entrasala' ? 'input' : 'button'));
     if (p === 'entrasala') { $('dsala').value = ''; $('dsala').disabled = false; $('dachou').hidden = true; this.vi = null; }
@@ -53,24 +53,24 @@ export class UI {
   }
   // a sala: quem cria já entra nela e espera; quem chega vê as regras, marca que está pronto e espera o líder
   async abreSala() { this.criou = true; this.sigla = ''; this.avisa('Opening the room...', true); try { this.sigla = await this.act('sala'); $('dnumero').textContent = this.sigla; } catch (e) { if (e.message) this.avisa(e.message); } }
-  sala({ lider, regras, prontos, aceito, gente }) {
+  sala({ lider, regras, prontos, aceito, gente, cheios }) {
     const nova = this.kind !== 'sala' || !this.open, chegou = gente.length > 1; if (nova) { this.show('sala'); $('duelo').hidden = false; $('menu').classList.add('set'); for (const s of $('duelo').querySelectorAll('.page')) s.hidden = s.id !== 'd-sala'; } this.cheia = chegou;
     $('dsigla').hidden = !this.sigla && !(lider && this.criou && !chegou); $('dnumero').textContent = this.sigla || '······';
-    this.tags.clear(); $('dgente').hidden = !$('settings').hidden || !$('visual').hidden || !$('loadout').hidden; $('dquantos').textContent = `${gente.length} of 6 players`;
+    this.tags.clear(); $('dgente').hidden = !$('settings').hidden || !$('visual').hidden || !$('loadout').hidden; $('dquantos').textContent = `${gente.length} of 6 players`; $('dmodo').textContent = MODOS[regras.eq]; $('dtroca').hidden = !regras.eq;
     $('dgente').replaceChildren(...gente.map(x => { const d = document.createElement('div'), b = document.createElement('b'), t = document.createElement('small'); d.style.setProperty('--c', x.cor); d.className = x.eu ? 'eu' : ''; b.textContent = x.nome; t.textContent = x.lider ? 'Host' : x.aceito ? 'Ready' : 'Not ready'; if (x.aceito && !x.lider) t.className = 'sim'; d.append(b, t); this.tags.set(x.id, d); return d; }));
     for (const b of $('d-sala').querySelectorAll('[data-r]')) { const [k, v] = b.dataset.r.split(':'); b.classList.toggle('on', regras[k] === +v); b.disabled = !lider; b.onclick = () => { this.audio.select(); this.act('regra', { [k]: +v }); }; }
     $('dcomeca').hidden = !lider; $('dcomeca').disabled = !prontos; $('dpronto').hidden = lider; $('dpronto').textContent = aceito ? 'Cancel ready' : 'Ready'; $('dpronto').classList.toggle('ja', aceito); const falta = gente.filter(x => !x.lider && !x.aceito);
-    if (chegou) this.avisa(lider ? falta.length ? `Waiting for ${falta.length > 2 ? falta.length + ' players' : falta.map(x => x.nome).join(' and ')} to be ready...` : '' : aceito ? falta.length ? 'Waiting for the others...' : `Waiting for ${gente[0].nome} to start...` : '', true); else if (!nova && lider && this.sigla) this.avisa('Tell your friends the code', true);
+    if (chegou && !cheios) this.avisa('Each team needs at least one player'); else if (chegou) this.avisa(lider ? falta.length ? `Waiting for ${falta.length > 2 ? falta.length + ' players' : falta.map(x => x.nome).join(' and ')} to be ready...` : '' : aceito ? falta.length ? 'Waiting for the others...' : `Waiting for ${gente[0].nome} to start...` : '', true); else if (!nova && lider && this.sigla) this.avisa('Tell your friends the code', true);
     if ($('settings').hidden && $('visual').hidden && $('loadout').hidden && $('ask').hidden) { if (nova) mark(lider ? $('bars').firstElementChild : $('dpronto')); else if (lider && prontos && !$('duelo').contains(document.activeElement)) mark($('dcomeca')); }
   }
-  tabela(onde, L) { onde.classList.add('tabela'); const l = (cor, ...t) => { const d = document.createElement('div'); if (cor) d.style.setProperty('--c', cor); else d.className = 'cab'; t.forEach((x, i) => d.append(Object.assign(document.createElement(i ? 'b' : 'span'), { textContent: x }))); return d; }; onde.replaceChildren(l('', 'Player', 'Kills', 'Deaths', 'Ping'), ...L.map(p => l(p.cor, p.nome, p.k, p.d, p.ping))); }
+  tabela(onde, L) { onde.classList.add('tabela'); const l = (cor, ...t) => { const d = document.createElement('div'); if (cor) d.style.setProperty('--c', cor); else d.className = 'cab'; t.forEach((x, i) => d.append(Object.assign(document.createElement(i ? 'b' : 'span'), { textContent: x }))); return d; }; onde.replaceChildren(l('', 'Player', 'Kills', 'Deaths', 'Ping'), ...L.map(p => { const d = l(p.cor, p.nome, p.k, p.d, p.ping); if (p.time) d.className = 'time'; return d; })); }
   nome() { localStorage.nome = $('dnome').value; this.act('nome', $('dnome').value); }
   // com o código inteiro, mostra de quem é a sala; só entra quem clica em Join
   async procura(c) {
     this.vi = null; $('dachou').hidden = true; this.avisa('Looking for the room...', true);
     try { await this.act('procura', { c, f: (m, erro) => {
       if ($('dsala').value !== c || $('dsala').disabled || $('d-entrasala').hidden) return; const nova = m && !this.vi; this.vi = m; $('dachou').hidden = !m; if (!m) return this.avisa(erro); this.avisa(''); $('dachoun').textContent = `${m.nome}'s room`;
-      $('dachour').textContent = `${m.gente} of 6 players · First to ${m.regras.k} · ${m.regras.m ? m.regras.m + ' min' : 'No time limit'}`; const nao = m.jogo ? 'In a match' : m.gente > 5 ? 'Full' : '', b = $('dachou').querySelector('button'); b.disabled = !!nao; b.textContent = nao || 'Join'; if (nova) { this.audio.select(); if (!nao) mark(b); }
+      $('dachour').textContent = `${MODOS[m.regras.eq]} · ${m.gente} of 6 players · First to ${m.regras.k} · ${m.regras.m ? m.regras.m + ' min' : 'No time limit'}`; const nao = m.jogo ? 'In a match' : m.gente > 5 ? 'Full' : '', b = $('dachou').querySelector('button'); b.disabled = !!nao; b.textContent = nao || 'Join'; if (nova) { this.audio.select(); if (!nao) mark(b); }
     } }); } catch (e) { if (e.message) this.avisa(e.name === 'Error' ? e.message : 'Something went wrong. Try again'); }
   }
   async entraSala() {
