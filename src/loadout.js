@@ -77,6 +77,8 @@ export const EQUIPA = { ...LETAIS, ...TATICOS }, TIPOS = Object.keys(EQUIPA); //
 const nomes = c => c.flatMap(daClasse).map(i => WEAPONS[i].nome);
 export const PRIMARIAS = nomes([1, 2, 3, 4, 5, 6]), SECUNDARIAS = nomes([0, 7]), indice = n => WEAPONS.findIndex(w => w.nome === n);
 export const VAGAS = ['a', 'b', 'letal', 'tatico'], pontos = L => PONTOS + VAGAS.filter(v => !L[v]).length, gasto = l => l.reduce((s, p) => s + PERKS[p].custo, 0);
+// por enquanto os perks não valem na horda, até serem balanceados para ela: sai também o que só cabe com eles (terceira peça e segunda arma primária)
+export const paraHorda = L => { const b = !L.b || SECUNDARIAS.includes(L.b); return { ...L, perks: [], pa: L.pa.slice(0, MAX), b: b ? L.b : 'Droplet', pb: b ? L.pb.slice(0, MAX) : [] }; };
 export const maxPecas = L => L.perks.includes('maispeca') ? 3 : MAX, serveB = L => L.perks.includes('dupla') ? [...SECUNDARIAS, ...PRIMARIAS] : SECUNDARIAS;
 const PADRAO = [
   { nome: 'Assault', a: 'Current', pa: ['dot', 'grip'], b: 'Droplet', pb: [], letal: 'frag', tatico: 'clarao', perks: ['destreza', 'rapido', 'coleta', 'foco', 'maistatico'] },

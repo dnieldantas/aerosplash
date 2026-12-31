@@ -76,7 +76,7 @@ Em **Loadout**, no menu, na sala do Versus e na pausa da partida, você monta 5 
 
 - **Attachments:** até 2 por arma, um por lugar: mira (Red Dot, Holographic, ACOG, Variable Zoom), cano (Silencer, Muzzle Brake), empunhadura (Foregrip), carregador (Extended Mag) e tiro (Rapid Fire, Slugs). A tela mostra só o que cabe na arma; as que têm mais de uma saída não recebem peça de cano. Ficam em `src/attach.js`.
 - **Letais:** Bubble Bomb, Frag Grenade, Semtex, Ice Knife e I.E.D. **Táticos:** Flashbang, Concussion, Fog Grenade, Motion Sensor e Trophy System. Cada um tem uma carga, que volta com o tempo (8 segundos na horda, 16 no Versus), e gasta água do tanque.
-- **Perks:** 35, em 7 categorias, com custo de 1 a 4. São 8 pontos, e cada espaço vazio (arma ou equipamento) dá mais um. Os que só fazem sentido contra outros jogadores aparecem como "Versus only". As regras ficam em `src/loadout.js`.
+- **Perks:** 35, em 7 categorias, com custo de 1 a 4. São 8 pontos, e cada espaço vazio (arma ou equipamento) dá mais um. Os que só fazem sentido contra outros jogadores aparecem como "Versus only". Por enquanto só valem no Versus: na horda ficam desligados até serem balanceados para ela. As regras ficam em `src/loadout.js`.
 
 ### Power-ups
 
