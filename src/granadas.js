@@ -76,16 +76,16 @@ export class Granadas {
   // ---------- o efeito ----------
   solta(o) { this.some(o, false); this.manda({ t: 'gh', n: o.n, k: TIPOS.indexOf(o.tipo), p: o.p.toArray().map(c => +c.toFixed(3)) }); this.age(o.tipo, o.p.clone(), null); }
   age(t, p, de) {
-    const F = EQUIPA[t], g = this.g, P = g.player, perto = p.distanceTo(P.pos);
+    const F = EQUIPA[t], g = this.g, P = g.player, amigo = !!de?.aliado, perto = p.distanceTo(P.pos); // o que é de um aliado não cega nem atordoa você
     if (LETAIS[t]) return this.estoura(p, !!de, F, t);
     const olho = g.olho, c = a.copy(p).setY(p.y + .25).sub(olho), d = c.length(), ve = castWorld(olho, c.divideScalar(d || 1), d, 0, .4) >= d - .9;
     if (t === 'clarao') {
       g.fx.rings.add(p.x, p.y + .2, p.z, 0, 1, 0, 5, .3, 1); g.fx.bubbles(p, 16, 6); this.luz(p, 60); this.som(p, u => { u.crack(); u.noise(3000, .5, .5, .5, 'highpass', 6000); });
-      if (!P.dead && ve && d < 24) { const f = b.set(0, 0, -1).applyQuaternion(g.lente.quaternion).dot(c); this.cegou((1 - d / 24 * .6) * (f > .5 ? 1 : f > -.2 ? .65 : .3)); }
+      if (!P.dead && !amigo && ve && d < 24) { const f = b.set(0, 0, -1).applyQuaternion(g.lente.quaternion).dot(c); this.cegou((1 - d / 24 * .6) * (f > .5 ? 1 : f > -.2 ? .65 : .3)); }
       if (!de) this.atinge(p, 13, e => { e.tonto = Math.max(e.tonto || 0, e.type === 'boss' ? 1 : 2.8); e.lerdeza = .12; });
     } else if (t === 'atordoa') {
       g.fx.rings.add(p.x, p.y + .2, p.z, 0, 1, 0, F.raio, .45, 1); g.fx.rings.add(p.x, p.y + .9, p.z, 0, 1, 0, F.raio * .7, .35); g.fx.splash(p, 30, 7, .07); this.luz(p, 20); this.som(p, u => { u.noise(300, .8, .5, .6, 'lowpass', 90); u.tone(240, 60, .5, .35); }); g.world.lawn.stamp(p.x, p.z, 4, .2, 0, 0, 10);
-      if (!P.dead && perto < F.raio && !solidAt(p.x, p.y + .3, p.z)) this.tonteou(1.6 + 3 * (1 - perto / F.raio));
+      if (!P.dead && !amigo && perto < F.raio && !solidAt(p.x, p.y + .3, p.z)) this.tonteou(1.6 + 3 * (1 - perto / F.raio));
       if (!de) this.atinge(p, F.raio, e => { e.tonto = Math.max(e.tonto || 0, e.type === 'boss' ? 2.5 : 5); e.lerdeza = .4; });
     } else if (t === 'nevoa') {
       const s = Array.from({ length: PUFOS }, (_, i) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: fumo(), color: new THREE.Color().setHSL(.54, .35, RR(.86, .97)), transparent: true, depthWrite: false, rotation: Math.random() * 6 })), q = i * 2.4, r = Math.sqrt((i + .5) / PUFOS) * F.raio * .82, y = i % 3 ? RR(1.3, 3) * (1.15 - r / F.raio * .4) : RR(.7, 1.1); m.userData = { x: Math.cos(q) * r, y, z: Math.sin(q) * r, w: Math.min(5.4, y * 2.5), g: RR(-.12, .12) }; /* quanto mais baixa, menor: assim nenhuma é cortada pelo chão */ m.layers.set(1); m.renderOrder = 6; this.root.add(m); return m; });
@@ -114,7 +114,7 @@ export class Granadas {
       if (o.tipo === 'mina' && o.t > 1) { for (const e of g.enemies) { if (e.dead || e.salvo || e.nasce) continue; const c = V(e.pos.x, e.pos.y + e.s, e.pos.z), d = c.distanceTo(o.p) - (e.s - 1) * .6; if (d < F.sente) { const u = c.clone().sub(o.p), L = u.length(); u.divideScalar(L); if (castWorld(o.p.clone().addScaledVector(u, .35).add(V(0, .15, 0)), u, L - .35, 0, .3) >= L - 1.1) { this.solta(o); break; } } } }
       else if (o.tipo === 'sensor') { if ((o.pulso = (o.pulso ?? .4) - dt) < 0) { o.pulso = 1.3; let n = 0; for (const e of g.enemies) if (!e.dead && e.pos.distanceTo(o.p) < F.raio && this.marca(e, 1.5)) n++; g.fx.rings.add(o.p.x, o.p.y + .2, o.p.z, 0, 1, 0, 3.4, .7); if (n) this.som(o.p, u => u.beep(1.9), 45); } }
       else if (o.tipo === 'trofeu') {
-        const alvo = this.l.find(q => q.de && !q.gasta && !(q.F.dura && q.tipo !== 'faca') && q.p.distanceTo(o.p) < F.raio), tiro = !alvo && g.shots.find(s => s.foe && (s.eco ? s.fog : s.splash) && s.p.distanceTo(o.p) < F.raio);
+        const alvo = this.l.find(q => q.de && !q.de.aliado && !q.gasta && !(q.F.dura && q.tipo !== 'faca') && q.p.distanceTo(o.p) < F.raio), tiro = !alvo && g.shots.find(s => s.foe && !s.de?.aliado && (s.eco ? s.fog : s.splash) && s.p.distanceTo(o.p) < F.raio);
         if (alvo || tiro) { const p = (alvo || tiro).p; this.raio(o.p, p); this.faisca(p); if (alvo) { this.some(alvo, false); this.manda({ t: 'gz', n: alvo.n, d: alvo.de.j.id, x: 1 }); } else { g.shots.splice(g.shots.indexOf(tiro), 1); if (tiro.eco) this.manda({ t: 'bz', d: tiro.de.j.id, p: p.toArray().map(c => +c.toFixed(2)) }); } if (--o.cargas <= 0) { this.faisca(o.p); this.some(o); } }
       }
     }
