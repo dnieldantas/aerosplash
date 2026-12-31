@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { LightAA } from './aa.js';
-import { Scope, T0 as SCOPE_T } from './scope.js'; import { Visor } from './visor.js';
+import { Scope, T0 as SCOPE_T } from './scope.js'; import { Mapa, some } from './mapa.js'; import { Visor } from './visor.js';
 import { Choice } from './choice.js';
 import { BOLHAS, DURA, Drops } from './drops.js';
 import { Gear } from './gear.js';
@@ -323,7 +323,15 @@ const say = (t, d = '') => {
 };
 g.aviso = say;
 const cache = {}, set = (id, prop, v) => { if (cache[id + prop] !== v) { cache[id + prop] = v; prop === 't' ? $(id).textContent = v : prop[0] === '-' ? $(id).style.setProperty(prop, v) : $(id).style[prop] = v; } };
+const mapaV = new Mapa($('minimapa'));
+function mapaHud(dt) {
+  if (!op.mapa) return; const L = []; for (const o of cures.l) if (o.on) L.push({ x: o.x, z: o.z, cor: '#35c22b', r: 6, cruz: 1 });
+  if (duelo.on) for (const R of duelo.rivais) { if (R.dead) continue; if (R.marcado > 0) L.push({ x: R.pos.x, z: R.pos.z, cor: '#ff3b30', r: 6, preso: 1 }); else { const a = some(R.desde); if (a) L.push({ x: R.visto.x, z: R.visto.z, cor: '#ff3b30', r: 6, a, preso: 1 }); } }
+  else for (const e of g.enemies) if (!e.dead) { const b = e.type === 'boss'; L.push({ x: e.pos.x, z: e.pos.z, cor: b ? '#ff7a18' : '#ff3b30', r: b ? 9 : 4.5, preso: 1 }); }
+  mapaV.desenha(dt, P.pos, P.yaw, L, g.fx.tanks);
+}
 function hud(dt) {
+  mapaHud(dt);
   perksHud(dt); if (duelo.on) { melhores(); placa(); }
   golpes.update(dt); sayT -= dt; hurtA = Math.max(0, hurtA - dt * 2); if (g.stats.hit) { hitA = 1; set('hit', 'borderColor', g.stats.hit > 1 ? '#ffb02e' : '#baff4a'); g.stats.hit = 0; } hitA = Math.max(0, hitA - dt * 6);
   { const v = P.hp / P.k.vida, on = !P.dead && v <= PERIGO; perigo += ((on ? .75 + .25 * (1 - Math.max(0, v) / PERIGO) : 0) - perigo) * Math.min(1, dt * 5); set('perigo', 'opacity', perigo < .004 ? '0' : perigo.toFixed(3)); if (cache.perigo !== on) { cache.perigo = on; $('vitals').classList.toggle('perigo', on); } }
@@ -406,7 +414,7 @@ function over() { g.state = 'over'; $('ups').hidden = false; ui.flash(); aimT = 
 const canais = Object.fromEntries(Object.keys(g.audio.vol).map(k => [k === 'geral' ? 'vol' : 'vol-' + k, k])); let amostraT; const COR_RET = ['#fff', '#5fe6ff', '#c3f53c', '#ffe14a', '#ff7ad0'];
 function aplica(id, v, mexeu) {
   op[id] = v; if (canais[id]) { const k = canais[id]; g.audio.volume(k, v); if (mexeu) { clearTimeout(amostraT); amostraT = setTimeout(() => g.audio.amostra(k), 90); } }
-  else if (id === 'sens') sens = v; else if (id === 'cmove') P.cam.motion = v; else if (id === 'treme') P.cam.treme = v; else if (id === 'mblur') blurK = v; else if (id === 'campo') P.cam.campo = v; else if (id === 'modomira') aimT = false;
+  else if (id === 'sens') sens = v; else if (id === 'cmove') P.cam.motion = v; else if (id === 'treme') P.cam.treme = v; else if (id === 'mblur') blurK = v; else if (id === 'campo') P.cam.campo = v; else if (id === 'modomira') aimT = false; else if (id === 'mapa') $('hud').classList.toggle('semmapa', !v);
   else if (id === 'corret') $('cross').style.setProperty('--cor', COR_RET[v]); else if (id === 'fps') $('quadros').hidden = !v; else if (id === 'cheia') window.aplicativo?.cheia?.(!!v); else if (id === 'resol') { const q = [null, .6, .8, Math.max(1, Math.min(devicePixelRatio, 1.5))][v]; if (scale !== (q || escala0)) { scale = q || escala0; resize = true; } }
 }
 ui.ajustes = new Ajustes(ui, aplica, () => armas.length && armHud());
