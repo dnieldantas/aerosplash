@@ -68,7 +68,7 @@ export function arma(i, l = []) {
   const lado = s => { const [u, v] = E.flanco; G.updateMatrixWorld(true); raio.set(G.localToWorld(a.set(s, v, -u)), b.set(-s, 0, 0)); const h = raio.intersectObject(G, true)[0]; return h ? G.worldToLocal(a.copy(h.point)).x : s * .06; }; // onde fica a lateral do corpo, medida no próprio modelo
   for (const p of l) {
     const q = PECAS[p];
-    if (q.lugar === 'mira') { G.partes?.luneta?.removeFromParent(); G.partes?.ferro?.removeFromParent(); /* a mira de ferro ficaria no meio do vidro */ poe(peca(p, cor), E.trilho[0], E.trilho[1], 0, E.movel ? G.slide : G); }
+    if (q.lugar === 'mira') { G.partes?.luneta?.removeFromParent(); G.partes?.pes?.removeFromParent(); G.partes?.ferro?.removeFromParent(); /* a mira de ferro ficaria no meio do vidro */ const s = peca(p, cor), o = s.otica; poe(s, E.trilho[0], E.trilho[1], 0, E.movel ? G.slide : G); G.otica = o && { ...o, u: o.u + E.trilho[0], v: o.v + E.trilho[1], peca: s }; }
     else if (q.lugar === 'cano') { const [u, v, r] = E.boca; poe(peca(p, cor, r), u, v); G.muzzle.z -= q.cano; }
     else if (q.lugar === 'baixo') { poe(peca(p, cor), ...E.baixo); G.fore = V(0, E.baixo[1] - .05, -E.baixo[0]); }
     else if (q.lugar === 'tiro') poe(peca(p, cor), ...E.flanco, lado(1) - .004);
