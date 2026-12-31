@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { LightAA } from './aa.js';
-import { Scope, T0 as SCOPE_T } from './scope.js'; import { Mapa, some } from './mapa.js'; import { Visor } from './visor.js';
+import { Scope, T0 as SCOPE_T } from './scope.js'; import { Mapa, some } from './mapa.js'; import { ARENAS, NOMES } from './arena.js'; import { Visor } from './visor.js';
 import { Choice } from './choice.js';
 import { BOLHAS, DURA, Drops } from './drops.js';
 import { Gear } from './gear.js';
@@ -16,7 +16,7 @@ import { UI } from './ui/ui.js'; import { Shots } from './shots.js';
 import { PECAS, arma, limpaPecas, notasCom, peca, pecasDe } from './attach.js';
 import { EQUIPA, LETAIS, PERKS, TIPOS, limpaLoadout, limpaTudo, paraHorda } from './loadout.js'; import { Granadas, modelo as modeloDe } from './granadas.js'; import { icone } from './ui/icones.js';
 import { WEAPONS, fotografa, makeGun, updateGun } from './weapons.js';
-import { SUN, colliders, buildWorld, bubbleMaterial, liveEnv, castWorld, groundAt, heightAt, solidAt } from './world.js';
+import { SUN, colliders, emArena, pads, rel, buildWorld, bubbleMaterial, liveEnv, castWorld, groundAt, heightAt, solidAt } from './world.js';
 import { FX, addCrack, crackMaterial, liquidMaterial } from './glass.js'; import { ESPERA_AGUA, Player } from './player.js'; import { Enemy, spawnPoint, updateFalling } from './enemies.js'; import { Diretor, TYPES, chefeDa, grupoDe, intervaloDe, respiroDe } from './foes.js'; import { Entradas } from './entrada.js'; import { prepara } from './caminho.js'; import { Queda } from './fluid.js'; import { Cao, Chefe, aquece } from './matilha.js'; import { Golfinho, Palco } from './golfinho.js'; import { AVISO, perigoDe } from './perigo.js'; import { BICHOS, aqueceMar } from './mar.js'; import { John, aqueceJohn } from './john.js'; import { Audio } from './audio.js'; import { CORES, gelDe, limpaVisual, mexe, miniaturas, sorteiaVisual, veste } from './visual.js'; import { Duelo, MODOS, TIMES, limpaNome, limpaRegras } from './duelo.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
@@ -103,7 +103,7 @@ for (const m of [mir, sea]) { const l = m.getReflectionCamera(camera).layers; l.
 renderer.shadowMap.autoUpdate = false;
 function mirrors() {
   const c = camera.position, near = Math.hypot(c.x, c.z) < 34 && c.y > 5.3 && c.y < 30, inside = Math.hypot(c.x, c.z) < 26 && c.y < 14; camera.updateMatrixWorld(); tick++;
-  if (near && (tick & 1 || inside)) { g.world.plaza.visible = false; mirUp(renderer, scene, camera); g.world.plaza.visible = true; }
+  if (near && !emArena() && (tick & 1 || inside)) { g.world.plaza.visible = false; mirUp(renderer, scene, camera); g.world.plaza.visible = true; }
   if (c.y > 0 && (!near || (tick & (inside ? 3 : 1)) === 0)) seaUp(renderer, scene, camera);
 }
 function liveReflect(n = 1) {
@@ -329,7 +329,7 @@ function mapaHud(dt) {
   if (!op.mapa) return; const L = []; for (const o of cures.l) if (o.on) L.push({ x: o.x, z: o.z, cor: '#35c22b', r: 6, cruz: 1 });
   if (duelo.on) for (const R of duelo.rivais) { if (R.dead) continue; if (R.aliado) L.push({ x: R.pos.x, z: R.pos.z, cor: R.cor.txt, r: 5.5, dir: R.yaw, preso: 1 }); else if (R.marcado > 0) L.push({ x: R.pos.x, z: R.pos.z, cor: '#ff3b30', r: 6, preso: 1 }); else { const a = some(R.desde); if (a) L.push({ x: R.visto.x, z: R.visto.z, cor: '#ff3b30', r: 6, a, preso: 1 }); } }
   else for (const e of g.enemies) if (!e.dead) { const b = e.type === 'boss'; L.push({ x: e.pos.x, z: e.pos.z, cor: b ? '#ff7a18' : '#ff3b30', r: b ? 9 : 4.5, preso: 1 }); }
-  mapaV.desenha(dt, P.pos, P.yaw, L, g.fx.tanks);
+  mapaV.troca(duelo.on ? duelo.regras.mp : 0); mapaV.desenha(dt, P.pos, P.yaw, L, g.fx.tanks);
 }
 function hud(dt) {
   mapaHud(dt);
@@ -364,7 +364,12 @@ const num = n => n.toLocaleString('en-US'), ui = new UI(g.audio, (a, x) => ({ pl
   usaLoadout: i => { LD.em = i; guardaLD(); }, mudaLoadout: L => { LD.l[LD.em] = limpaLoadout(L, LD.em); guardaLD(); }, fotoPecas: l => fotografa(renderer, scene.environment, l.map(p => () => peca(p))),
   visual: () => visual, mudaVisual: v => { visual = limpaVisual(v); localStorage.visual = JSON.stringify(visual); duelo.mudaVisual(visual); }, corAtual: () => minhaCor(), sorteia: () => sorteiaVisual(), fotos: l => miniaturas(renderer, scene.environment, l, visual, minhaCor()), procura: ({ c, f }) => duelo.procura(c, f), sala: eq => { regra({ eq }); duelo.abre(); return duelo.sala.cria(); }, regra, comeca: () => duelo.inicia(), aceita: () => duelo.aceita(!duelo.eu.aceito), trocaTime: () => duelo.troca(), volta: () => duelo.volta(), entrarSala: c => duelo.sala.entra(c), nome: n => duelo.nome = limpaNome(n) || 'Player', criar: eq => { regra({ eq }); return duelo.malha.cria(); }, entrar: c => duelo.malha.bate().entra(c), completar: c => duelo.malha.completa(c), desistir: () => duelo.desiste() })[a](x));
 const minhaCor = () => duelo.on && duelo.eu ? duelo.eu.cor : visual.cor ?? 0, tinta = () => duelo.on ? CORES[minhaCor()].agua : null; // a água dos seus tiros, na sua cor
-function lobby() { duelo.sai(); $('hud').classList.remove('duelo'); painel(); reset(); g.audio.quiet(); aimT = false; g.state = 'menu'; $('hud').hidden = true; ui.flash(); ui.show('menu'); }
+const VOLTA = 20; // segundos até uma cruz das arenas voltar
+// troca o mundo inteiro: relevo, obstáculos, torres de água e cruzes. 0 é o jardim
+function trocaMapa(i) {
+  const f = ARENAS[i]; if (!g.world.troca(f)) return; g.fx.troca(f); cures.mostra(false); if (f && !f.cruzes) f.cruzes = new Pickups(scene, f.curas); cures = f ? f.cruzes : curesJardim; cures.mostra(true); g.fx.fluid.follow(P.pos.x, P.pos.z);
+}
+function lobby() { duelo.sai(); trocaMapa(0); $('hud').classList.remove('duelo'); painel(); reset(); g.audio.quiet(); aimT = false; g.state = 'menu'; $('hud').hidden = true; ui.flash(); ui.show('menu'); }
 // morte em câmera lenta: o corpo vira vidro, racha, estoura e a água dele se espalha no chão
 let visual = limpaVisual((() => { try { return JSON.parse(localStorage.visual); } catch { return null; } })()); P.rig.mexe = mexe; // a sua cor e os seus acessórios, guardados no computador
 function vesteEu() { const c = minhaCor(); P.gel = gelDe(c); if (!P.dead) for (const m of Object.values(P.rig.parts)) m.material = P.gel; veste(P.rig, visual, c); }
@@ -449,7 +454,7 @@ function painel(dt = 0) {
 }
 // o mapa volta ao começo sem levar os rivais junto; as cruzes verdes ficam de fora, porque cada PC as sortearia num lugar
 function limpaMapa() { g.enemies = g.enemies.filter(e => e.type !== 'rival'); reset(); for (const o of cures.l) o.on = false; }
-function naSala() { limpaMapa(); $('hud').classList.remove('duelo'); $('hud').hidden = true; g.audio.quiet(); aimT = false; g.state = 'menu'; ui.flash(); }
+function naSala() { trocaMapa(0); limpaMapa(); $('hud').classList.remove('duelo'); $('hud').hidden = true; g.audio.quiet(); aimT = false; g.state = 'menu'; ui.flash(); }
 const titulo = () => { const { n, empate } = duelo.lugarFinal; return empate ? 'Draw' : n === 1 ? 'Victory!' : duelo.regras.eq || duelo.gente.size === 2 ? 'Defeat' : `${n}${['', '', 'nd', 'rd'][n] || 'th'} place`; };
 const duelo = new Duelo(g, {
   bolha: pelicula, dispara: b => { if (g.shots.length < NS) { g.shots.push(b); tiros.fired(b); } }, granada: (R, m, vet) => gran.ouve(R, m, vet), aparou: (R, n, p, d) => aparou(R, n, p, d), estourou: (R, p) => { g.shots = g.shots.filter(b => !(b.fog && b.de === R)); boom(p, true); }, abateu: p => { const b = g.shots.filter(b => b.fog && !b.foe).sort((a, c) => a.p.distanceTo(p) - c.p.distanceTo(p))[0]; if (b) { gran.faisca(b.p); g.shots.splice(g.shots.indexOf(b), 1); } }, foi: R => gran.larga(R), morre: d => die(d), refaz: () => mend(), aviso: t => say(t),
@@ -458,7 +463,8 @@ const duelo = new Duelo(g, {
   renasce: (x, y, z, yaw) => { undie(); if (espera) equipou(); P.reset(); meusPerks(); cego = 0; P.pos.set(x, y, z); P.yaw = yaw; P.cam.y = y; P.cam.real = undefined; P.cam.sc = 0; P.rig.root.visible = true; drunk = 100; flash.intensity = hurtA = 0; golpes.clear(); g.state = 'play'; for (const k in press) delete press[k]; $('hud').hidden = duelo.menu; $('ups').hidden = false; if (duelo.etapa === 'jogo' && !document.pointerLockElement && !free && document.hasFocus()) pause(); },
   vesteEu: () => vesteEu(),
   ligou: () => { naSala(); g.audio.chime(); }, mudou: () => salaUI(), fase: f => { if (!duelo.on || !duelo.chegou || f === 'travou') ui.fase(f); }, // com gente na sala, só interessa saber que alguém não conseguiu entrar
-  prepara: () => { limpaMapa(); $('hud').classList.add('duelo'); $('feed').replaceChildren(); for (const k in keys) keys[k] = false; aimT = mouse.l = mouse.r = false; g.audio.start(); g.audio.quiet(); free = true; ui.flash(); ui.hide(); (document.hasFocus() ? prende() : Promise.resolve()).then(() => { if (!document.hasFocus()) free = true; }); }, // quem está em outra janela entra na partida e prende o mouse com um clique
+  pegou: i => { const o = cures.l[i]; if (o) { o.on = false; o.volta = VOLTA; } },
+  prepara: () => { trocaMapa(duelo.regras.mp); limpaMapa(); if (emArena()) for (const o of cures.l) o.on = true; $('hud').classList.add('duelo'); $('feed').replaceChildren(); for (const k in keys) keys[k] = false; aimT = mouse.l = mouse.r = false; g.audio.start(); g.audio.quiet(); free = true; ui.flash(); ui.hide(); (document.hasFocus() ? prende() : Promise.resolve()).then(() => { if (!document.hasFocus()) free = true; }); }, // quem está em outra janela entra na partida e prende o mouse com um clique
   valendo: () => { say('Splash!'); g.audio.chime(); }, matou: feito, acabou: () => { g.audio.jet(false); mouse.l = mouse.r = false; if (!P.dead) say(titulo()); g.audio.chime(duelo.lugarFinal.n === 1 ? [523, 659, 784, 1047, 1318] : [523, 440, 349]); },
   resultado: () => { duelo.menu = true; g.state = 'over'; menuT = 0; $('hud').hidden = true; g.audio.quiet(); ui.flash(); ui.show('fim', titulo(), tabela()); document.exitPointerLock?.(); },
   saiu: j => { if (duelo.etapa === 'sala') return; noFeed(nomeDe(j), ' left'); if (duelo.lider && !duelo.chegou) { document.exitPointerLock?.(); duelo.etapa = 'sala'; duelo.menu = false; naSala(); salaUI(); ui.avisa(`${j.nome} left the match. The room is still open`, true); } },
@@ -490,11 +496,12 @@ function aim(I, dt) {
 }
 // aviso de ganho: a barra acende e o valor sobe ao lado
 function gain(bar, text) { const b = $(bar).parentElement, e = $('ganho'); b.classList.remove('brilha'); void b.offsetWidth; b.classList.add('brilha'); e.textContent = text; e.className = ''; void e.offsetWidth; e.className = 'sobe ' + bar; }
-prepara([...Object.values(TYPES).map(t => t.scale), 1.3, 3.2], P.pos); const cures = new Pickups(scene); let drunk = 100, sipT = 0, sips = 0;
+prepara([...Object.values(TYPES).map(t => t.scale), 1.3, 3.2], P.pos); const curesJardim = new Pickups(scene); let cures = curesJardim; let drunk = 100, sipT = 0, sips = 0;
 function refill(dt) {
   const up = (P.water - drunk) / dt; drunk = P.water; sipT -= dt; $('wt').parentElement.classList.toggle('bebe', up > 25);
   if (up > 45) { if (sipT < 0) { sipT = .115; sips++; g.audio.gulp(P.water / 100); } } else if (P.water >= 100 && sips > 2) { sips = 0; g.audio.full(); gain('wt', 'Water full'); } else if (sipT < -.6) sips = 0;
-  const o = cures.update(dt, P.pos, P.dead ? 100 : P.hp / P.k.vida * 100); if (o) { const h = Math.min(CURA, P.k.vida - P.hp); P.hp += h; g.audio.heal(); gain('hp', `+${Math.ceil(h)} health`); const p = V(o.x, o.y + 1.05, o.z); g.fx.bubbles(p, 22, 4); g.fx.rings.add(o.x, o.y + .3, o.z, 0, 1, 0, 2.2, .5, 1); }
+  if (emArena()) for (const o of cures.l) if (!o.on && (o.volta -= dt) <= 0) o.on = true;
+  const o = cures.update(dt, P.pos, P.dead ? 100 : P.hp / P.k.vida * 100); if (o) { if (emArena()) { o.volta = VOLTA; duelo.conta1({ t: 'cu', i: cures.l.indexOf(o) }); } const h = Math.min(CURA, P.k.vida - P.hp); P.hp += h; g.audio.heal(); gain('hp', `+${Math.ceil(h)} health`); const p = V(o.x, o.y + 1.05, o.z); g.fx.bubbles(p, 22, 4); g.fx.rings.add(o.x, o.y + .3, o.z, 0, 1, 0, 2.2, .5, 1); }
 }
 let menuT = 0;
 // lobby: o personagem na praça central, de frente; a câmera respira, segue o ponteiro de leve e abre espaço para o painel
@@ -535,4 +542,4 @@ if (op.fps && (nQ++, now - tQ > 500)) { $('quadros').textContent = Math.round(nQ
 if (!op.resol && raw < .25 && (g.state === 'play' || g.state === 'menu')) { ft.push(raw); if (ft.length >= 90) { const f = 85 / ft.sort((a, b) => a - b).slice(0, 85).reduce((q, x) => q + x, 0); ft.length = 0; cap += .004; if (warm++ < 2) return; if (f < 55 && scale > .72) { cap = scale * .97; scale = Math.max(.72, scale * .92); good = 0; resize = true; } else { if (f > 57 && ++good >= 5 && scale * 1.06 <= Math.min(maxS, cap)) { scale *= 1.06; good = 0; resize = true; } } } }
 }
 size(); requestAnimationFrame(frame);
-if (import.meta.env.DEV) window.__g = { gran, chefeDa, get LD() { return LD; }, set LD(v) { LD = limpaTudo(v); guardaLD(); }, marca, notasCom, arma, peca, PECAS, pecasDe, limpaPecas,  refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, cures, drops, escolha, Diretor, TYPES, Cao, Chefe, Golfinho, John, dir, duelo, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };
+if (import.meta.env.DEV) window.__g = { trocaMapa, mundo: { pads, rel, solidAt, groundAt, heightAt }, get cures() { return cures; }, ARENAS, gran, chefeDa, get LD() { return LD; }, set LD(v) { LD = limpaTudo(v); guardaLD(); }, marca, notasCom, arma, peca, PECAS, pecasDe, limpaPecas,  refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, drops, escolha, Diretor, TYPES, Cao, Chefe, Golfinho, John, dir, duelo, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };

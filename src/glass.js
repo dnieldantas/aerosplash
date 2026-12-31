@@ -203,7 +203,12 @@ class Tank {
 }
 
 export class FX {
-  constructor(scene, sea, lawn) { this.fc = new THREE.Vector3(); this.lawn = lawn; this.fluid = new GroundFluid(scene); this.jets = new Jets(scene); this.rings = new Rings(scene); this.sea = new SeaRipples(sea); this.drops = new Drops(scene, this); this.puddles = new Puddles(scene); this.shards = new Shards(scene, this); this.pocas = []; this.tanks = TANKS.map(t => new Tank(scene, this, t)); this.juntaTanques(scene); }
+  constructor(scene, sea, lawn) { this.fc = new THREE.Vector3(); this.lawn = lawn; this.fluid = new GroundFluid(scene); this.jets = new Jets(scene); this.rings = new Rings(scene); this.sea = new SeaRipples(sea); this.drops = new Drops(scene, this); this.puddles = new Puddles(scene); this.shards = new Shards(scene, this); this.pocas = []; this.tanks = TANKS.map(t => new Tank(scene, this, t)); this.juntaTanques(scene); this.scene = scene; this.casa = this.mapa = { tanks: this.tanks, pocas: this.pocas }; }
+  // as torres do mapa em uso. m: a arena, com as torres dela em m.torres, ou null para o jardim
+  troca(m) {
+    for (const t of this.tanks) { t.reset(); t.g.visible = false; } for (const p of [this.fluid, ...this.pocas]) p.seca(); m ||= this.casa;
+    if (!m.tanks) { this.tanks = m.tanks = m.torres.map(t => new Tank(this.scene, this, t)); this.juntaTanques(this.scene); m.pocas = this.pocas; } this.tanks = m.tanks; this.pocas = m.pocas; for (const t of this.tanks) { t.g.visible = true; t.reset(); } this.puddles.d.length = 0;
+  }
   // janela de água de cada tanque, sempre a mesma. Tanques próximos e no mesmo piso dividem uma maior, para as águas se encontrarem
   juntaTanques(scene) {
     const grupos = []; for (const t of this.tanks) { const g = grupos.find(g => g.every(o => Math.abs(o.y - t.y) < .6 && Math.hypot(o.x - t.x, o.z - t.z) < 25)); if (g) g.push(t); else grupos.push([t]); }

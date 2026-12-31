@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Rig, gelMaterial } from './rig.js';
 import { WEAPONS, updateGun } from './weapons.js'; import { EQUIPA, PERKS, indice, sorteia } from './loadout.js'; import { arma, fichaCom, limpaPecas } from './attach.js';
 import { SURFA, efeitos } from './powers.js';
-import { castWorld, contactN, groundAt, heightAt, pads, resolve, solidAt, wallAt, WORLD_R } from './world.js';
+import { castWorld, contactN, groundAt, heightAt, pads, resolve, solidAt, wallAt, lim } from './world.js';
 
 const RUN = 10.5, SURF = 16, damp = (x, y, k, dt) => x + (y - x) * (1 - Math.exp(-k * dt)), clamp = THREE.MathUtils.clamp;
 const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), t3 = new THREE.Vector3(), RAD = .4, H = 1.9;
@@ -43,7 +43,7 @@ export class Player {
     // mochila a jato: segurar o pulo no ar gasta combustível e sobe, até um teto acima do chão
     this.thrust = this.fuel > 0 && !this.grounded && !this.wall && I.jumpHeld && this.dashT <= 0 && (this.thrust || v.y < 5); if (this.thrust) this.fuel = Math.max(0, this.fuel - dt);
     this.gliding = !this.thrust && !this.grounded && !this.wall && I.jumpHeld && v.y < -2.5 && this.jumps === 0; if (this.thrust) v.y = damp(v.y, p.y - Math.max(0, groundAt(p.x, p.z, p.y).h) > 16 ? -.5 : 7.5, 4, dt); else if (!this.grounded && !this.wall) { v.y -= (I.jumpHeld && v.y > 0 ? 21 : 29) * dt; if (this.gliding) v.y = Math.max(v.y, damp(v.y, -3, 9, dt)); if (this.dashT > 0) v.y = Math.max(v.y, -1); }
-    const r = Math.hypot(p.x, p.z); if (r > WORLD_R) { v.x -= p.x / r * 60 * dt; v.z -= p.z / r * 60 * dt; }
+    const r = Math.hypot(p.x, p.z); if (r > lim.r) { v.x -= p.x / r * 60 * dt; v.z -= p.z / r * 60 * dt; }
     const oy = p.y, fall = v.y; let onSph = false; for (let i = 0, n = Math.max(1, Math.ceil(v.length() * dt / .5)); i < n; i++) { p.addScaledVector(v, dt / n); onSph = resolve(p, v, RAD, H); } const gr = groundAt(p.x, p.z, Math.max(p.y, oy)), wasG = this.grounded;
     if (this.wall) { const k = wallAt(p, 1.2, this.wall.c); if (k) { const pull = (k.gap - RAD - .01) * Math.min(1, dt * 25); p.x -= k.nx * pull; p.z -= k.nz * pull; } }
     if (v.y <= .01 && (p.y <= gr.h || (wasG && p.y - gr.h < .4 && this.coyote > .05))) {
