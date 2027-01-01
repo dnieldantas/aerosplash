@@ -259,16 +259,17 @@ const u = { ao: { value: null }, bend: { value: null }, lc: { value: new THREE.V
         vec3 ga=mix(texture2D(gm,ua).rgb,texture2D(gm,ub).rgb,mx),gb=texture2D(gm,uc).rgb; vec3 gr=mix(ga,gb*1.05,far*.65);
         gr*=turf(p)*vec3(2.1,2.05,1.7); { vec2 ld=abs(p-lc); vec3 tb=texture2D(bend,p/22.+.5/192.).rgb; float tr=smoothstep(.12,.55,tb.b); gr*=1.+(.5*min(length(tb.xy-.502)*2.,1.)*(1.-tr)-.48*tr)*smoothstep(10.8,9.5,max(ld.x,ld.y)); } gr*=1.+.1*smoothstep(.5,.8,noise(p*.09-uTime*vec2(.35,.22)));
         // terra nas encostas, areia na praia, areia molhada na linha d'água
-        float edgeN=(noise(p*.7)-.5)*.7+(noise(p*3.)-.5)*.25; gSand=1.-smoothstep(.75,1.35,vG.y+areia+edgeN);
-        float rip=sin(p.x*3.1+noise(p*.5)*7.+p.y*1.3); vec3 sand=vec3(.86,.73,.5)*(.88+.1*noise(p*22.)+.06*rip+.1*noise(p*1.3));
-        gWet=gSand*(1.-smoothstep(.1,.5,vG.y+sin(uTime*.9+noise(p*.15)*6.)*.13)); sand*=mix(1.,.5,gWet);
+        gSand=gWet=0.; vec3 sand=vec3(0.),nA=vec3(0.,0.,1.); // só calcula a areia onde pode haver areia
+        if(vG.y+areia<1.9){ float edgeN=(noise(p*.7)-.5)*.7+(noise(p*3.)-.5)*.25; gSand=1.-smoothstep(.75,1.35,vG.y+areia+edgeN); }
+        if(gSand>0.){ float fi=p.x*3.1+noise(p*.5)*7.+p.y*1.3,gro=noise(p*22.); sand=vec3(.86,.73,.5)*(.88+.1*gro+.06*sin(fi)+.1*noise(p*1.3)); nA=vec3(cos(fi)*.16,gro*.1-.05,1.);
+          gWet=gSand*(1.-smoothstep(.1,.5,vG.y+sin(uTime*.9+noise(p*.15)*6.)*.13)); sand*=mix(1.,.5,gWet); }
         diffuseColor.rgb=mix(gr,sand,gSand)*texture2D(ao,p/400.+.5).r;
-        vec3 na=mix(texture2D(gn,ua).xyz,texture2D(gn,ub).xyz,mx)*2.-1.; gN=mix(vec3(na.x,-na.y,1.),vec3(cos(p.x*3.1+noise(p*.5)*7.+p.y*1.3)*.16,noise(p*22.)*.1-.05,1.),gSand); gN.xy*=(1.-far*.85)*(1.-gWet*.9)*.6;`)
+        vec3 na=mix(texture2D(gn,ua).xyz,texture2D(gn,ub).xyz,mx)*2.-1.; gN=mix(vec3(na.x,-na.y,1.),nA,gSand); gN.xy*=(1.-far*.85)*(1.-gWet*.9)*.6;`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(mix(.62,.9,gSand),.07,gWet);`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n{ float gk=mix(.12,1.,gSand); material.specularColor*=gk; material.specularColorBlended*=gk; material.specularF90*=gk; } // grama não é encerada')
       .replace('#include <normal_fragment_maps>', `normal=normalize(normal+(viewMatrix*vec4(gN.x,0.,gN.y,0.)).xyz);`);
   };
-  const m = new THREE.Mesh(g, mat); m.userData.u = u; m.receiveShadow = true; return m;
+  const m = new THREE.Mesh(g, mat); m.userData.u = u; m.receiveShadow = true; m.renderOrder = 5; /* é o material mais caro da tela: entra depois do resto do cenário e só pinta o que sobrou */ return m;
 }
 
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S3 = new THREE.Vector3();
@@ -597,7 +598,7 @@ export function buildWorld(scene, renderer) {
     ({ full, tone, n } = m); trunk.instanceMatrix.array.set(m.tr); core.instanceMatrix.array.set(full); mirrorLeaf.instanceMatrix.array.set(full); mirrorLeaf.instanceColor.array.set(tone); trunk.count = core.count = mirrorLeaf.count = n; for (const p of [pT, pL]) { p.instanceMatrix.array.set(m.pal); p.count = m.np; p.instanceMatrix.needsUpdate = true; }
     for (const q of [trunk, core, mirrorLeaf]) q.instanceMatrix.needsUpdate = true; mirrorLeaf.instanceColor.needsUpdate = true; lodT = 0;
   };
-  const kit = { scene, C, torus, white, green, blue, aqua, lime, steel, gold, soil, dark, gl, glB, fall, lawn, padGeo, padMaterial };
+  let alcance = 1; const kit = { scene, C, torus, white, green, blue, aqua, lime, steel, gold, soil, dark, gl, glB, fall, lawn, padGeo, padMaterial };
   return {
     flowers, mirror, plaza, lawn: lawnMesh.userData.phys, mapa: null,
     // estoura as bolhas do ambiente que tocam o trecho de a até b, com folga r; a bolha volta a nascer embaixo na próxima subida
@@ -605,15 +606,17 @@ export function buildWorld(scene, renderer) {
       const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = dx * dx + dy * dy + dz * dz;
       for (const q of bd) { if (!q.r) continue; const x = q.px - a.x, y = q.y - a.y, z = q.pz - a.z, k = l ? Math.min(1, Math.max(0, (x * dx + y * dy + z * dz) / l)) : 0, R = q.r + r; if ((x - dx * k) ** 2 + (y - dy * k) ** 2 + (z - dz * k) ** 2 < R * R) { const s = q.r; q.fora = true; q.r = 0; f(q.px, q.y, q.pz, s); } }
     },
+    // o que muda no cenário com o nível gráfico (ver GRAFICOS, em main.js)
+    qualidade(Q) { lawnMesh.geometry.setDrawRange(0, Math.floor(lawnMesh.geometry.attributes.position.count / 3 * Q.grama) * 3); alcance = Q.longe; if (sun.shadow.mapSize.x !== Q.sombra[0]) { sun.shadow.mapSize.setScalar(Q.sombra[0]); sun.shadow.map?.dispose(); sun.shadow.map = null; } },
     // f: a arena (veja arena.js) ou null para o jardim. Devolve false se já era o mapa em uso
     troca(f) {
       if (f === this.mapa) return false; const velho = this.mapa || jardim; velho.col = colliders.slice(); velho.pads = pads.slice(); if (velho.grupo) velho.grupo.visible = false; this.mapa = f; const m = f || jardim;
       relevo = m.relevo; lim.r = m.limite; areia.value = m.areia ?? .6; colliders.length = pads.length = 0; refazGrade(); terrain.visible = !f; for (const o of soJardim) o.visible = !f;
       if (f && !f.grupo) {
-        f.grupo = new THREE.Group(); f.monta(kit); f.grupo.add(Object.assign(new THREE.Mesh(chaoGeo(f.S, 300), terrain.material), { receiveShadow: true })); scene.add(f.grupo);
+        f.grupo = new THREE.Group(); f.monta(kit); f.grupo.add(Object.assign(new THREE.Mesh(chaoGeo(f.S, 300), terrain.material), { receiveShadow: true, renderOrder: 5 })); scene.add(f.grupo);
         f.ao = oclusao(); f.he = [f.S, 521]; f.alt = alturas(521, f.S, f.nua); f.hm = fundoDoMar(384, f.S); f.lado = f.S; f.mata = mataDe(f.plantas, f.palmas);
       } else { colliders.push(...m.col); pads.push(...m.pads); } if (f) f.grupo.visible = true;
-      if (f && !serra) { const g = terrain.geometry.clone(), p = g.attributes.position, q = g.attributes.normal; for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i), p.getZ(i)) < 92) { p.setY(i, -7.3); q.setXYZ(i, 0, 1, 0); } serra = new THREE.Mesh(g, terrain.material); scene.add(serra); } if (serra) serra.visible = !!f;
+      if (f && !serra) { const g = terrain.geometry.clone(), p = g.attributes.position, q = g.attributes.normal, ix = []; { const a = g.index.array, fora = i => Math.hypot(p.getX(i), p.getZ(i)) > 84; for (let i = 0; i < a.length; i += 3) if (fora(a[i]) || fora(a[i + 1]) || fora(a[i + 2])) ix.push(a[i], a[i + 1], a[i + 2]); g.setIndex(ix); } /* só a serra do horizonte: o miolo ficaria escondido debaixo da arena */ for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i), p.getZ(i)) < 92) { p.setY(i, -7.3); q.setXYZ(i, 0, 1, 0); } serra = new THREE.Mesh(g, terrain.material); serra.renderOrder = 6; scene.add(serra); } if (serra) serra.visible = !!f;
       terrain.userData.u.ao.value = m.ao; ug.alt.value = m.alt; ug.he.value.set(...m.he); um.hm.value = m.hm; um.lado.value = m.lado; planta(m.mata); return true;
     },
     update(dt, focus, cam) {
@@ -621,7 +624,7 @@ export function buildWorld(scene, renderer) {
       // alinha a sombra à grade de texels para não tremer
       const g = 96 / 2048 * 8, fx = Math.round(focus.x / g) * g, fy = Math.round(focus.y / g) * g, fz = Math.round(focus.z / g) * g;
       sun.target.position.set(fx, fy, fz); sun.position.set(fx, fy, fz).addScaledVector(SUN, 120);
-      if ((lodT -= dt) < 0) { lodT = .25; lod(cam, this.zf || 1); }
+      if ((lodT -= dt) < 0) { lodT = .25; lod(cam, (this.zf || 1) * alcance); }
       for (const [o, ax, v] of this.mapa ? this.mapa.gira : spin) o.rotation[ax] += v * dt;
       for (const b of balloons) { b.g.position.y = b.y + Math.sin(t * 0.3 + b.i) * 3; b.g.rotation.y += dt * 0.08; }
       for (const p of pads) { p.k = Math.max(0, p.k - dt * 1.6); for (let i = 0; i < 2; i++) { p.sv += (-190 * p.s - 5 * p.sv) * dt / 2; p.s = Math.min(.5, Math.max(-.62, p.s + p.sv * dt / 2)); } const h = 1 + p.s + Math.sin(t * 2.2 + p.x) * .025, w = 1.44 / Math.pow(h, .3); p.mesh.scale.set(w, 1.12 * h, w); p.mesh.material.uniforms.wob.value = Math.min(1, Math.abs(p.s) + Math.abs(p.sv) * .06); p.mesh.material.uniforms.lit.value = p.k; }

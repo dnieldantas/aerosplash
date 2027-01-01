@@ -56,7 +56,9 @@ class Drops {
     const g = new THREE.SphereGeometry(1, 9, 7); this.tint = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); g.setAttribute('aTint', this.tint);
     this.mesh = new THREE.InstancedMesh(g, bubbleMaterial(), N); this.mesh.frustumCulled = false; this.mesh.count = 0; scene.add(this.mesh);
   }
+  parte = 1; // quanto dos respingos se desenha, pelo nível gráfico
   add(p, v, s, life = 1.6, floor = null, grav = 1, r = 0.62, g = 0.9, b = 1, a = 0.75) {
+    if (this.parte < 1 && Math.random() > this.parte) return;
     const d = this.d[this.i = (this.i + 1) % this.N];
     d.on = true; d.p.copy(p); d.v.copy(v); d.s = s; d.t = d.l = life; d.g = grav; d.floor = floor ?? groundAt(p.x, p.z, p.y).h; d.c = [r, g, b, a];
   }
