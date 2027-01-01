@@ -3,12 +3,13 @@
    (e o silenciador esconde isso) ou enquanto está marcado. */
 import { WORLD_R, colliders, emArena, heightAt } from './world.js';
 
-const ALCANCE = 44, LADO = WORLD_R * 2, PX = 1.6, SOME = 2.2, TAU = Math.PI * 2; // metros do centro à borda; metros e pixels por metro do fundo; segundos até o ponto de um tiro sumir
-function pinta() {
+const PERTO = 44, AMPLO = 78, LADO = WORLD_R * 2, PX = 1.6, SOME = 2.2, TAU = Math.PI * 2; // metros do centro à borda; metros e pixels por metro do fundo; segundos até o ponto de um tiro sumir
+function pinta(f) { // f: a arena em uso, se houver
   const arena = emArena(), n = Math.round(LADO * PX), c = Object.assign(document.createElement('canvas'), { width: n, height: n }), x = c.getContext('2d'), m = LADO / 2, q = LADO / 2 | 0, b = Object.assign(document.createElement('canvas'), { width: q, height: q }), y = b.getContext('2d'), I = y.createImageData(q, q);
-  for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const u = i * 2 - m, v = j * 2 - m, h = heightAt(u, v), k = Math.max(0, Math.min(1, h / 11)), [r, g, a] = !arena && u * u + v * v < 231 ? [236, 246, 250] : h < -4 ? [66, 178, 226] : h < 0 ? [112, 214, 240] : h < (arena ? .5 : .9) ? [240, 232, 196] : [150 - 46 * k, 214 - 26 * k, 92 - 14 * k]; I.data.set([r, g, a, 255], (j * q + i) * 4); }
+  for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) { const u = i * 2 - m, v = j * 2 - m, h = heightAt(u, v), k = Math.max(0, Math.min(1, h / (f?.grande ? 30 : 11))), [r, g, a] = !arena && u * u + v * v < 231 ? [236, 246, 250] : h < -4 ? [66, 178, 226] : h < 0 ? [112, 214, 240] : h < (arena ? .5 : .9) ? [240, 232, 196] : [150 - 46 * k, 214 - 26 * k, 92 - 14 * k]; I.data.set([r, g, a, 255], (j * q + i) * 4); }
   y.putImageData(I, 0, 0); x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, n, n); x.scale(PX, PX); x.translate(m, m); x.lineCap = x.lineJoin = 'round';
   const caixa = (o, cor, borda) => { const [a, b] = o.q, t = o.t; x.beginPath(); x.roundRect(o.x - a - t, o.z - b - t, 2 * (a + t), 2 * (b + t), t); x.fillStyle = cor; x.fill(); if (borda) { x.lineWidth = .3; x.strokeStyle = borda; x.stroke(); } };
+  if (f?.ruas) { const traco = (L, w, cor) => { x.beginPath(); L.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.lineWidth = w * 2; x.strokeStyle = cor; x.stroke(); }; for (const t of f.trilhas()) traco(t.L, t.w, '#e3c08c'); for (const [t, w, L] of f.ruas) traco(L, w, t === 2 ? '#f2f8fa' : '#c3d5de'); }
   for (const o of colliders) if (o.piso) caixa(o, '#e6f2f7', '#b9d3de');
   for (const o of colliders) { // obstáculos no chão; o que flutua fica de fora
     if (o.s || o.y1 - o.y0 < 1.2 || o.y0 > Math.max(0, heightAt(o.x, o.z)) + 3.2) continue;
@@ -20,10 +21,10 @@ function pinta() {
 }
 export class Mapa {
   constructor(el) { this.el = el; this.x = el.getContext('2d'); this.t = 0; this.id = 0; this.fundos = []; }
-  troca(id) { this.id = id; }
+  troca(id, f) { this.id = id; this.f = f; }
   // P: jogador; yaw: para onde a câmera olha; L: pontos { x, z, cor, r, a (0 a 1), preso (fica na borda quando está longe), dir (seta) }; T: tanques
   desenha(dt, P, yaw, L, T) {
-    if ((this.t -= dt) > 0) return; this.t = 1 / 40; const { el, x } = this, n = Math.round(el.clientWidth * Math.min(2, devicePixelRatio || 1)) || 0; if (!n) return; if (el.width !== n) el.width = el.height = n; this.fundo = this.fundos[this.id] ||= pinta();
+    if ((this.t -= dt) > 0) return; this.t = 1 / 40; const { el, x } = this, n = Math.round(el.clientWidth * Math.min(2, devicePixelRatio || 1)) || 0; if (!n) return; if (el.width !== n) el.width = el.height = n; this.fundo = this.fundos[this.id] ||= pinta(this.f); const ALCANCE = this.f?.grande ? AMPLO : PERTO;
     const m = n / 2, k = m / ALCANCE, R = m * .9; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, n, n); x.save(); x.beginPath(); x.arc(m, m, m, 0, TAU); x.clip(); x.fillStyle = '#42b2e2'; x.fillRect(0, 0, n, n);
     x.translate(m, m); x.rotate(yaw); x.scale(k, k); x.translate(-P.x, -P.z); x.drawImage(this.fundo, -LADO / 2, -LADO / 2, LADO, LADO);
     for (const t of T) { if (Math.abs(t.x - P.x) > ALCANCE + 4 || Math.abs(t.z - P.z) > ALCANCE + 4) continue; x.beginPath(); x.arc(t.x, t.z, t.r, 0, TAU); x.fillStyle = t.alive ? '#23b4ea' : '#23b4ea55'; x.fill(); x.lineWidth = .7; x.strokeStyle = '#fff'; x.stroke(); }

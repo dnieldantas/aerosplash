@@ -1,6 +1,6 @@
 // Menu, configurações e diálogos. Para criar uma barra lateral nova, basta acrescentar uma linha em BARS e tratar a ação em main.js.
 import { Logo } from './logo.js'; import { Seletor } from './cor.js'; import { limpaCodigo } from '../sala.js'; import { ACESSORIOS, SO_COR, TONS } from '../visual.js'; import { PECAS, LUGARES, limpaLista, notasCom, pecasDe } from '../attach.js'; import { WEAPONS, daClasse } from '../weapons.js';
-import { EQUIPA, GRUPOS, LETAIS, PERKS, PRIMARIAS, TATICOS, gasto, indice, limpaLoadout, maxPecas, mudaPerk, pontos, serveB } from '../loadout.js'; import { icone } from './icones.js'; import { MODOS, REGRAS, SKILL } from '../duelo.js'; import { NOMES } from '../arena.js';
+import { EQUIPA, GRUPOS, LETAIS, PERKS, PRIMARIAS, TATICOS, gasto, indice, limpaLoadout, maxPecas, mudaPerk, pontos, serveB } from '../loadout.js'; import { icone } from './icones.js'; import { MODOS, REGRAS, SKILL } from '../duelo.js'; import { NA_LISTA, NOMES } from '../arena.js';
 const escreve = e => e?.tagName === 'TEXTAREA' || (e?.tagName === 'INPUT' && e.type === 'text'), $ = id => document.getElementById(id), desktop = navigator.userAgent.includes('Electron');
 // quique: cresce, passa do ponto, recua e assenta
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), bounce = e => { if (e?.tagName !== 'BUTTON' || calm.matches) return; e.q?.cancel(); e.q = e.animate({ scale: [1, 1.12, .955, 1.035, .99, 1], offset: [0, .28, .52, .72, .87, 1], easing: 'ease-in-out' }, 520); };
@@ -20,7 +20,7 @@ export const BARS = {
 const JOGAR = [['versus', 'Versus', 'Online matches for up to 6 players'], ['horda', 'Horde', 'Endless waves of glass and a boss every five']];
 // o que o líder escolhe na sala: cada lista abre por cima do painel. Um modo novo entra em MODOS (duelo.js), aqui e com um print em src/ui/modos
 const LISTAS = {
-  mapa: { nome: 'Choose a map', r: 'mp', l: NOMES.map((n, i) => [n, ['Open park, walls to run on', 'Two houses, one square', 'A pavilion by the sea', 'Shops, bridges and a canal'][i] || '', 'mapa' + i]) },
+  mapa: { nome: 'Choose a map', r: 'mp', so: NA_LISTA, l: NOMES.map((n, i) => [n, ['Open park, walls to run on', 'Two houses, one square', 'A pavilion by the sea', 'Shops, bridges and a canal', 'Peaks, a beach and a cable line'][i] || '', 'mapa' + i]) },
   modo: { nome: 'Choose a mode', r: 'eq', l: MODOS.map((n, i) => [n, ['Everyone for themselves', 'Two teams, one shared score'][i] || '', ['livre', 'times'][i]]) },
   regras: { nome: 'Match settings', l: [['Kills to win', 'k', REGRAS.k, n => n], ['Time limit', 'm', REGRAS.m, n => n ? n + ' min' : 'No limit']] },
   bots: { nome: 'Bots', l: [['How many', 'bn', [0, 1, 2, 3, 4, 5], n => n || 'None'], ['Difficulty', 'bf', [0, 1, 2, 3, 4], n => SKILL[n]]] },
@@ -87,7 +87,7 @@ export class UI {
   lista(t) {
     const D = $('dlista'), L = LISTAS[t], era = this.ls; D.hidden = !L; this.ls = t; for (const b of $('dcartas').children) b.classList.toggle('on', b.dataset.l === t); if (!L) return era && mark($('dcartas').querySelector(`[data-l=${era}]`));
     D.className = t; D.querySelector('h2').textContent = L.nome; const bt = (k, v, html) => { const b = document.createElement('button'); b.dataset.r = `${k}:${v}`; b.innerHTML = html; b.onclick = () => { this.audio.select(); this.act('regra', { [k]: v }); if (L.r) this.lista(''); }; return b; };
-    D.lastElementChild.replaceChildren(...L.r ? L.l.map(([n, txt, img], i) => bt(L.r, i, `<i class="m-${img}"></i><span><b>${n}</b><small>${txt}</small></span>`)) : L.l.map(([n, k, vs, f]) => { const d = document.createElement('div'); d.className = 'regra'; d.append(Object.assign(document.createElement('span'), { textContent: n }), ...vs.map(v => bt(k, v, f(v)))); return d; }));
+    D.lastElementChild.replaceChildren(...L.r ? L.l.map(([n, txt, img], i) => bt(L.r, i, `<i class="m-${img}"></i><span><b>${n}</b><small>${txt}</small></span>`)).filter((_, i) => !L.so || L.so.includes(i)) : L.l.map(([n, k, vs, f]) => { const d = document.createElement('div'); d.className = 'regra'; d.append(Object.assign(document.createElement('span'), { textContent: n }), ...vs.map(v => bt(k, v, f(v)))); return d; }));
     this.marcados(); mark(D.querySelector('[data-r].on'));
   }
   marcados() { for (const b of $('dlista').querySelectorAll('[data-r]')) { const [k, v] = b.dataset.r.split(':'); b.classList.toggle('on', this.regras[k] === +v); } }

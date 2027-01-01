@@ -6,7 +6,7 @@ import { Rig, contorno } from './rig.js'; import { CORES, LIVRE, PADRAO, paletaD
 import { crackMaterial } from './glass.js';
 import { Enemy, limpo } from './enemies.js';
 import { WEAPONS, makeGun, updateGun } from './weapons.js'; import { arma as comPecas, deBits, paraBits } from './attach.js';
-import { LETAIS, bitsDe, temBit } from './loadout.js'; import { colliders, emArena, groundAt, heightAt, solidAt } from './world.js'; import { ARENAS } from './arena.js';
+import { LETAIS, bitsDe, temBit } from './loadout.js'; import { colliders, emArena, groundAt, heightAt, solidAt } from './world.js'; import { ARENAS, NA_LISTA } from './arena.js';
 import { Bot, LOADOUTS, NIVEIS, NOMES_BOT } from './bot.js'; import { rotaDe } from './rota.js'; import { Malha, VAGAS } from './malha.js'; import { Sala } from './sala.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, a1 = V(), a2 = V(), agora = () => performance.now() / 1000, giro = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
@@ -16,7 +16,7 @@ const TAXA = 1 / 40, CAMPOS = 20, PRACA = 30, BIT = { chao: 1, desliza: 2, mar: 
 const num = (v, m = 1e4) => Number.isFinite(v) ? clamp(v, -m, m) : 0, vet = (l, m) => Array.isArray(l) ? V(num(l[0], m), num(l[1], m), num(l[2], m)) : V(), r3 = v => [v.x, v.y, v.z].map(k => Math.round(k * 1000) / 1000);
 export const limpaNome = s => String(s ?? '').normalize('NFC').replace(/[\p{C}\p{Z}:]+/gu, ' ').trim().slice(0, 14).trim();
 // regras que o líder escolhe: em times (1) ou todos contra todos (0); kills para vencer, somadas no time; e minutos de partida (0: sem limite)
-export const TIMES = [0, 1], /* a cor de cada time, em CORES */ MODOS = ['Free for All', 'Team Deathmatch'], REGRAS = { k: [5, 10, 20, 30], m: [5, 10, 15, 0] }, limpaRegras = r => ({ mp: ARENAS.length > r?.mp && r.mp > 0 ? r.mp | 0 : 0, eq: r?.eq === 1 ? 1 : 0, k: REGRAS.k.includes(r?.k) ? r.k : 10, m: REGRAS.m.includes(r?.m) ? r.m : 10 });
+export const TIMES = [0, 1], /* a cor de cada time, em CORES */ MODOS = ['Free for All', 'Team Deathmatch'], REGRAS = { k: [5, 10, 20, 30], m: [5, 10, 15, 0] }, limpaRegras = r => ({ mp: NA_LISTA.includes(r?.mp) ? r.mp : NA_LISTA.at(-1), eq: r?.eq === 1 ? 1 : 0, k: REGRAS.k.includes(r?.k) ? r.k : 10, m: REGRAS.m.includes(r?.m) ? r.m : 10 });
 export const SKILL = [...NIVEIS.map(n => n.nome), 'Mixed'], /* Mixed: cada bot de um nível */ limpaBots = b => ({ bn: Number.isInteger(b?.bn) ? clamp(b.bn, 0, VAGAS - 1) : 0, bf: Number.isInteger(b?.bf) && b.bf >= 0 && b.bf < SKILL.length ? b.bf : 1 }); // bn: quantos bots; bf: a habilidade deles
 const BOT = 50; // os bots são os jogadores de número 50 em diante
 const corCerta = (c, id) => Number.isInteger(c) && (CORES[c] || (c >= LIVRE && c < LIVRE * 2)) ? c : id;
@@ -185,7 +185,7 @@ export class Duelo {
   nitido(R) { return (R.perk('incognito') ? .28 : 1) * (this.g.player.perk('olhos') ? 2 : 1); }
   // no começo, todos em roda, à mesma distância uns dos outros
   // no todos contra todos, os lugares da arena ficam espalhados por ela inteira (iguais em todos os PCs)
-  get soltos() { const r = this.rota; return r.soltos ||= r.espalha(14, ...ARENAS[this.regras.mp].nasce[0][0]); }
+  get soltos() { const r = this.rota; return r.soltos ||= r.espalha(ARENAS[this.regras.mp].grande ? 30 : 14, ...ARENAS[this.regras.mp].nasce[0][0]); }
   roda(eu = this.eu, vaga = this.vaga) {
     const N = ARENAS[this.regras.mp]?.nasce; if (N) { const L = this.regras.eq ? this.doTime(eu.time) : [...this.gente.values()], i = Math.max(0, L.sort((a, b) => a.id - b.id).indexOf(eu)); return this.regras.eq ? N[eu.time][i % N[0].length] : this.soltos[i % this.soltos.length]; } // arena: cada um no seu lugar marcado
     for (let i = 0; i < 80; i++) { const a = vaga + Math.sin(i * 2.4) * i * .006, r = PRACA + Math.cos(i * 2.4) * i * .25, x = Math.sin(a) * r, z = Math.cos(a) * r; if (heightAt(x, z) >= 1 && limpo(x, z, 1.4)) return [x, z]; } return [Math.sin(vaga) * PRACA, Math.cos(vaga) * PRACA];
@@ -193,10 +193,10 @@ export class Duelo {
   // lugar para renascer: chão limpo, longe dos rivais e, quando dá, fora da vista deles
   lugar(eu = this.eu) {
     const L = [...this.gente.values()].filter(j => j !== eu && !this.aliados(j, eu)).map(j => this.corpo(j)).filter(c => !c.morto); let m = null, mn = -1e9;
-    const N = ARENAS[this.regras.mp]?.nasce, F = N && (this.regras.eq ? N.flat() : this.soltos); for (let i = 0; i < (F ? F.length : 160); i++) {
+    const N = ARENAS[this.regras.mp]?.nasce, grande = ARENAS[this.regras.mp]?.grande, F = N && (this.regras.eq && !grande ? N.flat() : this.soltos); for (let i = 0; i < (F ? F.length : 160); i++) {
       const a = Math.random() * 6.283, r = 16 + Math.random() * 38, [x, z] = F ? F[i] : [Math.cos(a) * r, Math.sin(a) * r]; if (!F && (heightAt(x, z) < 1 || !limpo(x, z, 1.4))) continue; const y = heightAt(x, z) + 1.4; let n = Math.random() * 6, perto = 60;
       for (const { pos: q } of L) { const d = Math.hypot(x - q.x, z - q.z); perto = Math.min(perto, d); if (d < 60) { let ve = true; for (let k = 1; k < 24 && ve; k++) if (solidAt(x + (q.x - x) * k / 24, y + (q.y + 1.4 - y) * k / 24, z + (q.z - z) * k / 24)) ve = false; if (ve) n -= 18; } }
-      n += Math.min(perto, 42) - (perto < 22 ? 60 : 0); if (n > mn) { mn = n; m = [x, z]; }
+      n += Math.min(perto, 42) - (perto < 22 ? 60 : 0); if (grande && L.length) { const d = Math.min(...L.map(c => Math.hypot(x - c.pos.x, z - c.pos.z))); n -= Math.max(0, d - 70) * .5; } /* mapa grande: longe do perigo, mas a poucos segundos da briga */ if (n > mn) { mn = n; m = [x, z]; }
     }
     return m || this.roda(eu);
   }

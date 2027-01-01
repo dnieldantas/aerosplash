@@ -4,13 +4,14 @@
    Tudo que é sólido entra em `colliders` com o número do conjunto a que pertence (g): peças de conjuntos diferentes nunca se atravessam (o roteiro de teste mede). */
 import * as THREE from 'three';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { baia } from './baia.js';
 import { NOISE, colliders, gloss, groundAt, ilhotas, nt, pads, weather } from './world.js';
 
-const G = 1, PISO = .12, TAU = Math.PI * 2, ss = THREE.MathUtils.smoothstep; // altura do chão; espessura dos pisos
+let G = 1, LEVE = false; const PISO = .12, /* LEVE: cantos com menos polígonos, para um mapa com muitas construções */ TAU = Math.PI * 2, ss = THREE.MathUtils.smoothstep; // altura do chão; espessura dos pisos
 const redondo = (s, x, y, r) => { s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, r - y, r, -TAU / 4, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, TAU / 4); s.lineTo(r - x, y); s.absarc(r - x, y - r, r, TAU / 4, TAU / 2); s.lineTo(-x, r - y); s.absarc(r - x, r - y, r, TAU / 2, TAU * .75); return s; };
 // caixa de cantos redondos, com a base em y = 0. b: quanto as bordas são arredondadas
 function caixaG(hx, hz, h, r, b = .07) {
-  b = Math.min(b, h * .45); const g = new THREE.ExtrudeGeometry(redondo(new THREE.Shape(), hx - b, hz - b, Math.max(.01, Math.min(r, hx, hz) - b)), { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 9, steps: 1 });
+  b = Math.min(b, h * .45); const g = new THREE.ExtrudeGeometry(redondo(new THREE.Shape(), hx - b, hz - b, Math.max(.01, Math.min(r, hx, hz) - b)), { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: LEVE ? 2 : 3, curveSegments: LEVE ? h < .3 ? 3 : 5 : 9, steps: 1 });
   return toCreasedNormals(g.rotateX(-TAU / 4).translate(0, b, 0), .7);
 }
 const pisoMat = (cor, tabua) => { // ladrilho claro ou tábuas; o desenho segue a posição no mundo
@@ -31,6 +32,9 @@ class Obra {
   par(faz) { for (const v of [false, true]) { this.vira = v; faz(v ? this.m.coral : this.m.aqua, v); } this.vira = false; }
   p(x, z) { return this.vira ? [-x, -z] : [x, z]; }
   novo() { return ++this.g; }
+  leve(v) { LEVE = v; this.longe = v; }
+  nivel(y) { G = y; } get y() { return G; } // altura do chão em que as próximas peças se apoiam
+  caixa(x, z, hx, hz, y, h, r, m) { this.poe(caixaG(hx, hz, h, r, .1), m, x, y, z); }
   poe(g, m, x, y, z) { [x, z] = this.p(x, z); g = g.index ? g.toNonIndexed() : g.clone(); for (const k in g.attributes) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (this.vira) g.rotateY(Math.PI); g.translate(x, y, z); if (!this.l.has(m)) this.l.set(m, []); this.l.get(m).push(g); }
   solta(g, m, x, y, z, camada = 0) { [x, z] = this.p(x, z); const o = new THREE.Mesh(g, m); o.position.set(x, y, z); if (this.vira) o.rotation.y = Math.PI; o.layers.set(camada); this.f.grupo.add(o); return o; }
   solido(x, z, hx, hz, y0, y1, r, extra) { [x, z] = this.p(x, z); r = Math.min(r, hx, hz); colliders.push({ x, z, r: Math.hypot(hx - r, hz - r) + r, y0, y1, t: r, q: [hx - r, hz - r, 1, 0], g: this.g, ...extra }); }
@@ -89,8 +93,9 @@ class Obra {
     for (let i = 0; i < 6; i++) this.poe(new THREE.CylinderGeometry(1.15, 1.15, .6, 20, 1, false, -TAU / 4, TAU / 2).rotateZ(TAU / 4).rotateX(-TAU / 4).scale(1, .24, 1), i % 2 ? this.m.white : a, x - 1.5 + i * .6, G + 2.82, z); for (let i = 0; i < 4; i++) this.poe(new THREE.SphereGeometry(.17, 16, 12), [this.m.sol, this.m.coral, this.m.lime, this.m.aqua][i], x - .9 + i * .6, G + 1.2, z + (i % 2 ? .12 : -.12));
   }
   aneis(x, y, z, r) { for (const [q, t, m, e, v] of [[r, .09, this.m.steel, 'z', .5], [r * 1.12, .06, this.m.gold, 'y', -.4]]) { const o = this.solta(new THREE.TorusGeometry(q, t, 14, 80), m, x, y, z); o.castShadow = true; if (e === 'z') o.rotation.x = 1.2; else o.rotation.y = .8; this.f.gira.push([o, e, v]); } }
-  // funde tudo por material: a arena inteira são poucos desenhos
-  fecha() { for (const [m, l] of this.l) { const o = new THREE.Mesh(mergeGeometries(l), m), fino = m === this.m.aqua || m === this.m.lime || m === this.m.coral || m.transparent; o.castShadow = !m.transparent; o.receiveShadow = !m.transparent; if (fino) o.layers.set(1); this.f.grupo.add(o); } this.f.curas = this.f.curas.map(([x, z, y]) => [x, groundAt(x, z, y).h, z]); }
+  // funde tudo por material: a arena inteira são poucos desenhos. zona: num mapa grande, um desenho por quadra de tantos metros, para a câmera pular as que não vê
+  fecha(zona = 0) { const L = []; for (const [m, l] of this.l) { if (!zona) { L.push([m, l]); continue; } const Z = new Map(); for (const g of l) { g.computeBoundingBox(); const b = g.boundingBox, k = Math.round((b.min.x + b.max.x) / 2 / zona) * 100 + Math.round((b.min.z + b.max.z) / 2 / zona); if (!Z.has(k)) Z.set(k, []); Z.get(k).push(g); } for (const q of Z.values()) L.push([m, q]); } for (const [m, l] of L) { const o = new THREE.Mesh(mergeGeometries(l), m), fino = m === this.m.aqua || m === this.m.lime || m === this.m.coral || m.transparent; o.castShadow = !m.transparent; o.receiveShadow = !m.transparent; if (fino || (this.longe && m !== this.m.white && m !== this.m.deck && m !== this.m.janela && m !== this.m.lawn && m !== this.m.piso)) o.layers.set(1); this.f.grupo.add(o);
+    if (this.longe && ![this.m.white, this.m.deck, this.m.janela, this.m.lawn, this.m.aqua, this.m.coral].includes(m)) { o.geometry.computeBoundingSphere(); (this.f.miudos ||= []).push(o); } } /* o que é miúdo some de longe (ver lod, em world.js) */ this.f.curas = this.f.curas.map(([x, z, y]) => [x, groundAt(x, z, y).h, z]); }
 }
 const y0 = h => G + h + .02;
 
@@ -159,4 +164,4 @@ const arena = (nome, hx, hz, faz) => {
   f.nua = (x, z) => colliders.some(c => !c.s && c.y0 < G + .3 && Math.abs(x - c.x) < c.r + .1 && Math.abs(z - c.z) < c.r + .1 && (c.q ? Math.hypot(Math.max(Math.abs(x - c.x) - c.q[0], 0), Math.max(Math.abs(z - c.z) - c.q[1], 0)) < c.t + .12 : Math.hypot(x - c.x, z - c.z) < c.r + .1));
   return f;
 };
-export const ARENAS = [null, arena('Twin Villas', 38, 23, casas), arena('Marina Club', 37, 29, clube), arena('Canal Market', 36, 29, canal)], NOMES = ['Garden', ...ARENAS.slice(1).map(a => a.nome)];
+export const ARENAS = [null, arena('Twin Villas', 38, 23, casas), arena('Marina Club', 37, 29, clube), arena('Canal Market', 36, 29, canal), baia(Obra)], NA_LISTA = [0, 4] /* os mapas que se pode escolher; os três pequenos estão guardados */, NOMES = ['Garden', ...ARENAS.slice(1).map(a => a.nome)];

@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { Rig, gelMaterial } from './rig.js';
 import { WEAPONS, updateGun } from './weapons.js'; import { EQUIPA, PERKS, indice, sorteia } from './loadout.js'; import { arma, fichaCom, limpaPecas } from './attach.js';
 import { SURFA, efeitos } from './powers.js';
-import { castWorld, contactN, groundAt, heightAt, pads, resolve, solidAt, wallAt, lim } from './world.js';
+import { castWorld, contactN, groundAt, heightAt, pads, resolve, solidAt, wallAt, lim, cabos } from './world.js';
 
-const RUN = 10.5, SURF = 16, damp = (x, y, k, dt) => x + (y - x) * (1 - Math.exp(-k * dt)), clamp = THREE.MathUtils.clamp;
+const RUN = 10.5, SURF = 16, LINHA = 27 /* m/s no bondinho */, damp = (x, y, k, dt) => x + (y - x) * (1 - Math.exp(-k * dt)), clamp = THREE.MathUtils.clamp;
 const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), t3 = new THREE.Vector3(), RAD = .4, H = 1.9;
 
 const DASH = 2.2; // segundos para recuperar cada carga do dash
@@ -17,8 +17,15 @@ export class Player {
   }
   // power-ups da partida: up guarda os níveis, k os valores já calculados
   power(id) { const antes = WEAPONS.map((_, i) => this.cabe(i)); this.up[id] = (this.up[id] || 0) + 1; this.calcula(); this.pente = this.pente.map((n, i) => n + this.cabe(i) - antes[i]); if (id === 'vida') this.hp = Math.min(this.k.vida, this.hp + 25); if (id === 'impulso') this.dashes++; if (id === 'escudo') this.guard = 0; }
-  reset() { this.up = {}; this.rec = null; this.extra = this.base.includes('sorte') ? sorteia(this.base) : ''; this.serie = this.coldre = 0; this.tonto = 0; this.cargas = { letal: 9, tatico: 9 }; this.volta = { letal: 0, tatico: 0 }; this.solto = true; this.gastos = {}; this.bebeu = 0; this.golpe = 0; this.fole = 1; this.cansada = this.noMar = false; this.calcula(); for (const v in this.cargas) this.cargas[v] = this.maxCarga(v); this.pente = WEAPONS.map((_, i) => this.cabe(i)); this.empunha(this.lista[0]); this.guard = 0; this.fuel = 0; this.thrust = false; this.board = null; this.dual(false); this.pos.set(0, 5.3, 12); this.vel.set(0, 0, 0); Object.assign(this, { yaw: 0, pitch: -.05, hp: 100, water: 100, grounded: true, onWater: false, coyote: 0, buf: 0, jumps: 1, dashes: 2, dashT: 0, dashCd: 0, sliding: false, slopeV: 0, inv: 0, fireCd: 0, bombCd: 0, regen: 0, wet: 0, soak: 0, sunk: 0, depth: 0, gasp: 0, alerta: 0, adrift: false, wjT: 0, gliding: false, flow: 0, dead: false, wall: null, wallCd: 0, wallLast: null, touch: null, touchT: 0 }); this.cam.y = this.pos.y; }
+  reset() { this.cabo = null; this.caboCd = .5; this.up = {}; this.rec = null; this.extra = this.base.includes('sorte') ? sorteia(this.base) : ''; this.serie = this.coldre = 0; this.tonto = 0; this.cargas = { letal: 9, tatico: 9 }; this.volta = { letal: 0, tatico: 0 }; this.solto = true; this.gastos = {}; this.bebeu = 0; this.golpe = 0; this.fole = 1; this.cansada = this.noMar = false; this.calcula(); for (const v in this.cargas) this.cargas[v] = this.maxCarga(v); this.pente = WEAPONS.map((_, i) => this.cabe(i)); this.empunha(this.lista[0]); this.guard = 0; this.fuel = 0; this.thrust = false; this.board = null; this.dual(false); this.pos.set(0, 5.3, 12); this.vel.set(0, 0, 0); Object.assign(this, { yaw: 0, pitch: -.05, hp: 100, water: 100, grounded: true, onWater: false, coyote: 0, buf: 0, jumps: 1, dashes: 2, dashT: 0, dashCd: 0, sliding: false, slopeV: 0, inv: 0, fireCd: 0, bombCd: 0, regen: 0, wet: 0, soak: 0, sunk: 0, depth: 0, gasp: 0, alerta: 0, adrift: false, wjT: 0, gliding: false, flow: 0, dead: false, wall: null, wallCd: 0, wallLast: null, touch: null, touchT: 0 }); this.cam.y = this.pos.y; }
+  /* Bondinho: quem entra no aro de uma estação viaja pela linha dentro de uma bolha, podendo mirar e atirar; pular desce no meio do caminho */
+  bondinho(dt, I) {
+    const C = this.cabo, c = C.c, p = this.pos, v = this.vel, o = t1.copy(p), pressa = .35 + .65 * Math.min(1, 7 * Math.min(C.t, 1 - C.t) + .12); C.t = Math.min(1, C.t + dt * LINHA * pressa / c.L); const t = C.volta ? 1 - C.t : C.t, q = 1 - t;
+    p.set(q * q * c.a.x + 2 * q * t * c.m.x + t * t * c.b.x, q * q * c.a.y + 2 * q * t * c.m.y + t * t * c.b.y, q * q * c.a.z + 2 * q * t * c.m.z + t * t * c.b.z); v.copy(p).sub(o).divideScalar(Math.max(dt, 1e-4)); this.grounded = this.onWater = this.sliding = this.thrust = this.gliding = false; this.slopeV = 0;
+    if (I.jump && C.t > .06) { this.cabo = null; this.caboCd = 1.2; this.buf = 0; v.y = Math.max(v.y * .3, 0) + 8; this.jumps = this.k.pulos; this.g.audio.jump(1); this.g.fx.bubbles(p, 24, 4); } else if (C.t >= 1) { const s = c.sai[C.volta ? 0 : 1]; this.cabo = null; this.caboCd = 1; v.set(s.x - p.x, 0, s.z - p.z).normalize().multiplyScalar(6); p.copy(s); this.g.audio.land(); this.g.fx.bubbles(p, 24, 4); }
+  }
   move(dt, I) {
+    if (this.cabo) { this.inp.set(0, 0); this.dashT -= dt; this.inv -= dt; return this.bondinho(dt, I); } this.caboCd -= dt;
     const v = this.vel, p = this.pos, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     // entrada analógica: teclas também aceleram/curvam suavemente
     this.inp.x = damp(this.inp.x, I.x, 13, dt); this.inp.y = damp(this.inp.y, I.y, 13, dt); const mag = Math.min(1, this.inp.length()), wx = mag > .02 ? (cy * this.inp.x + sy * this.inp.y) : 0, wz = mag > .02 ? (-sy * this.inp.x + cy * this.inp.y) : 0, wl = Math.hypot(wx, wz) || 1;
@@ -44,13 +51,20 @@ export class Player {
     this.thrust = this.fuel > 0 && !this.grounded && !this.wall && I.jumpHeld && this.dashT <= 0 && (this.thrust || v.y < 5); if (this.thrust) this.fuel = Math.max(0, this.fuel - dt);
     this.gliding = !this.thrust && !this.grounded && !this.wall && I.jumpHeld && v.y < -2.5 && this.jumps === 0; if (this.thrust) v.y = damp(v.y, p.y - Math.max(0, groundAt(p.x, p.z, p.y).h) > 16 ? -.5 : 7.5, 4, dt); else if (!this.grounded && !this.wall) { v.y -= (I.jumpHeld && v.y > 0 ? 21 : 29) * dt; if (this.gliding) v.y = Math.max(v.y, damp(v.y, -3, 9, dt)); if (this.dashT > 0) v.y = Math.max(v.y, -1); }
     const r = Math.hypot(p.x, p.z); if (r > lim.r) { v.x -= p.x / r * 60 * dt; v.z -= p.z / r * 60 * dt; }
-    const oy = p.y, fall = v.y; let onSph = false; for (let i = 0, n = Math.max(1, Math.ceil(v.length() * dt / .5)); i < n; i++) { p.addScaledVector(v, dt / n); onSph = resolve(p, v, RAD, H); } const gr = groundAt(p.x, p.z, Math.max(p.y, oy)), wasG = this.grounded;
+    const oy = p.y, fall = v.y; let onSph = false; for (let i = 0, n = Math.max(1, Math.ceil(v.length() * dt / .5)); i < n; i++) { p.addScaledVector(v, dt / n); onSph = resolve(p, v, RAD, H); this.encosta(p, v); } const gr = groundAt(p.x, p.z, Math.max(p.y, oy)), wasG = this.grounded;
     if (this.wall) { const k = wallAt(p, 1.2, this.wall.c); if (k) { const pull = (k.gap - RAD - .01) * Math.min(1, dt * 25); p.x -= k.nx * pull; p.z -= k.nz * pull; } }
-    if (v.y <= .01 && (p.y <= gr.h || (wasG && p.y - gr.h < .4 && this.coyote > .05))) {
+    if (this.aPrumo && gr.h <= heightAt(p.x, p.z) + .01) { this.grounded = this.onWater = this.sphN = false; if (p.y < gr.h) p.y = gr.h; if (v.y <= 0) { v.y = Math.max(v.y, -9); } }
+    else if (v.y <= .01 && (p.y <= gr.h || (wasG && p.y - gr.h < .4 && this.coyote > .05))) {
       this.slopeV = wasG ? damp(this.slopeV, (gr.h - oy) / dt, 20, dt) : 0; p.y = gr.h; v.y = 0; this.grounded = true; this.sphN = false; this.onWater = gr.water;
       if (!wasG) { this.rig.land(clamp(-fall * .16, .5, 4)); if (fall < -5) this.punchCam(0, -Math.min(.05, -fall * .0022)); if (gr.water) this.g.audio.splash(clamp((-fall - 3) / 14, .15, 1), !!this.k.prancha); else this.g.audio.land(); if (fall < -11 && !gr.water) { const q = this.slope(); this.g.fx.rings.add(p.x + q.x * .12, p.y + .13, p.z + q.z * .12, q.x, 1, q.z, 1 + Math.min(1.6, -fall * .06), .55); } if (gr.water) { this.g.fx.splash(p, 40, 4, .1); } }
     } else { this.grounded = onSph && v.y <= 0; this.sphN = this.grounded; this.onWater = false; if (p.y < gr.h) p.y = gr.h; }
     for (const k of pads) if (Math.hypot(p.x - k.x, p.z - k.z) < k.r && p.y - k.y < .7 && p.y >= k.y - .3 && v.y <= 1) { v.y = 25; this.grounded = false; this.coyote = 0; this.jumps = this.k.pulos; k.k = 1; k.sv = -11; this.g.fx.rings.add(k.x, k.y + .5, k.z, 0, 1, 0, 2.6, .5, 1); this.rig.land(-3); this.g.audio.pad(); this.g.fx.bubbles(p, 24, 5); }
+    if (cabos.length && this.caboCd <= 0) for (const c of cabos) for (const q of [c.a, c.b]) if (Math.hypot(p.x - q.x, p.z - q.z) < 1.55 && Math.abs(p.y - q.y) < 1.1) { this.endWall(); this.cabo = { c, t: 0, volta: q === c.b }; this.dashT = 0; this.g.audio.pad(); this.g.fx.bubbles(p, 24, 4); return; }
+  }
+  // encosta a prumo (mais de 52 graus) é parede: barra quem sobe e faz escorregar quem está nela
+  encosta(p, v) {
+    const h = heightAt(p.x, p.z); this.aPrumo = false; if (h < 1 || p.y > h + .02) return; const e = .45, gx = (heightAt(p.x + e, p.z) - heightAt(p.x - e, p.z)) / (2 * e), gz = (heightAt(p.x, p.z + e) - heightAt(p.x, p.z - e)) / (2 * e), g = Math.hypot(gx, gz); if (g < 1.28) return;
+    const nx = -gx / g, nz = -gz / g, k = Math.min(.6, (h - p.y) / g); p.x += nx * k; p.z += nz * k; const d = v.x * nx + v.z * nz; if (d < 0) { v.x -= nx * d; v.z -= nz * d; } this.aPrumo = true; v.y = Math.max(v.y, -16);
   }
   endWall(cd = .25) { if (!this.wall) return; this.wallLast = this.wall.c; this.wallCd = cd; this.wall = null; }
   wallRun(dt, I, wx, wz, mag, sp) {

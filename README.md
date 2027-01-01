@@ -44,6 +44,7 @@ O jogo é pesado para a placa de vídeo. Se estiver lento, feche outros programa
 | Mouse ou setas | Virar a câmera |
 | Clique ou `Enter` | Atirar |
 | Botão direito ou `X` | Mirar |
+| `V` (controle: direcional para cima) | Alternar a mira entre primeira e terceira pessoa |
 | `Espaço` | Pular; no ar, pula de novo; segurado, plana |
 | `Shift` | Impulso |
 | `C` | Deslizar |
@@ -53,7 +54,7 @@ O jogo é pesado para a placa de vídeo. Se estiver lento, feche outros programa
 | `Esc` | Pausar |
 | `F11` | Tela cheia |
 
-Para **correr na parede**, pule de lado contra ela. Pule de novo para se lançar para longe. Em **Settings** você muda todas as teclas e botões do controle (até dois por ação), sensibilidade, campo de visão, imagem e volumes.
+Para **correr na parede**, pule de lado contra ela. Pule de novo para se lançar para longe. Em **Settings** você muda todas as teclas e botões do controle (até dois por ação), sensibilidade, campo de visão, imagem e volumes. **Graphics quality** (Low, Medium ou High) troca qualidade por fluidez; em placa integrada o jogo começa no Medium. Em **Customize**, a cor do personagem é livre; os acessórios estão desligados por enquanto.
 
 ### Armas
 
@@ -76,11 +77,12 @@ O nível da água no carregador mostra quantos tiros restam. A água do tanque �
 
 Sem ninguém para jogar, **Bots** põe de 1 a 5 adversários na sala, em qualquer mapa e modo. São quatro dificuldades (**Easy**, **Normal**, **Hard** e **Expert**) e **Mixed**, com um bot de cada nível. Ela muda a mira, a reação, a agressividade e o equipamento: cada nível tem 6 loadouts, feitos com as mesmas regras dos seus, das armas puras do Easy às combinações completas do Expert. Eles trocam de arma, jogam granadas e táticos, ouvem tiros sem silenciador e fogem de granada. Só com bots, abrir o menu pausa a partida, e a troca de loadout vale na hora. Quando um amigo entra na sala, os bots saem.
 
-Além do **Garden**, o Versus tem três arenas simétricas, sem vantagem para nenhum lado, todas com torres de água, água para recarregar o tanque, bolhas de pulo e cruzes de vida, que voltam 20 segundos depois de apanhadas:
+Mapas do Versus, com torres de água, bolhas de pulo e cruzes de vida, que voltam 20 segundos depois de apanhadas:
 
-- **Twin Villas:** duas casas com terraço, frente a frente, e uma praça no meio. A menor e mais corrida.
-- **Marina Club:** três rotas em volta de um pavilhão elevado, com piscinas e quadras.
-- **Canal Market:** um canal cruzado por três pontes, com feira, salões e uma linha longa para sniper.
+- **Garden:** o parque da horda.
+- **Sugarloaf Bay:** mapa grande, de uns 330 × 180 m, inspirado na Urca, no Rio de Janeiro, em escala de 1 para 5: bairro na beira da baía, marina, Praia Vermelha, forte, e os morros da Urca, do Pão de Açúcar, Cara de Cão e da Babilônia. Cada morro tem uma trilha. O bondinho liga a praia aos dois maiores: entre no aro da estação, viaje dentro da bolha, mirando e atirando, e pule se quiser descer no caminho. Encosta a prumo não se sobe a pé.
+
+Três arenas pequenas (Twin Villas, Marina Club e Canal Market) estão guardadas: o código continua em `src/arena.js`, e `NA_LISTA` diz quais mapas aparecem na sala.
 
 Em **Loadout**, no menu, na sala do Versus e na pausa da partida, você monta 5 loadouts, que valem na horda e no Versus: arma primária, secundária (pistola, lançador, faca ou escudo), um letal, um tático e perks. Uma troca no meio da partida vale a partir da próxima vida; só com bots, na hora.
 
@@ -194,7 +196,10 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/mapa.js` | minimapa: o mapa visto de cima e quem aparece nele |
 | `src/bot.js` | bots do Versus: dificuldades, loadouts e decisões |
 | `src/rota.js` | caminhos dos bots, com vários andares, e pontos de nascimento espalhados |
-| `src/arena.js` | arenas do Versus: as peças de construção e os três mapas |
+| `src/arena.js` | mapas do Versus: as peças de construção, as três arenas pequenas e a lista dos mapas |
+| `src/baia.js` | Sugarloaf Bay: relevo, ruas, construções, mata e horizonte |
+| `src/bondinho.js` | cabines do bondinho e a bolha de quem viaja |
+| `src/ui/cor.js` | seletor de cor do personagem |
 | `src/ui/ajustes.js` | páginas de Settings e a edição dos comandos |
 | `src/ui/` | menu, configurações, estilo, logo 3D com água dentro e fonte Michroma (licença OFL 1.1) |
 | `electron/main.cjs` | janela do aplicativo |
