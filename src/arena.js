@@ -12,7 +12,7 @@ const redondo = (s, x, y, r) => { s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.a
 // caixa de cantos redondos, com a base em y = 0. b: quanto as bordas são arredondadas
 function caixaG(hx, hz, h, r, b = .07) {
   b = Math.min(b, h * .45); const g = new THREE.ExtrudeGeometry(redondo(new THREE.Shape(), hx - b, hz - b, Math.max(.01, Math.min(r, hx, hz) - b)), { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: LEVE ? 2 : 3, curveSegments: LEVE ? h < .3 ? 3 : 5 : 9, steps: 1 });
-  return toCreasedNormals(g.rotateX(-TAU / 4).translate(0, b, 0), .7);
+  const c = toCreasedNormals(g.rotateX(-TAU / 4).translate(0, b, 0), .7); if (LEVE) c.userData.leve = () => new THREE.ExtrudeGeometry(redondo(new THREE.Shape(), hx, hz, Math.max(.01, Math.min(r, hx, hz))), { depth: h, bevelEnabled: false, curveSegments: r > .6 ? 2 : 1, steps: 1 }).rotateX(-TAU / 4); return c; // leve: a mesma caixa sem as bordas arredondadas, para ver de longe
 }
 const pisoMat = (cor, tabua) => { // ladrilho claro ou tábuas; o desenho segue a posição no mundo
   const m = new THREE.MeshPhysicalMaterial({ color: cor, roughness: tabua ? .5 : .22, clearcoat: tabua ? .25 : .7, clearcoatRoughness: .12 });
@@ -35,7 +35,7 @@ class Obra {
   leve(v) { LEVE = v; this.longe = v; }
   nivel(y) { G = y; } get y() { return G; } // altura do chão em que as próximas peças se apoiam
   caixa(x, z, hx, hz, y, h, r, m) { this.poe(caixaG(hx, hz, h, r, .1), m, x, y, z); }
-  poe(g, m, x, y, z) { [x, z] = this.p(x, z); g = g.index ? g.toNonIndexed() : g.clone(); for (const k in g.attributes) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (this.vira) g.rotateY(Math.PI); g.translate(x, y, z); if (!this.l.has(m)) this.l.set(m, []); this.l.get(m).push(g); }
+  poe(g, m, x, y, z) { [x, z] = this.p(x, z); const leve = g.userData.leve?.(); g = g.index ? g.toNonIndexed() : g.clone(); for (const k in g.attributes) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (this.vira) g.rotateY(Math.PI); g.translate(x, y, z); if (leve) { if (this.vira) leve.rotateY(Math.PI); g.userData = { leve: leve.index ? leve.toNonIndexed().translate(x, y, z) : leve.translate(x, y, z) }; } if (!this.l.has(m)) this.l.set(m, []); this.l.get(m).push(g); }
   solta(g, m, x, y, z, camada = 0) { [x, z] = this.p(x, z); const o = new THREE.Mesh(g, m); o.position.set(x, y, z); if (this.vira) o.rotation.y = Math.PI; o.layers.set(camada); this.f.grupo.add(o); return o; }
   solido(x, z, hx, hz, y0, y1, r, extra) { [x, z] = this.p(x, z); r = Math.min(r, hx, hz); colliders.push({ x, z, r: Math.hypot(hx - r, hz - r) + r, y0, y1, t: r, q: [hx - r, hz - r, 1, 0], g: this.g, ...extra }); }
   cilindro(x, z, r, y0, y1) { [x, z] = this.p(x, z); colliders.push({ x, z, r, y0, y1, g: this.g }); }
@@ -95,7 +95,8 @@ class Obra {
   aneis(x, y, z, r) { for (const [q, t, m, e, v] of [[r, .09, this.m.steel, 'z', .5], [r * 1.12, .06, this.m.gold, 'y', -.4]]) { const o = this.solta(new THREE.TorusGeometry(q, t, 14, 80), m, x, y, z); o.castShadow = true; if (e === 'z') o.rotation.x = 1.2; else o.rotation.y = .8; this.f.gira.push([o, e, v]); } }
   // funde tudo por material: a arena inteira são poucos desenhos. zona: num mapa grande, um desenho por quadra de tantos metros, para a câmera pular as que não vê
   fecha(zona = 0) { const L = []; for (const [m, l] of this.l) { if (!zona) { L.push([m, l]); continue; } const Z = new Map(); for (const g of l) { g.computeBoundingBox(); const b = g.boundingBox, k = Math.round((b.min.x + b.max.x) / 2 / zona) * 100 + Math.round((b.min.z + b.max.z) / 2 / zona); if (!Z.has(k)) Z.set(k, []); Z.get(k).push(g); } for (const q of Z.values()) L.push([m, q]); } for (const [m, l] of L) { const o = new THREE.Mesh(mergeGeometries(l), m), fino = m === this.m.aqua || m === this.m.lime || m === this.m.coral || m.transparent; o.castShadow = !m.transparent; o.receiveShadow = !m.transparent; if (fino || (this.longe && m !== this.m.white && m !== this.m.deck && m !== this.m.janela && m !== this.m.lawn && m !== this.m.piso)) o.layers.set(1); this.f.grupo.add(o);
-    if (this.longe && ![this.m.white, this.m.deck, this.m.janela, this.m.lawn, this.m.aqua, this.m.coral].includes(m)) { o.geometry.computeBoundingSphere(); (this.f.miudos ||= []).push(o); } } /* o que é miúdo some de longe (ver lod, em world.js) */ this.f.curas = this.f.curas.map(([x, z, y]) => [x, groundAt(x, z, y).h, z]); }
+    if (this.longe && ![this.m.white, this.m.deck, this.m.janela, this.m.lawn, this.m.aqua, this.m.coral].includes(m)) { o.geometry.computeBoundingSphere(); (this.f.miudos ||= []).push(o); }
+    else if (this.longe && l.some(g => g.userData.leve)) { o.geometry.computeBoundingSphere(); const q = new THREE.Mesh(mergeGeometries(l.map(g => g.userData.leve || g)), m); q.layers.mask = o.layers.mask; q.visible = false; this.f.grupo.add(q); (this.f.pares ||= []).push([o, q]); } } /* o que é miúdo some de longe (ver lod, em world.js) */ this.f.curas = this.f.curas.map(([x, z, y]) => [x, groundAt(x, z, y).h, z]); }
 }
 const y0 = h => G + h + .02;
 
