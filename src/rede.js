@@ -3,7 +3,7 @@
    Dois canais: "certo" entrega tudo e em ordem (dano, mortes, tiros); "rapido" perde pacotes sem esperar por eles (posições). */
 import { version } from '../package.json';
 
-export const PROTO = version + '/15'; // muda junto com o formato das mensagens: versões diferentes não se conectam
+export const PROTO = version + '/16'; // muda junto com o formato das mensagens: versões diferentes não se conectam
 const MARCA = 'AERO', SALTOS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }]; // servidores públicos que só dizem a cada PC qual é o seu endereço na internet
 const b64 = b => btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), de64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 export class ErroRede extends Error {} // mensagem pronta para mostrar ao jogador

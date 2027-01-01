@@ -16,6 +16,18 @@ export const CORES = [
   { nome: 'White', txt: '#6f8794', claro: '#ffffff', linha: '#5a7484', vidro: '#e4f4fa', agua: [.9, .97, 1, 1.5], gel: [[.7, .77, .84], [.32, .27, .2], [0, 0, 0], [1, 1, 1], 0xdfe8ee], par: 0x18a8f0 },
   { nome: 'Black', txt: '#3a444c', claro: '#d5dde3', linha: '#10161c', vidro: '#5c6872', agua: [.4, .46, .52, 1.5], gel: [[.045, .055, .065], [.1, .13, .16], [0, 0, 0], [.5, .56, .62], 0x1a2026], par: 0xff4f8f },
 ];
+/* Cor livre: o jogador escolhe qualquer uma. Viaja como número (LIVRE + 0xRRGGBB), para conviver com os índices de CORES, que continuam valendo para times, bots e a cor automática.
+   paletaDe devolve a ficha completa de qualquer cor: a escolhida é a do corpo, e as outras saem dela (a do nome escurece até dar leitura no branco, a do mapa clareia, a do contorno satura). */
+export const LIVRE = 0x1000000, livre = hex => LIVRE + (hex & 0xffffff), hexDe = c => c >= LIVRE ? c - LIVRE : new THREE.Color(CORES[c ?? 0].vidro).getHex();
+const fichas = new Map(), corValida = c => Number.isInteger(c) && (!!CORES[c] || (c >= LIVRE && c < LIVRE * 2));
+const ficha = hex => {
+  const C = new THREE.Color(hex), h = C.getHSL({}), [R, G, B] = C.toArray(), lum = c => c.r * .2126 + c.g * .7152 + c.b * .0722, hsl = (s, l) => new THREE.Color().setHSL(h.h, s, l), css = c => '#' + c.getHexString(); let t = h.l; while (t > .05 && lum(hsl(h.s, t)) > .2) t -= .02;
+  // o gel tem três tons: o lado do sol (fundo), a luz que atravessa (clara) e o brilho. Resolve a mistura para que a parte clara seja a cor pedida, um pouco mais viva
+  const F = [R, G, B].map(x => x * .44 + .01), L = [R, G, B].map(x => x * 1.24 + .045), t1 = F.map((f, i) => Math.max(0, (L[i] - f / .72) / .727)), t0 = F.map((f, i) => Math.max(0, (f - .11 * t1[i]) / .72)), sr = C.clone().convertLinearToSRGB().toArray();
+  return { nome: 'Custom', txt: css(hsl(h.s, t)), claro: css(hsl(h.s, Math.max(.84, h.l))), linha: css(hsl(Math.min(1, h.s * 1.25), Math.min(.42, Math.max(.07, h.l * .7)))), vidro: css(C), agua: [...sr.map(x => Math.max(.3, x)), 1.5], gel: [t0, t1, [R, G, B].map(x => (1 - x) * .22), [R, G, B].map(x => .45 + x * .55), hex], par: hsl(Math.max(.7, h.s), .5).offsetHSL(.5, 0, 0).getHex() };
+};
+export const paletaDe = c => { if (CORES[c]) return CORES[c]; if (!corValida(c)) return CORES[0]; let f = fichas.get(c); if (!f) { if (fichas.size > 300) fichas.clear(); fichas.set(c, f = ficha(c - LIVRE)); } return f; };
+export const SO_COR = true; // os acessórios estão guardados por enquanto: ninguém os veste. O código deles continua aqui, e a escolha de cada um, no computador
 // as cores dos acessórios; aqui o verde pode, porque o corpo continua à vista na grama
 export const TONS = [{ nome: 'Blue', hex: 0x18a8f0 }, { nome: 'Green', hex: 0x7fd01c }, { nome: 'Yellow', hex: 0xffd21f }, { nome: 'Orange', hex: 0xff8a1f }, { nome: 'Red', hex: 0xf02c34 }, { nome: 'Pink', hex: 0xff4f9f }, { nome: 'Purple', hex: 0x8a4be0 }, { nome: 'White', hex: 0xf4f7f9 }, { nome: 'Black', hex: 0x20272d }];
 const A = 'par', BRANCO = 0xfffaf5, ESCURO = 0x1d2a34, PI = Math.PI, V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -96,10 +108,12 @@ const lenteEscura = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughne
 export const LUGARES = Object.keys(ACESSORIOS), PADRAO = { cor: null, cabeca: '', rosto: '', costas: '', tomcabeca: null, tomrosto: null, tomcostas: null }; // cor nula: azul nas hordas; no Versus, a primeira que ninguém escolheu. tom…: a cor de cada acessório, em TONS; nulo, a que contrasta com o corpo
 // o que vem da rede ou do disco só passa se existir na lista
 const numero = (n, L) => Number.isInteger(n) && L[n] ? n : null;
-export const limpaVisual = v => ({ cor: numero(v?.cor, CORES), ...Object.fromEntries(LUGARES.map(l => ['tom' + l, numero(v?.['tom' + l], TONS)])), ...Object.fromEntries(LUGARES.map(l => [l, typeof v?.[l] === 'string' && Object.hasOwn(ACESSORIOS[l], v[l]) ? v[l] : ''])) });
+export const limpaVisual = v => ({ cor: corValida(v?.cor) ? v.cor : null, ...Object.fromEntries(LUGARES.map(l => ['tom' + l, numero(v?.['tom' + l], TONS)])), ...Object.fromEntries(LUGARES.map(l => [l, !SO_COR && typeof v?.[l] === 'string' && Object.hasOwn(ACESSORIOS[l], v[l]) ? v[l] : ''])) });
+export const corViva = () => livre(new THREE.Color().setHSL(Math.random(), .55 + Math.random() * .45, .42 + Math.random() * .28).getHex());
 export const sorteiaVisual = () => { const um = L => L[Math.random() * L.length | 0]; const cor = um(CORES.map((_, i) => i)), tons = TONS.map((_, i) => i).filter(i => TONS[i].nome !== CORES[cor].nome); return { cor, ...Object.fromEntries(LUGARES.map(l => ['tom' + l, um([null, um(tons)])])), ...Object.fromEntries(LUGARES.map(l => [l, um(['', ...Object.keys(ACESSORIOS[l]), ...Object.keys(ACESSORIOS[l])])])) }; };
-const geis = []; export const gelDe = cor => geis[cor] ||= gelMaterial(CORES[cor].gel);
-const parDe = (v, l, id, cor) => TONS[v['tom' + l]]?.hex ?? ACESSORIOS[l][id]?.auto ?? CORES[cor].par; // auto: a cor natural de um acessório, como o dourado da coroa
+const geis = new Map(); export const gelDe = cor => { let m = geis.get(cor); if (!m) { for (const k of geis.keys()) { if (geis.size < 40) break; if (k >= LIVRE) { geis.get(k).dispose(); geis.delete(k); } } geis.set(cor, m = gelMaterial(paletaDe(cor).gel)); } return m; }; // só ficam as 40 mais recentes
+let prova; export const gelProva = cor => { const t = paletaDe(cor).gel; return prova ? prova.tinge(t) : prova = gelMaterial(t); }; // a do seletor de cor, enquanto se arrasta: um material só
+const parDe = (v, l, id, cor) => TONS[v['tom' + l]]?.hex ?? ACESSORIOS[l][id]?.auto ?? paletaDe(cor).par; // auto: a cor natural de um acessório, como o dourado da coroa
 const cria = (lugar, id, par, com = {}) => { const a = ACESSORIOS[lugar][id], g = new THREE.Group(); g.add(...a.monta(new Pecas(par), par, com)); g.userData.mexe = a.mexe; return g; };
 const solta = g => { g.removeFromParent(); g.traverse(o => o.geometry?.dispose()); };
 // veste um boneco: só refaz o que mudou
