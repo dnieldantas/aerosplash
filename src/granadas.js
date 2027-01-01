@@ -30,15 +30,16 @@ let _f; const fumo = () => _f ||= (() => { const c = document.createElement('can
 const PUFOS = 30, SOPRO = 1.1; // nuvens por granada de névoa; segundos até ela se abrir
 
 export class Granadas {
-  // h: estoura(p, eco, ficha, tipo), marca(quem, segundos), manda(mensagem), cegou(força), tonteou(segundos), catou(), quem(id do rival), eu(id), livre(rival): se ele não pode ser marcado
+  // h: estoura(p, eco, ficha, tipo), marca(quem, segundos), manda(mensagem), cegou(força), tonteou(segundos), catou(), quem(id do rival), eu(id), livre(rival): se ele não pode ser marcado; hostil(a, b): se dois donos são inimigos (nulo é você); e, para o que os bots jogam, alvosDe(bot) e golpeBot(bot, jogador, dir)
   constructor(g, h) { this.g = g; Object.assign(this, h); this.l = []; this.nuvens = []; this.n = 0; this.root = new THREE.Group(); g.scene.add(this.root); }
   clear() { for (const o of this.l) o.m.removeFromParent(); for (const c of this.nuvens) this.apaga(c); this.l.length = this.nuvens.length = 0; }
   apaga(c) { for (const s of c.s) { s.material.dispose(); s.removeFromParent(); } }
   get minhas() { return this.l.filter(o => !o.de); }
-  joga(tipo, p, v, de = null, n = ++this.n) {
-    const F = EQUIPA[tipo], m = modelo(tipo); m.scale.setScalar(S); m.traverse(o => { o.layers.enable(0); }); m.position.copy(p); this.root.add(m); const o = { tipo, F, m, p: p.clone(), v: v.clone(), de, n, t: 0, preso: false, giro: V(RR(-9, 9), RR(-4, 4), RR(-9, 9)), cargas: F.cargas }; this.l.push(o);
+  joga(tipo, p, v, de = null, n = ++this.n, bot = null) { // bot: também roda neste PC, então quem decide o efeito é esta tela
+    const F = EQUIPA[tipo], m = modelo(tipo); m.scale.setScalar(S); m.traverse(o => { o.layers.enable(0); }); m.position.copy(p); this.root.add(m); const o = { tipo, F, m, p: p.clone(), v: v.clone(), de, bot, meu: !de || !!bot, n, t: 0, preso: false, giro: V(RR(-9, 9), RR(-4, 4), RR(-9, 9)), cargas: F.cargas }; this.l.push(o);
     if (tipo === 'faca') { o.giro.set(0, 0, 0); this.aponta(o); }
     if (!de) { this.manda({ t: 'ga', k: TIPOS.indexOf(tipo), n, p: p.toArray().map(c => +c.toFixed(3)), v: v.toArray().map(c => +c.toFixed(3)) }); const L = this.minhas.filter(q => q.tipo === tipo); if (F.dura && L.length > 2) this.some(L[0]); }
+    else if (bot && F.dura) { const L = this.l.filter(q => q.de === de && q.tipo === tipo); if (L.length > 2) this.some(L[0]); }
     return o;
   }
   aponta(o) { if (o.v.lengthSq() > .1) o.m.quaternion.setFromUnitVectors(b.set(0, 1, 0), a.copy(o.v).normalize()); }
@@ -56,15 +57,15 @@ export class Granadas {
   larga(R) { for (const o of this.l.filter(q => q.de === R)) this.some(o, false); }
   // ---------- física ----------
   bate(p) { if (solidAt(p.x, p.y, p.z)) return true; return this.g.fx.tanks.find(t => t.alive && t.contains(p)) || false; }
-  corpo(p, r) { for (const e of this.g.enemies) if (!e.dead && !e.salvo) { const k = e.hitTest(p, r); if (k) return [e, k]; } return null; }
+  corpo(p, r, bot) { if (bot) { for (const x of this.alvosDe(bot)) { const k = x.toca(p, r); if (k) return [x.e, k, x.j]; } return null; } for (const e of this.g.enemies) if (!e.dead && !e.salvo) { const k = e.hitTest(p, r); if (k) return [e, k]; } return null; }
   gruda(o, em = null) { o.preso = true; o.v.set(0, 0, 0); o.em = em; if (em) o.d = o.p.clone().sub(em.pos); this.manda({ t: 'gu', n: o.n, p: o.p.toArray().map(c => +c.toFixed(3)), j: em?.j ? em.j.id : -1 }); }
   anda(o, dt) {
     if (o.em) { if (o.em.dead) { o.em = null; o.preso = false; } else return void o.p.copy(o.em.pos).add(o.d); }
     if (o.preso) { if (o.tanque && !o.tanque.alive) { o.preso = false; o.tanque = null; } return; } if (o.parado) return;
     const F = o.F, h0 = dt; o.v.y -= (o.tipo === 'faca' && !o.gasta ? 5 : 16) * h0; const n = Math.max(1, Math.ceil(o.v.length() * h0 / .14));
     for (let i = 0; i < n; i++) {
-      const q = b.copy(o.p).addScaledVector(o.v, h0 / n), meu = !o.de;
-      if (meu && !o.gasta && (o.tipo === 'bolha' || o.tipo === 'semtex' || o.tipo === 'faca')) { const c = this.corpo(q, o.tipo === 'bolha' ? .42 : .14); if (c) { o.p.copy(q); if (o.tipo === 'bolha') return this.solta(o); if (o.tipo === 'semtex') { this.g.stats.hit = 1; return this.gruda(o, c[0]); } const [e, k] = c; a.copy(o.v).normalize(); this.golpeou(e, o.p, a, k); o.gasta = true; o.v.multiplyScalar(-.12); o.v.y = 2; o.giro.set(8, 2, 5); this.manda({ t: 'gu', n: o.n, p: o.p.toArray(), j: e.j ? e.j.id : -1 }); return; } }
+      const q = b.copy(o.p).addScaledVector(o.v, h0 / n), meu = o.meu;
+      if (meu && !o.gasta && (o.tipo === 'bolha' || o.tipo === 'semtex' || o.tipo === 'faca')) { const c = this.corpo(q, o.tipo === 'bolha' ? .42 : .14, o.bot); if (c) { o.p.copy(q); if (o.tipo === 'bolha') return this.solta(o); if (o.tipo === 'semtex') { if (!o.bot) this.g.stats.hit = 1; return this.gruda(o, c[0]); } const [e, k] = c; a.copy(o.v).normalize(); if (o.bot) this.golpeBot(o.bot, c[2], a); else this.golpeou(e, o.p, a, k); o.gasta = true; o.v.multiplyScalar(-.12); o.v.y = 2; o.giro.set(8, 2, 5); this.manda({ t: 'gu', n: o.n, p: o.p.toArray(), j: e.j ? e.j.id : -1 }); return; } }
       const s = this.bate(q); if (!s) { o.p.copy(q); continue; }
       if (o.tipo === 'bolha') { if (meu) return this.solta(o); o.parado = true; return; }
       if (F.espeta && !o.gasta) { o.tanque = s === true ? null : s; if (meu) this.gruda(o); else { o.preso = true; o.v.set(0, 0, 0); } this.som(o.p, u => u.clack(0, o.tipo === 'faca' ? 2600 : 1500)); if (o.tipo !== 'faca') o.m.rotation.set(0, o.m.rotation.y, 0); return; }
@@ -74,11 +75,12 @@ export class Granadas {
     }
   }
   // ---------- o efeito ----------
-  solta(o) { this.some(o, false); this.manda({ t: 'gh', n: o.n, k: TIPOS.indexOf(o.tipo), p: o.p.toArray().map(c => +c.toFixed(3)) }); this.age(o.tipo, o.p.clone(), null); }
-  age(t, p, de) {
+  solta(o) { this.some(o, false); this.manda({ t: 'gh', n: o.n, k: TIPOS.indexOf(o.tipo), p: o.p.toArray().map(c => +c.toFixed(3)) }); this.age(o.tipo, o.p.clone(), o.de, o.bot); }
+  age(t, p, de, bot = null) {
     const F = EQUIPA[t], g = this.g, P = g.player, amigo = !!de?.aliado, perto = p.distanceTo(P.pos); // o que é de um aliado não cega nem atordoa você
-    if (LETAIS[t]) return this.estoura(p, !!de, F, t);
+    if (LETAIS[t]) return this.estoura(p, !!de, F, t, bot);
     const olho = g.olho, c = a.copy(p).setY(p.y + .25).sub(olho), d = c.length(), ve = castWorld(olho, c.divideScalar(d || 1), d, 0, .4) >= d - .9;
+    if (t === 'clarao' || t === 'atordoa') this.sentem(t, p, F.raio, de);
     if (t === 'clarao') {
       g.fx.rings.add(p.x, p.y + .2, p.z, 0, 1, 0, 5, .3, 1); g.fx.bubbles(p, 16, 6); this.luz(p, 60); this.som(p, u => { u.crack(); u.noise(3000, .5, .5, .5, 'highpass', 6000); });
       if (!P.dead && !amigo && ve && d < 24) { const f = b.set(0, 0, -1).applyQuaternion(g.lente.quaternion).dot(c); this.cegou((1 - d / 24 * .6) * (f > .5 ? 1 : f > -.2 ? .65 : .3)); }
@@ -102,20 +104,20 @@ export class Granadas {
   update(dt) {
     const g = this.g, P = g.player;
     for (const o of [...this.l]) {
-      if (!this.l.includes(o)) continue; o.t += dt; const F = o.F, meu = !o.de; this.anda(o, dt); if (!this.l.includes(o)) continue;
+      if (!this.l.includes(o)) continue; o.t += dt; const F = o.F, meu = o.meu; this.anda(o, dt); if (!this.l.includes(o)) continue;
       o.m.position.copy(o.p); if (!o.preso && !o.parado) { if (o.tipo === 'faca' && !o.gasta) this.aponta(o); else { o.m.rotation.x += o.giro.x * dt; o.m.rotation.y += o.giro.y * dt; o.m.rotation.z += o.giro.z * dt; } if (o.t > .04 && Math.random() < dt * 40) g.fx.bubbles(o.p, 1, .5, .05); }
       if (o.tipo === 'mina') { for (const c of o.m.children) if (c.userData.pisca) c.scale.setScalar(1 + .5 * Math.max(0, Math.sin(o.t * 7))); }
       if (o.tipo === 'trofeu' && o.preso) o.m.rotation.y += dt * 1.6;
       if (F.pavio) { if ((o.bip = (o.bip ?? .1) - dt) < 0) { o.bip = Math.max(.09, (F.pavio - o.t) * .28); this.som(o.p, u => u.beep(o.tipo === 'semtex' ? 1.7 : 1.25), 30); } }
       if (!meu) { if (o.t > (F.pavio || F.dura || 4) + 4 || (o.tipo === 'bolha' && o.parado && o.t > 1)) this.some(o, false); continue; } // cópia: espera a palavra do dono, e some se ela se perder
       if (F.pavio ? o.t >= F.pavio : o.tipo === 'bolha' && o.t > 3) { this.solta(o); continue; } if (F.dura && o.t > F.dura) { this.faisca(o.p); this.some(o); continue; }
-      if (o.tipo === 'faca' && (o.preso || o.parado || o.gasta) && o.t > .5 && !P.dead && o.p.distanceTo(a.copy(P.pos).setY(P.pos.y + .8)) < 1.7) { this.some(o); this.catou(); continue; }
+      if (o.tipo === 'faca' && (o.preso || o.parado || o.gasta) && o.t > .5) { const D = o.bot ? o.bot.P : P; if (!D.dead && o.p.distanceTo(a.copy(D.pos).setY(D.pos.y + .8)) < 1.7) { this.some(o); if (o.bot) D.cargas.letal = Math.min(D.maxCarga('letal'), D.cargas.letal + 1); else this.catou(); continue; } }
       if (!o.preso) continue;
-      if (o.tipo === 'mina' && o.t > 1) { for (const e of g.enemies) { if (e.dead || e.salvo || e.nasce) continue; const c = V(e.pos.x, e.pos.y + e.s, e.pos.z), d = c.distanceTo(o.p) - (e.s - 1) * .6; if (d < F.sente) { const u = c.clone().sub(o.p), L = u.length(); u.divideScalar(L); if (castWorld(o.p.clone().addScaledVector(u, .35).add(V(0, .15, 0)), u, L - .35, 0, .3) >= L - 1.1) { this.solta(o); break; } } } }
-      else if (o.tipo === 'sensor') { if ((o.pulso = (o.pulso ?? .4) - dt) < 0) { o.pulso = 1.3; let n = 0; for (const e of g.enemies) if (!e.dead && e.pos.distanceTo(o.p) < F.raio && this.marca(e, 1.5)) n++; g.fx.rings.add(o.p.x, o.p.y + .2, o.p.z, 0, 1, 0, 3.4, .7); if (n) this.som(o.p, u => u.beep(1.9), 45); } }
+      if (o.tipo === 'mina' && o.t > 1) { for (const e of o.bot ? this.alvosDe(o.bot).map(x => ({ pos: x.e.pos, s: 1 })) : g.enemies) { if (e.dead || e.salvo || e.nasce) continue; const c = V(e.pos.x, e.pos.y + e.s, e.pos.z), d = c.distanceTo(o.p) - (e.s - 1) * .6; if (d < F.sente) { const u = c.clone().sub(o.p), L = u.length(); u.divideScalar(L); if (castWorld(o.p.clone().addScaledVector(u, .35).add(V(0, .15, 0)), u, L - .35, 0, .3) >= L - 1.1) { this.solta(o); break; } } } }
+      else if (o.tipo === 'sensor') { if ((o.pulso = (o.pulso ?? .4) - dt) < 0) { o.pulso = 1.3; let n = 0; if (o.bot) { const x = this.alvosDe(o.bot).find(x => !x.c.P?.perk('semsinal') && x.e.pos.distanceTo(o.p) < F.raio); if (x) o.bot.sabe(x.e.pos); } else for (const e of g.enemies) if (!e.dead && e.pos.distanceTo(o.p) < F.raio && this.marca(e, 1.5)) n++; g.fx.rings.add(o.p.x, o.p.y + .2, o.p.z, 0, 1, 0, 3.4, .7); if (n) this.som(o.p, u => u.beep(1.9), 45); } }
       else if (o.tipo === 'trofeu') {
-        const alvo = this.l.find(q => q.de && !q.de.aliado && !q.gasta && !(q.F.dura && q.tipo !== 'faca') && q.p.distanceTo(o.p) < F.raio), tiro = !alvo && g.shots.find(s => s.foe && !s.de?.aliado && (s.eco ? s.fog : s.splash) && s.p.distanceTo(o.p) < F.raio);
-        if (alvo || tiro) { const p = (alvo || tiro).p; this.raio(o.p, p); this.faisca(p); if (alvo) { this.some(alvo, false); this.manda({ t: 'gz', n: alvo.n, d: alvo.de.j.id, x: 1 }); } else { g.shots.splice(g.shots.indexOf(tiro), 1); if (tiro.eco) this.manda({ t: 'bz', d: tiro.de.j.id, p: p.toArray().map(c => +c.toFixed(2)) }); } if (--o.cargas <= 0) { this.faisca(o.p); this.some(o); } }
+        const alvo = this.l.find(q => this.hostil(o.de, q.de) && !q.gasta && !(q.F.dura && q.tipo !== 'faca') && q.p.distanceTo(o.p) < F.raio), tiro = !alvo && g.shots.find(s => (s.foe && !s.eco ? s.splash : s.fog) && this.hostil(o.de, s.de || null) && s.p.distanceTo(o.p) < F.raio);
+        if (alvo || tiro) { const p = (alvo || tiro).p; this.raio(o.p, p); this.faisca(p); if (alvo) { this.some(alvo, false); this.manda({ t: 'gz', n: alvo.n, d: alvo.de ? alvo.de.j.id : this.eu(), x: 1 }); } else { g.shots.splice(g.shots.indexOf(tiro), 1); if (tiro.eco) this.manda({ t: 'bz', d: tiro.de.j.id, p: p.toArray().map(c => +c.toFixed(2)) }); } if (--o.cargas <= 0) { this.faisca(o.p); this.some(o); } }
       }
     }
     for (const c of [...this.nuvens]) {

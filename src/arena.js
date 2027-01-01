@@ -152,7 +152,7 @@ function canal(o) {
 
 // hx, hz: meio tamanho da ilha. fundos: lagoas, onde o terreno desce abaixo do mar
 const arena = (nome, hx, hz, faz) => {
-  const f = { nome, S: 2 * Math.max(hx, hz) + 58, limite: Math.hypot(hx, hz) + 4, fundos: [], monta(kit) { this.fundos.length = 0; const o = new Obra(this, kit); faz(o); o.fecha(); this.nasce = [this.nasce, this.nasce.map(([x, z]) => [-x, -z])]; } };
+  const f = { nome, lados: [hx, hz], S: 2 * Math.max(hx, hz) + 58, limite: Math.hypot(hx, hz) + 4, fundos: [], monta(kit) { this.fundos.length = 0; const o = new Obra(this, kit); faz(o); o.fecha(); this.nasce = [this.nasce, this.nasce.map(([x, z]) => [-x, -z])]; } };
   const beira = (x, z) => { const r = 9, a = Math.abs(x) - hx + r, b = Math.abs(z) - hz + r; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0) - r + 1.3 * Math.sin(x * .19 + 1) + 1.2 * Math.sin(z * .23 + x * .07); };
   const seco = (x, z) => { const d = beira(x, z); return d < 0 ? G : Math.max(G - 8 * ss(d, 0, 26), ilhotas(x, z)); };
   f.relevo = (x, z) => { for (const [a, b, u, v, r] of f.fundos) { const p = Math.abs(x - a) - u + r, q = Math.abs(z - b) - v + r; if (Math.hypot(Math.max(p, 0), Math.max(q, 0)) + Math.min(Math.max(p, q), 0) < r) return Math.min(-1.6, seco(x, z)); } return seco(x, z); };

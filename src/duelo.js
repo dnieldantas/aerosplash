@@ -2,12 +2,12 @@
    Quem atira decide se acertou, pelo que vê na própria tela; quem leva o tiro desconta a vida. Assim a mira não precisa adiantar o atraso
    da internet, e a conta fica igual para todos. Os rivais entram na lista de inimigos e usam os mesmos tiros, bombas e tanques das hordas. */
 import * as THREE from 'three';
-import { Rig, contorno } from './rig.js'; import { CORES, PADRAO, despe, gelDe, limpaVisual, mexe, veste } from './visual.js';
+import { Rig, contorno } from './rig.js'; import { CORES, PADRAO, despe, gelDe, limpaVisual, mexe, sorteiaVisual, veste } from './visual.js';
 import { crackMaterial } from './glass.js';
 import { Enemy, limpo } from './enemies.js';
 import { WEAPONS, makeGun, updateGun } from './weapons.js'; import { arma as comPecas, deBits, paraBits } from './attach.js';
 import { LETAIS, bitsDe, temBit } from './loadout.js'; import { colliders, emArena, groundAt, heightAt, solidAt } from './world.js'; import { ARENAS } from './arena.js';
-import { Malha, VAGAS } from './malha.js'; import { Sala } from './sala.js';
+import { Bot, NIVEIS, NOMES_BOT } from './bot.js'; import { rotaDe } from './rota.js'; import { Malha, VAGAS } from './malha.js'; import { Sala } from './sala.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, a1 = V(), a2 = V(), agora = () => performance.now() / 1000, giro = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 export const CONTA = 3, VOLTA = 3, PROTEGE = 1.5, CALMA = 5, CURA_S = 30; // segundos de contagem antes da partida; até renascer; de proteção ao nascer; sem levar dano até a vida voltar; vida por segundo
@@ -17,6 +17,8 @@ const num = (v, m = 1e4) => Number.isFinite(v) ? clamp(v, -m, m) : 0, vet = (l, 
 export const limpaNome = s => String(s ?? '').normalize('NFC').replace(/[\p{C}\p{Z}:]+/gu, ' ').trim().slice(0, 14).trim();
 // regras que o líder escolhe: em times (1) ou todos contra todos (0); kills para vencer, somadas no time; e minutos de partida (0: sem limite)
 export const TIMES = [0, 1], /* a cor de cada time, em CORES */ MODOS = ['Free for All', 'Team Deathmatch'], REGRAS = { k: [5, 10, 20, 30], m: [5, 10, 15, 0] }, limpaRegras = r => ({ mp: ARENAS.length > r?.mp && r.mp > 0 ? r.mp | 0 : 0, eq: r?.eq === 1 ? 1 : 0, k: REGRAS.k.includes(r?.k) ? r.k : 10, m: REGRAS.m.includes(r?.m) ? r.m : 10 });
+export const SKILL = [...NIVEIS.map(n => n.nome), 'Mixed'], /* Mixed: cada bot de um nível */ limpaBots = b => ({ bn: Number.isInteger(b?.bn) ? clamp(b.bn, 0, VAGAS - 1) : 0, bf: Number.isInteger(b?.bf) && b.bf >= 0 && b.bf < SKILL.length ? b.bf : 1 }); // bn: quantos bots; bf: a habilidade deles
+const BOT = 50; // os bots são os jogadores de número 50 em diante
 const corCerta = (c, id) => Number.isInteger(c) && CORES[c] ? c : id;
 const PERTO = 14, LONGE = 38; // metros: até onde o contorno do rival aparece inteiro; onde ele some de vez
 const TANQUES = 25; // segundos entre uma volta e outra dos tanques quebrados, na mesma hora para todos
@@ -73,9 +75,9 @@ class Rival {
 export class Duelo {
   // h: o que a partida empresta. bolha(), dispara(tiro), estilhaca(rival, dir), granada(rival, mensagem, vet), aparou(rival ou null se foi o seu escudo, dano, ponto, dir), estourou(rival, ponto) e abateu(ponto) do foguete, foi(rival), morre(dir), feriu(n, dir, semDirecao), vesteEu(), renasce(x, y, z, yaw), refaz(), aviso(t), ligou(), mudou(), prepara(), valendo(), matou(quem ou null, arma, quem morreu), saiu(jogador), acabou(), resultado(), voltou(), fase(f), caiu(motivo)
   constructor(g, h) {
-    this.g = g; this.h = h; mapa(); /* a impressão digital do cenário é sempre a do jardim */ for (const k in h) if (k !== 'mudou') this[k] = h[k]; this.on = this.menu = this.eco = false; this.pacote = new Float32Array(CAMPOS); this.nome = 'Player'; this.visual = PADRAO; this.etapa = ''; this.regras = limpaRegras(); this.gente = new Map();
+    this.g = g; this.h = h; mapa(); /* a impressão digital do cenário é sempre a do jardim */ for (const k in h) if (k !== 'mudou') this[k] = h[k]; this.on = this.menu = this.eco = false; this.pacote = new Float32Array(CAMPOS); this.nome = 'Player'; this.visual = PADRAO; this.etapa = ''; this.regras = limpaRegras(); this.bots = limpaBots(); this.gente = new Map();
     this.malha = new Malha({ aberta: () => { this.sala.fecha(); this.malha.manda({ t: 'oi', mapa: mapa(), nome: this.nome, v: this.visual }, 0); }, veio() {}, saiu: id => this.perdeu(id), certo: (de, m) => this.ouve(de, m), rapido: (de, a) => this.on && this.gente.get(de)?.rival?.chega(a), caiu: m => this.caiu(m), pode: () => this.on && this.etapa !== 'sala' ? 'jogo' : '' });
-    this.sala = new Sala(this.malha, f => this.fase(f), () => ({ nome: this.eu?.nome || this.nome, g: this.gente.size, ...this.regras, e: this.etapa === 'sala' ? 0 : 1 }));
+    this.sala = new Sala(this.malha, f => this.fase(f), () => ({ nome: this.eu?.nome || this.nome, g: this.pessoas, ...this.regras, e: this.etapa === 'sala' ? 0 : 1 }));
   }
   get lider() { return this.malha.lider; } get eu() { return this.gente.get(this.malha.eu); } get rivais() { return [...this.gente.values()].filter(j => j.rival).map(j => j.rival); }
   get outros() { return [...this.gente.values()].filter(j => j.rival); } get ordem() { return [...this.gente.values()].sort((a, b) => b.k - a.k || a.d - b.d || a.id - b.id); }
@@ -83,16 +85,47 @@ export class Duelo {
   doTime(t) { return [...this.gente.values()].filter(j => j.time === t); } soma(t) { return this.doTime(t).reduce((n, j) => n + j.k, 0); }
   get cheios() { return !this.regras.eq || TIMES.every(t => this.doTime(t).length); } // nenhum time vazio
   get prontos() { return this.gente.size === 1 || this.cheios && this.outros.every(j => j.aceito); } get chegou() { return this.gente.size > 1; }
+  // ---------- bots: só existem enquanto não há mais ninguém na sala, e rodam todos neste PC (bot.js) ----------
+  get pessoas() { return [...this.gente.values()].filter(j => !j.bot).length; } get treino() { return this.on && this.lider && this.pessoas === 1; } get parado() { return this.treino && this.menu && (this.etapa === 'conta' || this.etapa === 'jogo'); } // com o menu aberto a partida espera
+  mudaBots(b) { this.bots = limpaBots({ ...this.bots, ...b }); this.poeBots(); this.mudou(); }
+  poeBots() {
+    if (!this.on || !this.lider || this.etapa !== 'sala') return; const L = this.outros.filter(j => j.bot), n = this.treino ? this.bots.bn : 0; for (const j of L.slice(n)) this.tira(j);
+    for (let i = 0; i < n; i++) { let j = this.gente.get(BOT + i); if (!j) { const v = { ...sorteiaVisual(), cor: null }; j = this.poe(BOT + i, this.livre(NOMES_BOT[i]), true, v, this.vaga1()); } const q = NIVEIS[this.bots.bf] ? this.bots.bf : i % NIVEIS.length; if (j.bot?.nivel !== q) j.bot = new Bot(this, j, q); } this.colore();
+  }
+  // onde está alguém, seja você, um bot ou um rival
+  corpo(j) { const c = j.onde ||= {}; if (j.bot) { const P = c.P = j.bot.P; c.pos = P.pos; c.vel = P.vel; c.morto = P.dead; c.salvo = j.bot.salvo > 0; } else if (j === this.eu) { const P = c.P = this.g.player; c.pos = P.pos; c.vel = P.vel; c.morto = P.dead; c.salvo = this.salvo > 0; } else { const R = j.rival; c.pos = R.pos; c.vel = R.vel; c.morto = R.dead; c.salvo = R.salvo; } return c; }
+  get rota() { return rotaDe(ARENAS[this.regras.mp]); }
+  // tiro de um bot: aparece como o de um rival, mas é aqui que se decide em quem ele pega
+  solta(R, k, vs, w, bot) { if (!R.mudo && !w.golpe) this.ouviram(R.pos, R.j); this.disparou(R, k, vs, { bot, dmg: w.dmg * bot.forca, cai: w.cai, cab: w.cab, kb: w.kb, d: 0 }); }
+  acertou(b, R, parte, dir) {
+    const n = b.dmg * (b.cai ? 1 - clamp((b.d - b.cai[0]) / (b.cai[1] - b.cai[0]), 0, 1) * (1 - b.cai[2]) : 1) * (parte === 'head' ? b.bot.P.k.cabeca * (b.cab || 1) : 1), esc = parte === 'shield' || (!R && this.g.player.tampa(dir));
+    if (R && !this.aliados(b.de.j, R.j)) esc ? this.aparou(R, n, b.p, dir) : this.g.fx.splash(b.p, 6, 2.4, .04, dir); this.fere(b.de.j, R ? R.j : this.eu, n, b.k, dir, a1.copy(dir).multiplyScalar((b.kb || 0) * (1 - clamp(b.d / 22, 0, 1))), esc);
+  }
+  // dano que um bot causa em alguém; esc: parou no escudo
+  fere(de, j, n, k, dir, imp, esc) { if (this.etapa !== 'jogo' || this.aliados(de, j)) return; const m = { t: 'd', n: esc ? 0 : n, ...(esc && { e: n }), k, d: r3(dir), i: r3(imp) }; if (j === this.eu) this.ouve(de.id, { ...m, v: this.vida }); else j.bot?.leva(m, de); }
+  // quem um bot pode atingir agora. toca(p, r): a parte do corpo em que o ponto pega
+  alvosDe(bot) { const L = []; for (const j of this.gente.values()) { if (j === bot.j || this.aliados(j, bot.j)) continue; const c = this.corpo(j); if (c.morto || c.salvo) continue; const eu = j === this.eu, e = eu ? this.g.player : j.rival; L.push({ j, e, c, toca: eu ? (p, r) => Math.hypot(p.x - e.pos.x, p.y - clamp(p.y, e.pos.y + .2, e.pos.y + 1.75), p.z - e.pos.z) < r + .36 && 'torso' : (p, r) => e.hitTest(p, r) }); } return L; }
+  // explosão de um bot, com as mesmas contas das suas (boom, em main.js); devolve o raio. k: o letal, ou a arma do foguete
+  explodiu(bot, p, F, k, voo) {
+    const B = bot.P.k.bomba, R = 6.5 * B * (F.raio || 1); for (const { j, e, c } of this.alvosDe(bot)) { const n = V(c.pos.x, c.pos.y + 1, c.pos.z).sub(p), l = n.length(), d = Math.max(0, l - .5); if (d >= R) continue; n.divideScalar(l || 1); if (bot.P.perk('recon')) bot.sabe(c.pos); this.fere(bot.j, j, 96 * B * (F.dano || 1) * (1 - d / R * .6), typeof k === 'number' ? k : BOMBA + LETAL.indexOf(k), n, a1.copy(n).multiplyScalar(12).setY(7), e.tampa(voo && d < .9 ? voo : n)); } return R;
+  }
+  golpeBot(bot, j, d) { this.fere(bot.j, j, LETAIS.faca.golpe, FACA, d, a1.set(0, 0, 0), (j === this.eu ? this.g.player : j.rival).tampa(d)); }
+  explosivo(k) { return (k >= BOMBA && k !== FACA) || !!WEAPONS[k]?.foguete; }
+  // tiro sem silenciador: os bots rivais por perto vão ver o que é
+  ouviram(p, de) { for (const j of this.outros) if (j.bot && j !== de && !this.aliados(j, de)) j.bot.ouve(p); }
+  // clarão ou concussão: R é quem jogou, ou nulo se foi você
+  sentem(tipo, p, raio, R) { const de = R ? R.j : this.eu; if (this.on) for (const j of this.outros) if (j.bot && (j === de || !this.aliados(j, de))) j.bot.sente(tipo, p, raio); }
+  manda(m, para) { const j = this.gente.get(para); if (j?.bot) { if (m.t === 'd') j.bot.leva(m, this.eu); } else this.malha.manda(m, para); }
   mudou() { if (this.on && this.etapa === 'sala') this.h.mudou(); }
   // ---------- quem está na sala ----------
   // o cartão da sala, antes de entrar: o que veio da rede passa pela mesma limpeza do resto
   procura(codigo, mostra) { return this.sala.olha(codigo, (m, erro) => mostra(m && { nome: limpaNome(m.nome) || 'Player', gente: clamp(num(m.g) | 0, 1, VAGAS), regras: limpaRegras(m), jogo: !!m.e }, erro)); }
-  abre() { this.malha.abre(); this.comeca(); this.mudou(); }
+  abre() { this.malha.abre(); this.comeca(); this.poeBots(); this.mudou(); }
   comeca() { Object.assign(this, { on: true, menu: false, etapa: 'sala', vida: 0, envio: 0, t0: agora(), ult: agora(), ferido: -99, golpe: null, salvo: Infinity, morto: 0, pingT: 0, eco: false }); this.gente.clear(); const id = this.malha.eu; this.gente.set(id, { id, nome: this.nome, k: 0, d: 0, ping: 0, aceito: false, rival: null, visual: this.visual, cor: this.visual.cor ?? id }); this.vesteEu(); }
   poe(id, nome, aceito, visual, cor) { let j = this.gente.get(id); const novo = !j; if (novo) this.gente.set(id, j = { id, k: 0, d: 0, ping: 0 }); Object.assign(j, { nome, aceito, visual, cor }); if (novo) j.rival = new Rival(this, j); else j.rival.veste(); return j; }
   // cada um fica com a cor que escolheu, mesmo repetida; quem não escolheu fica com uma livre. Só o líder decide, e na sala: no meio da partida ninguém muda de cor
   colore() {
-    const L = [...this.gente.values()].sort((a, b) => a.id - b.id); if (this.regras.eq) { for (const j of L) { j.time ??= this.doTime(0).length > this.doTime(1).length ? 1 : 0; this.pinta(j, TIMES[j.time]); } return; } // em times, a cor é a do time; quem chega vai para o menor
+    const L = [...this.gente.values()].sort((a, b) => a.id - b.id); if (this.regras.eq) { for (const j of L) if (j.bot) j.time = undefined; /* os bots completam os times, seja qual for o seu */ for (const j of L) { j.time ??= this.doTime(0).length > this.doTime(1).length ? 1 : 0; this.pinta(j, TIMES[j.time]); } return; } // em times, a cor é a do time; quem chega vai para o menor
     const usa = new Set(L.map(j => j.visual.cor).filter(c => c !== null)); for (const j of L) { let c = j.visual.cor; if (c === null) { c = j.cor; if (c === undefined || usa.has(c)) c = CORES.findIndex((_, i) => !usa.has(i)); usa.add(c); } this.pinta(j, c); }
   }
   pinta(j, c) { if (c !== j.cor) { j.cor = c; j.rival ? j.rival.veste() : this.vesteEu(); } }
@@ -102,7 +135,7 @@ export class Duelo {
   mudaVisual(v) { this.visual = v; if (!this.on) return this.vesteEu(); const j = this.eu; j.visual = v; if (v.cor !== null && !this.regras.eq) j.cor = v.cor; this.vesteEu(); if (this.lider) this.conta(); else this.malha.manda({ t: 'v', v }, 0); this.mudou(); }
   mudaNome(n) { this.nome = n; if (!this.on || this.etapa !== 'sala') return; if (this.lider) { this.eu.nome = this.livre(n, this.malha.eu); this.conta(); this.mudou(); } else this.malha.manda({ t: 'nm', n }, 0); }
   tira(j) { if (j.rival) this.foi(j.rival); this.g.enemies = this.g.enemies.filter(e => e !== j.rival); j.rival?.solta(); this.gente.delete(j.id); if (this.golpe?.de === j.id) this.golpe = null; }
-  perdeu(id) { const j = this.gente.get(id); if (!this.on || !j) return; this.tira(j); if (this.lider) this.conta(); this.mudou(); this.saiu(j); }
+  perdeu(id) { const j = this.gente.get(id); if (!this.on || !j) return; this.tira(j); if (this.lider) this.conta(); this.poeBots(); this.mudou(); this.saiu(j); }
   vaga1() { const usa = new Set([...this.gente.values()].map(j => j.cor)); return Math.max(0, CORES.findIndex((_, i) => !usa.has(i))); } // a primeira cor livre
   // nomes repetidos ganham um número, senão o placar não se entende
   livre(nome, id) { const L = [...this.gente.values()].filter(j => j.id !== id).map(j => j.nome.toLowerCase()); let n = nome; for (let i = 2; L.includes(n.toLowerCase()); i++) n = `${nome.slice(0, 12)} ${i}`; return n; }
@@ -119,13 +152,13 @@ export class Duelo {
   aceita(v) { if (!this.on || this.lider || this.etapa !== 'sala') return; this.eu.aceito = v; this.malha.manda({ t: 'k', v: v ? 1 : 0 }, 0); this.mudou(); }
   inicia() { if (!this.on || !this.lider || !this.prontos || this.etapa !== 'sala') return; const o = [...this.gente.keys()].sort(() => Math.random() - .5); if (this.regras.eq) o.sort((a, b) => this.gente.get(a).time - this.gente.get(b).time); /* cada time começa junto, num lado da praça */ this.malha.manda({ t: 's', ...this.regras, o }); this.comecou(o); }
   comecou(o) {
-    Object.assign(this, { so: this.gente.size === 1, etapa: 'conta', relogio: CONTA, tanqueT: TANQUES, resta: this.regras.m * 60, menu: false, envio: 0, golpe: null }); for (const j of this.gente.values()) { j.k = j.d = 0; j.aceito = false; }
+    Object.assign(this, { so: this.gente.size === 1, etapa: 'conta', relogio: CONTA, tanqueT: TANQUES, resta: this.regras.m * 60, menu: false, envio: 0, golpe: null }); for (const j of this.gente.values()) { j.k = j.d = 0; j.aceito = !!j.bot; }
     for (const R of this.rivais) { R.fila.length = R.fotos.length = 0; R.fim = R.vida; R.dead = true; R.rig.root.visible = R.bolha.visible = false; R.jato = null; R.levou.n = R.levou.esc = 0; R.levou.imp.set(0, 0, 0); }
-    this.vaga = Math.max(0, o.indexOf(this.malha.eu)) / Math.max(1, o.length) * 6.283; this.prepara(); this.nasce(true);
+    this.vaga = Math.max(0, o.indexOf(this.malha.eu)) / Math.max(1, o.length) * 6.283; this.prepara(); this.nasce(true); for (const j of this.outros) if (j.bot) j.bot.nasce(...this.roda(j, Math.max(0, o.indexOf(j.id)) / o.length * 6.283), Infinity);
   }
   encerra() { if (this.etapa !== 'jogo') return; this.etapa = 'fim'; this.relogio = FIM; this.visto = false; if (this.lider) this.malha.manda({ t: 'f', g: [...this.gente.values()].map(j => [j.id, j.k, j.d]) }); this.acabou(); }
   get limite() { return this.so ? 0 : this.regras.m; } // minutos de partida; sozinho, para conhecer o mapa, não há fim
-  volta() { if (this.etapa !== 'fim' && !this.so) return; this.etapa = 'sala'; this.menu = false; this.voltou(); }
+  volta() { if (this.etapa !== 'fim' && !this.treino) return; this.etapa = 'sala'; this.menu = false; this.voltou(); }
   confere() { if (this.lider && !this.so && this.etapa === 'jogo' && ((this.regras.eq ? !this.cheios || TIMES.some(t => this.soma(t) >= this.regras.k) : [...this.gente.values()].some(j => j.k >= this.regras.k)) || (this.regras.m && this.resta <= 0))) this.encerra(); }
   // lugar na tabela; empatados dividem o mesmo
   get lugarFinal() {
@@ -133,10 +166,10 @@ export class Duelo {
     const n = 1 + this.outros.filter(j => j.k > this.eu.k).length; return { n, empate: n === 1 && this.outros.some(j => j.k === this.eu.k) }; }
   // relógios: andam em qualquer tela, mesmo com o menu aberto
   tempo() {
-    const n = agora(), dt = Math.min(1, n - this.ult); this.ult = n; // tempo real: um PC lento não atrasa a partida
+    const n = agora(), dt = this.parado ? 0 : Math.min(1, n - this.ult); this.ult = n; // tempo real: um PC lento não atrasa a partida
     if ((this.pingT -= dt) < 0) { this.pingT = 1; this.malha.manda({ t: 'p', k: this.hora }); }
     if (this.morto > 0) this.morto -= dt;
-    if (this.etapa === 'conta') { if ((this.relogio -= dt) <= 0) { this.etapa = 'jogo'; this.salvo = PROTEGE; this.valendo(); } }
+    if (this.etapa === 'conta') { if ((this.relogio -= dt) <= 0) { this.etapa = 'jogo'; this.salvo = PROTEGE; for (const j of this.outros) if (j.bot) j.bot.salvo = PROTEGE; this.valendo(); } }
     else if (this.etapa === 'jogo') { if (this.lider && (this.tanqueT -= dt) < 0) { this.tanqueT = TANQUES; this.malha.manda({ t: 'n' }); this.refaz(); } if (this.limite) this.resta = Math.max(0, this.resta - dt); this.confere(); }
     else if (this.etapa === 'fim') { this.relogio -= dt; if (!this.visto && this.relogio < FIM - ADEUS) { this.visto = true; this.resultado(); } else if (this.relogio <= 0) this.volta(); }
   }
@@ -149,24 +182,26 @@ export class Duelo {
   // quanto de longe se vê o contorno e o nome de um rival: Incog encurta, Keen Eye alonga
   nitido(R) { return (R.perk('incognito') ? .28 : 1) * (this.g.player.perk('olhos') ? 2 : 1); }
   // no começo, todos em roda, à mesma distância uns dos outros
-  roda() {
-    const N = ARENAS[this.regras.mp]?.nasce; if (N) { const L = this.regras.eq ? this.doTime(this.eu.time) : [...this.gente.values()], i = Math.max(0, L.sort((a, b) => a.id - b.id).indexOf(this.eu)); return this.regras.eq ? N[this.eu.time][i % N[0].length] : N[i % 2][(i >> 1) % N[0].length]; } // arena: cada um no seu lugar marcado
-    for (let i = 0; i < 80; i++) { const a = this.vaga + Math.sin(i * 2.4) * i * .006, r = PRACA + Math.cos(i * 2.4) * i * .25, x = Math.sin(a) * r, z = Math.cos(a) * r; if (heightAt(x, z) >= 1 && limpo(x, z, 1.4)) return [x, z]; } return [Math.sin(this.vaga) * PRACA, Math.cos(this.vaga) * PRACA];
+  // no todos contra todos, os lugares da arena ficam espalhados por ela inteira (iguais em todos os PCs)
+  get soltos() { const r = this.rota; return r.soltos ||= r.espalha(14, ...ARENAS[this.regras.mp].nasce[0][0]); }
+  roda(eu = this.eu, vaga = this.vaga) {
+    const N = ARENAS[this.regras.mp]?.nasce; if (N) { const L = this.regras.eq ? this.doTime(eu.time) : [...this.gente.values()], i = Math.max(0, L.sort((a, b) => a.id - b.id).indexOf(eu)); return this.regras.eq ? N[eu.time][i % N[0].length] : this.soltos[i % this.soltos.length]; } // arena: cada um no seu lugar marcado
+    for (let i = 0; i < 80; i++) { const a = vaga + Math.sin(i * 2.4) * i * .006, r = PRACA + Math.cos(i * 2.4) * i * .25, x = Math.sin(a) * r, z = Math.cos(a) * r; if (heightAt(x, z) >= 1 && limpo(x, z, 1.4)) return [x, z]; } return [Math.sin(vaga) * PRACA, Math.cos(vaga) * PRACA];
   }
   // lugar para renascer: chão limpo, longe dos rivais e, quando dá, fora da vista deles
-  lugar() {
-    const L = this.inimigos.filter(R => !R.dead); let m = null, mn = -1e9;
-    const F = ARENAS[this.regras.mp]?.nasce?.flat(); for (let i = 0; i < (F ? F.length : 160); i++) {
+  lugar(eu = this.eu) {
+    const L = [...this.gente.values()].filter(j => j !== eu && !this.aliados(j, eu)).map(j => this.corpo(j)).filter(c => !c.morto); let m = null, mn = -1e9;
+    const N = ARENAS[this.regras.mp]?.nasce, F = N && (this.regras.eq ? N.flat() : this.soltos); for (let i = 0; i < (F ? F.length : 160); i++) {
       const a = Math.random() * 6.283, r = 16 + Math.random() * 38, [x, z] = F ? F[i] : [Math.cos(a) * r, Math.sin(a) * r]; if (!F && (heightAt(x, z) < 1 || !limpo(x, z, 1.4))) continue; const y = heightAt(x, z) + 1.4; let n = Math.random() * 6, perto = 60;
       for (const { pos: q } of L) { const d = Math.hypot(x - q.x, z - q.z); perto = Math.min(perto, d); if (d < 60) { let ve = true; for (let k = 1; k < 24 && ve; k++) if (solidAt(x + (q.x - x) * k / 24, y + (q.y + 1.4 - y) * k / 24, z + (q.z - z) * k / 24)) ve = false; if (ve) n -= 18; } }
       n += Math.min(perto, 42) - (perto < 22 ? 60 : 0); if (n > mn) { mn = n; m = [x, z]; }
     }
-    return m || this.roda();
+    return m || this.roda(eu);
   }
   nasce(primeiro) { const [x, z] = primeiro ? this.roda() : this.lugar(), R = primeiro ? null : this.inimigos.filter(R => !R.dead).sort((a, b) => Math.hypot(a.pos.x - x, a.pos.z - z) - Math.hypot(b.pos.x - x, b.pos.z - z))[0]; this.vida++; this.morto = 0; this.salvo = this.etapa === 'conta' ? Infinity : PROTEGE; this.ferido = -99; this.golpe = null; this.renasce(x, groundAt(x, z, emArena() ? heightAt(x, z) + 1 : 60).h, z, Math.atan2(x - (R?.pos.x || 0), z - (R?.pos.z || 0))); }
   // ---------- o que chega dos outros PCs ----------
   ouve(de, m) {
-    if (this.lider && m.t === 'oi') { if (m.mapa !== mapa()) return this.conta(); if (!this.on) { this.ligou(); this.comeca(); } /* códigos longos: a sala nasce quando alguém chega */ if (this.gente.has(de)) return; { const v = limpaVisual(m.v); this.poe(de, this.livre(limpaNome(m.nome) || 'Player', de), false, v, v.cor ?? this.vaga1()); } this.conta(); this.g.audio.chime(); return this.mudou(); }
+    if (this.lider && m.t === 'oi') { if (m.mapa !== mapa()) return this.conta(); if (!this.on) { this.ligou(); this.comeca(); } /* códigos longos: a sala nasce quando alguém chega */ if (this.gente.has(de)) return; for (const j of this.outros) if (j.bot) this.tira(j); /* chegou gente: os bots saem */ { const v = limpaVisual(m.v); this.poe(de, this.livre(limpaNome(m.nome) || 'Player', de), false, v, v.cor ?? this.vaga1()); } this.conta(); this.g.audio.chime(); return this.mudou(); }
     if (!this.lider && de === 0 && m.t === 'l') return this.lista(m); const j = this.gente.get(de), R = j?.rival, P = this.g.player; if (!this.on || !R) return;
     if (m.t === 'v' && this.lider) { if (this.etapa === 'sala') { j.visual = limpaVisual(m.v); this.conta(); this.mudou(); R.veste(); } }
     else if (m.t === 'nm' && this.lider) { if (this.etapa === 'sala') { j.nome = this.livre(limpaNome(m.n) || 'Player', de); this.conta(); this.mudou(); } }
@@ -178,7 +213,7 @@ export class Duelo {
     else if (m.t === 'p') this.malha.manda({ t: 'r', k: num(m.k, 1e9) }, de); else if (m.t === 'r') j.ping = Math.max(0, Math.round((agora() - this.t0 - num(m.k, 1e9)) * 1000));
     else if (this.etapa === 'sala') return; // o que segue só faz sentido no mapa
     else if (m.t === 'x' && Array.isArray(m.l)) { if (R.fila.length < 120) R.fila.push({ t: num(m.q), k: clamp(m.k | 0, 0, WEAPONS.length - 1), l: m.l.slice(0, 16).map(l => vet(l, 260)) }); }
-    else if (m.t === 'd') { if (P.dead || this.salvo > 0 || m.v !== this.vida || this.etapa !== 'jogo') return; const k = clamp(m.k | 0, 0, FIMK), e = clamp(num(m.e), 0, 400), n = (clamp(num(m.n), 0, 400) + (e && P.erguido ? P.bloqueia(e) : 0)) * (((k >= BOMBA && k !== FACA) || WEAPONS[k]?.foguete) && P.perk('colete') ? .55 : 1), i = vet(m.i, 40).multiplyScalar(P.k.empurra); P.vel.add(i); if (e) this.aparou(null, e, null, vet(m.d, 1)); if (i.y > 2) { P.grounded = false; P.coyote = 0; } if (n) { this.ferido = agora(); this.golpe = { de, k }; P.hp -= n; const d = vet(m.d, 1); this.feriu(n, d, R.perk('oculto')); if (P.hp <= 0) this.morre(d); } }
+    else if (m.t === 'd') { if (P.dead || this.salvo > 0 || m.v !== this.vida || this.etapa !== 'jogo') return; const k = clamp(m.k | 0, 0, FIMK), e = clamp(num(m.e), 0, 400), n = (clamp(num(m.n), 0, 400) + (e && P.erguido ? P.bloqueia(e) : 0)) * (this.explosivo(k) && P.perk('colete') ? .55 : 1), i = vet(m.i, 40).multiplyScalar(P.k.empurra); P.vel.add(i); if (e) this.aparou(null, e, null, vet(m.d, 1)); if (i.y > 2) { P.grounded = false; P.coyote = 0; } if (n) { this.ferido = agora(); this.golpe = { de, k }; P.hp -= n; const d = vet(m.d, 1); this.feriu(n, d, R.perk('oculto')); if (P.hp <= 0) this.morre(d); } }
     else if (m.t === 'm') { this.ponto(j, this.gente.get(m.q), clamp(m.k | 0, 0, FIMK)); R.fotos.length = 0; R.fim = R.vida; if (!R.dead) { R.dead = true; this.estilhaca(R, vet(m.d, 1)); } this.g.enemies = this.g.enemies.filter(e => e !== R); this.confere(); }
     else if (m.t === 'n' && de === 0) this.refaz();
     else if (m.t === 'b') this.estourou(R, vet(m.p, 900)); else if (m.t === 'bz') { if (m.d === this.malha.eu) this.abateu(vet(m.p, 900)); }
@@ -186,10 +221,10 @@ export class Duelo {
     else if (m.t === 'q') { const t = this.g.fx.tanks[m.i | 0]; if (t?.alive) { this.eco = true; t.smash(); this.eco = false; } }
   }
   // uma morte: quem morreu conta aos outros quem o acertou por último
-  ponto(morto, quem, k) { if (this.etapa !== 'jogo') return; morto.d++; if (quem === morto) quem = null; if (quem) quem.k++; this.matou(quem || null, k, morto); if (quem && quem === this.eu) { this.aviso(`Splashed ${morto.nome}!`); this.g.audio.chime([784, 1047, 1318]); } }
+  ponto(morto, quem, k) { if (this.etapa !== 'jogo') return; morto.d++; if (quem === morto) quem = null; if (quem) { quem.k++; quem.bot?.quebrou(); } this.matou(quem || null, k, morto); if (quem && quem === this.eu) { this.aviso(`Splashed ${morto.nome}!`); this.g.audio.chime([784, 1047, 1318]); } }
   // ---------- o que sai daqui ----------
   get hora() { return agora() - this.t0; }
-  atirou(k, vs) { if (!this.on) return; this.salvo = 0; /* quem atira perde a proteção */ this.malha.manda({ t: 'x', q: this.hora, k, l: vs.map(r3) }); }
+  atirou(k, vs) { if (!this.on) return; this.salvo = 0; /* quem atira perde a proteção */ if (!this.g.player.w.mudo && !WEAPONS[k].golpe) this.ouviram(this.g.player.pos, this.eu); this.malha.manda({ t: 'x', q: this.hora, k, l: vs.map(r3) }); }
   letal(tipo) { this.bombou = typeof tipo === 'number' ? tipo : BOMBA + LETAL.indexOf(tipo); } // o que ferir neste quadro foi este letal, ou o foguete desta arma
   foguete(p) { if (this.on) this.malha.manda({ t: 'b', p: r3(p) }); }
   conta1(m) { if (this.on && this.etapa !== 'sala') { if (m.t === 'ga') this.salvo = 0; this.malha.manda(m); } }
@@ -198,17 +233,24 @@ export class Duelo {
   // tudo que empurra um rival nesta tela (escopeta, bomba, tanque) vira um empurrão no PC dele
   antes() { if (this.on) for (const R of this.rivais) (R.v0 ||= V()).copy(R.vel); }
   depois() {
-    if (!this.on) return; for (const R of this.rivais) { const L = R.levou; if (!R.v0) continue; L.imp.add(R.vel).sub(R.v0); R.vel.copy(R.v0); if (!R.dead && !R.salvo && (L.n || L.esc || L.imp.lengthSq() > .01)) this.malha.manda({ t: 'd', v: R.vida, n: Math.round(L.n * 100) / 100, ...(L.esc && { e: Math.round(L.esc * 100) / 100 }), k: this.bombou || this.g.player.arm, d: r3(L.dir), i: r3(L.imp) }, R.j.id); if (R.dead || L.n || L.esc || L.imp.lengthSq() > .01) { L.n = L.esc = 0; L.imp.set(0, 0, 0); } } this.bombou = 0;
+    if (!this.on) return; for (const R of this.rivais) { const L = R.levou; if (!R.v0) continue; L.imp.add(R.vel).sub(R.v0); R.vel.copy(R.v0); if (!R.dead && !R.salvo && (L.n || L.esc || L.imp.lengthSq() > .01)) this.manda({ t: 'd', v: R.vida, n: Math.round(L.n * 100) / 100, ...(L.esc && { e: Math.round(L.esc * 100) / 100 }), k: this.bombou || this.g.player.arm, d: r3(L.dir), i: r3(L.imp) }, R.j.id); if (R.dead || L.n || L.esc || L.imp.lengthSq() > .01) { L.n = L.esc = 0; L.imp.set(0, 0, 0); } } this.bombou = 0;
+  }
+  // tiros de um rival saindo do cano dele, com o som e o coice
+  disparou(R, k, l, mais) {
+    const g = this.g, a = R.cor.agua, w = WEAPONS[k], m = R.rig.muzzle; if (!w.golpe && !R.mudo) R.atirou(); if (w.golpe) { R.rig.golpeia(w.cd * .8); this.som(R.pos, u => u.fire(k), 32); return; } for (const v of l) this.dispara({ k: k, o: m.clone(), grav: w.grav, p: m.clone(), v, t: w.vida, r: w.r, jato: w.jato, fog: w.foguete, dmg: 0, c: a || w.c, foe: true, eco: true, de: R, ...mais }); if (!w.jato) { R.rig.kick = Math.min(1.8, .75 + w.rec * .25); if (w.bomba) R.rig.gun.pump = 1; this.som(m, u => u.fire(k, 0, R.mudo), R.mudo ? 32 : 95); g.fx.splash(m, 3, 1.6, .03, a2.copy(l[0] || a2).normalize()); }
   }
   update(dt, jato) {
-    const g = this.g, P = g.player; if (this.salvo > 0) this.salvo -= dt; if (!P.dead && P.soak < .5 /* afundando, a vida não volta */ && agora() - this.ferido > CALMA * (P.perk('icu') ? .5 : 1) && P.hp < P.k.vida) P.hp = Math.min(P.k.vida, P.hp + CURA_S * dt);
+    if (this.parado) return; const g = this.g, P = g.player; for (const j of this.outros) j.bot?.tick(dt); if (this.salvo > 0) this.salvo -= dt; if (!P.dead && P.soak < .5 /* afundando, a vida não volta */ && agora() - this.ferido > CALMA * (P.perk('icu') ? .5 : 1) && P.hp < P.k.vida) P.hp = Math.min(P.k.vida, P.hp + CURA_S * dt);
     for (const R of this.rivais) {
       R.anda(dt); if (!R.dead && !R.aliado && !g.enemies.includes(R)) g.enemies.push(R);
       // tiros do rival: saem do cano dele quando a tela chega àquele instante
-      const t = R.relogio, a = R.cor.agua; while (R.fila.length && R.fila[0].t <= t) { const x = R.fila.shift(); if (R.dead) continue; const w = WEAPONS[x.k], m = R.rig.muzzle; if (!w.golpe && !R.mudo) R.atirou(); if (w.golpe) { R.rig.golpeia(w.cd * .8); this.som(R.pos, u => u.fire(x.k), 32); continue; } for (const v of x.l) this.dispara({ k: x.k, o: m.clone(), grav: w.grav, p: m.clone(), v, t: w.vida, r: w.r, jato: w.jato, fog: w.foguete, dmg: 0, c: a || w.c, foe: true, eco: true, de: R }); if (!w.jato) { R.rig.kick = Math.min(1.8, .75 + w.rec * .25); if (w.bomba) R.rig.gun.pump = 1; this.som(m, u => u.fire(x.k, 0, R.mudo), R.mudo ? 32 : 95); g.fx.splash(m, 3, 1.6, .03, a2.copy(x.l[0] || a2).normalize()); } }
+      const t = R.relogio; while (R.fila.length && R.fila[0].t <= t) { const x = R.fila.shift(); if (R.dead) continue; this.disparou(R, x.k, x.l); }
     }
-    if ((this.envio -= dt) > 0) return; this.envio = Math.max(-TAXA, this.envio) + TAXA; const S = this.pacote, w = P.wall, J = jato || a1.set(0, 0, 0);
-    const F = (P.grounded ? BIT.chao : 0) | (P.sliding ? BIT.desliza : 0) | (P.onWater ? BIT.mar : 0) | (P.dashT > 0 ? BIT.dash : 0) | (this.pronto || P.fireCd > -.5 ? BIT.pronto : 0) | (P.hand > 0 ? BIT.destro : 0) | (P.dead ? BIT.morto : 0) | (this.salvo > 0 ? BIT.salvo : 0) | (jato ? BIT.jato : 0) | (w ? BIT.parede : 0) | (P.rec && P.baixa > .3 ? BIT.recarga : 0);
-    S.set([this.hora, this.vida, P.pos.x, P.pos.y, P.pos.z, P.vel.x, P.vel.y, P.vel.z, P.yaw, P.pitch, P.depth, F, P.arm, w?.nx || 0, w?.nz || 0, P.cheio, J.x, J.y, J.z, paraBits(P.pecas[WEAPONS[P.arm].nome]) + bitsDe(P.perks) * 65536]); this.malha.estado(S);
+    if ((this.envio -= dt) > 0) return; this.envio = Math.max(-TAXA, this.envio) + TAXA; this.malha.estado(this.estado(P, this.vida, this.salvo, jato, this.hora, this.pacote));
+  }
+  // o retrato de um jogador, seu ou de um bot, como vai para os outros PCs
+  estado(P, vida, salvo, jato, hora, S) {
+    const w = P.wall, J = jato || a1.set(0, 0, 0), F = (P.grounded ? BIT.chao : 0) | (P.sliding ? BIT.desliza : 0) | (P.onWater ? BIT.mar : 0) | (P.dashT > 0 ? BIT.dash : 0) | (P === this.g.player && this.pronto || P.fireCd > -.5 ? BIT.pronto : 0) | (P.hand > 0 ? BIT.destro : 0) | (P.dead ? BIT.morto : 0) | (salvo > 0 ? BIT.salvo : 0) | (jato ? BIT.jato : 0) | (w ? BIT.parede : 0) | (P.rec && P.baixa > .3 ? BIT.recarga : 0);
+    S.set([hora, vida, P.pos.x, P.pos.y, P.pos.z, P.vel.x, P.vel.y, P.vel.z, P.yaw, P.pitch, P.depth, F, P.arm, w?.nx || 0, w?.nz || 0, P.cheio, J.x, J.y, J.z, paraBits(P.pecas[WEAPONS[P.arm].nome]) + bitsDe(P.perks) * 65536]); return S;
   }
 }

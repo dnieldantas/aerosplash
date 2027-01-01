@@ -39,7 +39,7 @@ export function rel(c, x, z) {
   return _o;
 }
 // raio do cilindro na altura y (torres afinam em direção ao topo)
-const radAt = (c, y) => c.w || c.q ? c.t : c.tp ? c.r * (1 - c.tp * THREE.MathUtils.clamp((y - c.y0) / (c.y1 - c.y0), 0, 1)) : c.r;
+export const radAt = (c, y) => c.w || c.q ? c.t : c.tp ? c.r * (1 - c.tp * THREE.MathUtils.clamp((y - c.y0) / (c.y1 - c.y0), 0, 1)) : c.r;
 // parede curva mais próxima para correr: torres, tanques, cúpulas e esferas
 export function wallAt(p, reach, only = null) {
   let best = null; const y = p.y + 1;
