@@ -17,7 +17,7 @@ export class Audio {
   }
   start() {
     if (this.c) return this.c.resume();
-    const c = this.c = new AudioContext(), M = this.geral = c.createGain(), comp = c.createDynamicsCompressor(); M.connect(comp).connect(c.destination);
+    const c = this.c = new AudioContext(), M = this.geral = c.createGain(), comp = c.createDynamicsCompressor(); M.connect(comp).connect(c.destination); this.olho = c.createAnalyser(); this.olho.fftSize = 32768; this.prova = new Float32Array(32768); /* mais longo que uma volta do eco */ M.connect(this.olho);
     const len = c.sampleRate * 2, b = this.nb = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     const dl = c.createDelay(1), fb = c.createGain(), eg = c.createGain(); dl.delayTime.value = .29; fb.gain.value = .42; eg.gain.value = .3; dl.connect(fb).connect(dl); dl.connect(eg).connect(M);
     this.ch = {}; for (const k in this.vol) if (k !== 'geral') { const seco = c.createGain(), eco = c.createGain(); seco.connect(M); eco.connect(dl); this.ch[k] = { seco, eco }; } this.out = this.ch.efeitos.seco; this.echo = this.ch.efeitos.eco; for (const k in this.vol) this.volume(k, this.vol[k]);
@@ -38,11 +38,18 @@ export class Audio {
   flood() { this.noise(500, .7, .8, .3, 'lowpass', 1500); for (let i = 0; i < 7; i++) this.tone(220 + i * 65, 400 + i * 110, .1, .17, 'sine', i * .065); [659, 880, 1319].forEach((f, i) => this.tone(f, f, .7, .09, 'sine', .42 + i * .07, true)); }
   heal() { [392, 494, 587, 784].forEach((f, i) => { this.tone(f, f, .8, .12, 'triangle', i * .075, true); this.tone(f * 2, f * 2, .5, .04, 'sine', i * .075, true); }); }
   // --- armas: cada uma tem voz própria, feita em camadas (estalo, corpo, água, cauda) num canal saturado ---
-  bus(v, drive = 2, wet = 0) { const c = this.c, g = c.createGain(), w = c.createWaveShaper(), o = c.createGain(); const k = this.curves ||= {}; w.curve = k[drive] ||= Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 256 - 1) * drive) / Math.tanh(drive)); o.gain.value = v * (this.abafa ?? 1); g.connect(w).connect(o); let s = o; if (this.abafa < 1) { s = c.createBiquadFilter(); s.type = 'lowpass'; s.frequency.value = 950; s.Q.value = .4; o.connect(s); wet *= .3; } s.connect(this.out); /* com silenciador some o estalo e quase todo o eco, e fica só um sopro grave */ if (wet) { const e = c.createGain(); e.gain.value = wet; s.connect(e).connect(this.echo); } return g; }
+  bus(v, drive = 2, wet = 0) { const c = this.c, g = c.createGain(), w = c.createWaveShaper(), o = c.createGain(); const k = this.curves ||= {}; w.curve = k[drive] ||= Float32Array.from({ length: 513 }, (_, i) => Math.tanh((i / 256 - 1) * drive) / Math.tanh(drive)); o.gain.value = v; g.connect(w).connect(o).connect(this.out); if (wet) { const e = c.createGain(); e.gain.value = wet; o.connect(e).connect(this.echo); } return g; }
   // tom com curva de altura [f0, f1] em t, dentro de um canal; a = ataque
   osc(b, f0, f1, t, v, { at = 0, type = 'sine', a = .002, hold = 0, fm = 0, ratio = 1.5 } = {}) { const c = this.c, n = c.currentTime + at, o = c.createOscillator(), g = c.createGain(), e = n + hold + t; o.type = type; o.frequency.setValueAtTime(f0, n); o.frequency.exponentialRampToValueAtTime(f1, e); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + a); if (hold) g.gain.setValueAtTime(v, n + a + hold); g.gain.exponentialRampToValueAtTime(.0001, e); if (fm) { const m = c.createOscillator(), mg = c.createGain(); m.frequency.value = f0 * ratio; mg.gain.setValueAtTime(f0 * fm, n); mg.gain.exponentialRampToValueAtTime(1, e); m.connect(mg).connect(o.frequency); m.start(n); m.stop(e); } o.connect(g).connect(b); o.start(n); o.stop(e + .02); }
   air(b, type, f0, f1, q, t, v, at = 0, a = .001) { const n = this.c.currentTime + at, s = this.src(n), l = this.c.createBiquadFilter(), g = this.c.createGain(); l.type = type; l.Q.value = q; l.frequency.setValueAtTime(f0, n); l.frequency.exponentialRampToValueAtTime(f1, n + t); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + a); g.gain.exponentialRampToValueAtTime(.0001, n + a + t); s.connect(l).connect(g).connect(b); s.stop(n + a + t + .02); }
-  fire(i, k = 0, mudo = 0) { const [v, tom] = WEAPONS[i].som; if (this.c) { this.abafa = mudo ? .4 : 1; this['w' + v](k, tom * (.96 + Math.random() * .08)); this.abafa = 1; } } // a voz e o tom vêm da ficha da arma
+  fire(i, k = 0, mudo = 0) { const [v, tom] = WEAPONS[i].som; if (this.c) { const r = tom * (.96 + Math.random() * .08); mudo ? this.sopro(WEAPONS[i], v, r) : this['w' + v](k, r); } } // a voz e o tom vêm da ficha da arma
+  /* Com silenciador o estouro dá lugar a outro som, agudo, curto e seco: o gás que escapa ("pfft"), um assobio que despenca ("thwip") e o mecanismo, que antes sumia atrás do tiro, batendo logo depois.
+     Sem grave e sem eco. h: 0 nas armas rápidas, 1 nas pesadas, que sopram por mais tempo e batem o ferrolho; cada voz tem sua altura */
+  sopro(w, v, r) {
+    const h = Math.min(1, Math.max(0, (w.cd - .09) / .7)), m = r * (1.14 - h * .26) * (.93 + v * 7 % 5 * .035), b = this.bus(.17 + h * .07, 1.5);
+    this.air(b, 'bandpass', 5600 * m, 2700 * m, .8, .05 + h * .07, 1.5); this.air(b, 'highpass', 7600, 5600, .7, .09 + h * .12, .42, .012, .008); this.osc(b, 3100 * m, 1050 * m, .04 + h * .03, .55); this.osc(b, 430 * m, 210, .035, .4);
+    for (const [t, f, a] of h > .45 ? [[.13, 3000, .9], [.2, 3900, 1.1]] : [[.04, 4300, .8], [.066, 3300, .65]]) { this.air(b, 'bandpass', f * m, f * m * .9, 7, .02, a * 2, t); this.osc(b, f * 1.31 * m, f * 1.3 * m, .035, .09, { at: t, type: 'triangle' }); }
+  }
   // Droplet: tiro de pistola com silenciador; estalo, soco no peito, sopro de pressão e o ferrolho voltando
   w0(k, r) { const b = this.bus(.72, 3.6, .2); this.air(b, 'highpass', 4200, 1800, .7, .018, 1.3); this.osc(b, 190 * r, 46, .13, 1.5); this.air(b, 'lowpass', 5200 * r, 320, .9, .11, 1.5); this.air(b, 'bandpass', 1700 * r, 750, 1, .06, 1); this.osc(b, 1500 * r, 210, .045, .45); this.air(b, 'bandpass', 2600, 1100, .7, .2, .16, .05, .02); this.air(b, 'bandpass', 3400, 2900, 3, .02, .5, .075); this.air(b, 'bandpass', 2300, 1900, 3, .025, .42, .115); }
   // ruído branco estéreo para o jato; a forma do som vem dos filtros, então criar isto custa poucos milissegundos
@@ -239,6 +246,12 @@ export class Audio {
   chime(n = [523, 784, 1047, 1318]) { n.forEach((f, i) => this.tone(f, f, 1.1, .1, 'sine', i * .11, true)); }
   // cada trilha toca num canal próprio; trocar de tela abaixa o canal antigo sem cortar o som
   quiet() { if (!this.c || !this.mus) return; const m = this.mus, n = this.c.currentTime; m.gain.cancelScheduledValues(n); m.gain.setValueAtTime(m.gain.value, n); m.gain.linearRampToValueAtTime(0, n + .7); setTimeout(() => m.disconnect(), 6000); this.mus = null; }
+  /* O som não pode sumir no meio do jogo. Uma vez por segundo: se o sistema parou a saída (troca de fone, suspensão), pede para voltar; se um valor inválido entrou no eco ou no
+     compressor, que têm memória e ficariam mudos para sempre, a mesa de som é refeita */
+  vigia() {
+    const n = performance.now(); if (!this.c || n < (this.visto || 0) + 1000) return; this.visto = n; if (this.c.state !== 'running') { this.c.resume?.(); return; }
+    this.olho.getFloatTimeDomainData(this.prova); let q = 0; for (const v of this.prova) q += v; if (Number.isFinite(q)) return; this.c.close(); this.c = this.jetG = this.sf = this.mus = this.lata = this.gar = null; this.jetOn = false; this.sfK = 0; this.start();
+  }
   music(k = 'jogo') {
     if (!this.c || this.c.state !== 'running') return; const c = this.c; if (!this.mus) { this.mus = c.createGain(); this.mus.connect(this.out); this.wetM = c.createGain(); this.wetM.gain.value = .5; this.mus.connect(this.wetM).connect(this.echo); this.next = c.currentTime + .25; this.bar = 0; }
     if (c.currentTime > this.next + 1) this.next = c.currentTime + .1; if (c.currentTime < this.next - .35) return; this.next += k === 'menu' ? this.lounge(this.next, this.bar++) : this.calm(this.next, this.bar++);
