@@ -100,6 +100,7 @@ export class Duelo {
   mudaTime(j) { j.time = j.time ? 0 : 1; this.conta(); this.mudou(); }
   // mudar o visual na sala: vale na hora aqui, e o líder conta aos outros
   mudaVisual(v) { this.visual = v; if (!this.on) return this.vesteEu(); const j = this.eu; j.visual = v; if (v.cor !== null && !this.regras.eq) j.cor = v.cor; this.vesteEu(); if (this.lider) this.conta(); else this.malha.manda({ t: 'v', v }, 0); this.mudou(); }
+  mudaNome(n) { this.nome = n; if (!this.on || this.etapa !== 'sala') return; if (this.lider) { this.eu.nome = this.livre(n, this.malha.eu); this.conta(); this.mudou(); } else this.malha.manda({ t: 'nm', n }, 0); }
   tira(j) { if (j.rival) this.foi(j.rival); this.g.enemies = this.g.enemies.filter(e => e !== j.rival); j.rival?.solta(); this.gente.delete(j.id); if (this.golpe?.de === j.id) this.golpe = null; }
   perdeu(id) { const j = this.gente.get(id); if (!this.on || !j) return; this.tira(j); if (this.lider) this.conta(); this.mudou(); this.saiu(j); }
   vaga1() { const usa = new Set([...this.gente.values()].map(j => j.cor)); return Math.max(0, CORES.findIndex((_, i) => !usa.has(i))); } // a primeira cor livre
@@ -168,6 +169,7 @@ export class Duelo {
     if (this.lider && m.t === 'oi') { if (m.mapa !== mapa()) return this.conta(); if (!this.on) { this.ligou(); this.comeca(); } /* códigos longos: a sala nasce quando alguém chega */ if (this.gente.has(de)) return; { const v = limpaVisual(m.v); this.poe(de, this.livre(limpaNome(m.nome) || 'Player', de), false, v, v.cor ?? this.vaga1()); } this.conta(); this.g.audio.chime(); return this.mudou(); }
     if (!this.lider && de === 0 && m.t === 'l') return this.lista(m); const j = this.gente.get(de), R = j?.rival, P = this.g.player; if (!this.on || !R) return;
     if (m.t === 'v' && this.lider) { if (this.etapa === 'sala') { j.visual = limpaVisual(m.v); this.conta(); this.mudou(); R.veste(); } }
+    else if (m.t === 'nm' && this.lider) { if (this.etapa === 'sala') { j.nome = this.livre(limpaNome(m.n) || 'Player', de); this.conta(); this.mudou(); } }
     else if (m.t === 'k' && this.lider) { j.aceito = !!m.v; if (m.v && this.etapa === 'sala') this.g.audio.full(); this.conta(); this.mudou(); }
     else if (m.t === 'cu') this.pegou(m.i | 0);
     else if (m.t === 'tm' && this.lider) { if (this.etapa === 'sala' && this.regras.eq) this.mudaTime(j); }

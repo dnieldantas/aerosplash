@@ -72,9 +72,9 @@ Você leva duas, as do seu loadout.
 
 O nível da água no carregador mostra quantos tiros restam. A água do tanque é a munição de todas as armas: `R` recarrega e tira dele a água que cabe nos tiros que faltavam, então armas de mais dano gastam mais. O tanque enche sozinho depois de 2 segundos sem atirar, e bem mais rápido no mar. Quanto mais pesada a arma, mais demora a recarga e mais devagar você corre, desliza e surfa com ela. A faca não gasta água; o escudo gasta a do tanque a cada golpe que para, e sem ela deixa de proteger. As notas de cada arma ficam em `WEAPONS`, em `src/weapons.js`.
 
-**Play** abre a escolha do modo: **Horde** ou **Versus**, e no Versus **Free for All** ou **Team Deathmatch** (dois times, placar somado, sem fogo amigo). O minimapa mostra os aliados sempre e os rivais só quando atiram sem silenciador.
+**Play** abre a escolha entre **Horde** e **Versus**. Versus já cria uma sala, com um código para os amigos; lá o líder escolhe o mapa, o modo (**Free for All** ou **Team Deathmatch**, com dois times, placar somado e sem fogo amigo) e as regras da partida. **Join a friend** entra na sala de outra pessoa. Sozinho na sala, **Explore map** abre o mapa sem relógio nem placar. O minimapa mostra os aliados sempre e os rivais só quando atiram sem silenciador.
 
-O líder da sala também escolhe o mapa. Além do **Garden**, o Versus tem três arenas simétricas, sem vantagem para nenhum lado, todas com torres de água, água para recarregar o tanque, bolhas de pulo e cruzes de vida, que voltam 20 segundos depois de apanhadas:
+Além do **Garden**, o Versus tem três arenas simétricas, sem vantagem para nenhum lado, todas com torres de água, água para recarregar o tanque, bolhas de pulo e cruzes de vida, que voltam 20 segundos depois de apanhadas:
 
 - **Twin Villas:** duas casas com terraço, frente a frente, e uma praça no meio. A menor e mais corrida.
 - **Marina Club:** três rotas em volta de um pavilhão elevado, com piscinas e quadras.
