@@ -26,8 +26,8 @@ export class Player {
     if (I.jump) this.buf = .13; if (this.grounded) { this.coyote = .11; this.jumps = this.k.pulos; }
     let sp = Math.hypot(v.x, v.z); const was = this.sliding; this.sliding = I.slide && this.grounded && !this.onWater && (was ? sp > 2 : sp > 4.5);
     const peso = this.w.passo; if (this.sliding && !was && sp < 15 * peso) { const k = Math.min(15 * peso, sp + 4 * peso) / sp; v.x *= k; v.z *= k; this.g.audio.dash(); }
-    // mirar deixa o passo mais lento: 60% no chão, 46% com luneta, e metade dessa perda no ar
-    const freio = I.ads ? 1 - (1 - this.k.mirando) * (this.w.luneta ? 1.35 : 1) * (this.grounded ? 1 : .5) : 1, max = (this.onWater ? SURF * (1 - .6 * this.sunk) : RUN) * this.k.passo * this.w.passo * freio * (this.tonto > 0 ? .5 : 1);
+    // mirar deixa o passo mais lento: 60% no chão, 46% com luneta de sniper, 56% com ACOG, e metade dessa perda no ar
+    const freio = I.ads ? 1 - (1 - this.k.mirando) * (this.w.divisa ? 1.1 : this.w.luneta ? 1.35 : 1) * (this.grounded ? 1 : .5) : 1, max = (this.onWater ? SURF * (1 - .6 * this.sunk) : RUN) * this.k.passo * this.w.passo * freio * (this.tonto > 0 ? .5 : 1);
     this.wallRun(dt, I, wx / wl, wz / wl, mag, sp); sp = Math.hypot(v.x, v.z);
     if (this.wall) { /* wallRun já definiu a velocidade */ }
     else if (this.dashT > 0) { /* impulso mantém a velocidade */ }
