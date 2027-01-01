@@ -387,7 +387,7 @@ const minhaCor = () => duelo.on && duelo.eu ? duelo.eu.cor : visual.cor ?? 0, ti
 const VOLTA = 20; // segundos até uma cruz das arenas voltar
 // troca o mundo inteiro: relevo, obstáculos, torres de água e cruzes. 0 é o jardim
 function trocaMapa(i) {
-  const f = ARENAS[i]; if (!g.world.troca(f)) return; g.fx.troca(f); cures.mostra(false); if (f && !f.cruzes) f.cruzes = new Pickups(scene, f.curas); cures = f ? f.cruzes : curesJardim; cures.mostra(true); g.fx.fluid.follow(P.pos.x, P.pos.z);
+  const f = ARENAS[i]; if (!g.world.troca(f)) return; g.fx.troca(f); cures.mostra(false); if (f && !f.cruzes) f.cruzes = new Pickups(scene, f.curas); cures = f ? f.cruzes : curesJardim; cures.mostra(true); g.fx.fluid.follow(P.pos.x, P.pos.z); escalaDoMapa();
 }
 /* Compila já os programas de tudo que está na cena, mesmo escondido (água que ainda vai cair, vidro que ainda vai quebrar), e do que só entra na hora do tiro. Sem isto, cada coisa nova trava um quadro
    por mais de 100 ms na primeira vez em que aparece */
@@ -450,9 +450,14 @@ function aplica(id, v, mexeu) {
   else if (id === 'corret') $('cross').style.setProperty('--cor', COR_RET[v]); else if (id === 'fps') $('quadros').hidden = !v; else if (id === 'cheia') window.aplicativo?.cheia?.(!!v); else if (id === 'grafico') grafico(v); else if (id === 'resol') { const q = [null, .6, .8, Math.max(1, Math.min(devicePixelRatio, 1.5))][v]; if (scale !== (q || escala0)) { scale = q || escala0; resize = true; } }
 }
 // troca o nível gráfico na hora. No automático, a resolução sobe até onde o nível deixa; escolhida à mão, vale a escolha
+/* A resolução que cada mapa aguentou neste PC, por nível gráfico e tamanho de janela: a partida já começa nela, em vez de engasgar até descobrir de novo.
+   Na primeira vez, uma placa integrada entra no mapa grande um pouco abaixo do máximo */
+const ft = []; let good = 0, boas = {}; try { boas = JSON.parse(localStorage.escalas) || {}; } catch { /* nada guardado */ } const chaveE = () => [g.world.mapa?.nome || 'Garden', GRAFICOS.indexOf(Q), innerWidth, innerHeight].join();
+function escalaDoMapa() { if (op.resol) return; const b = +boas[chaveE()]; scale = clamp(b || escala0 * (igpu && g.world.mapa?.grande ? .8 : 1), PISO(), escala0); cap = b && b < escala0 ? scale * 1.03 : 9; good = 0; ft.length = 0; resize = true; }
+const guardaEscala = () => { boas[chaveE()] = +scale.toFixed(3); localStorage.escalas = JSON.stringify(boas); };
 let cap = 9; const PISO = () => Math.min(.6, escala0 * .7);
 function grafico(v) {
-  Q = GRAFICOS[v]; escala0 = Math.min(cheia0, Q.res); cap = 9; if (!op.resol) { scale = escala0; resize = true; } bloom.enabled = Q.brilho; aa.enabled = Q.aa; g.world.qualidade(Q); g.fx.drops.parte = Q.gotas; renderer.shadowMap.needsUpdate = true;
+  Q = GRAFICOS[v]; escala0 = Math.min(cheia0, Q.res); cap = 9; escalaDoMapa(); bloom.enabled = Q.brilho; aa.enabled = Q.aa; g.world.qualidade(Q); g.fx.drops.parte = Q.gotas; renderer.shadowMap.needsUpdate = true;
 }
 AJUSTES.video.find(a => a.id === 'grafico').v = igpu ? 1 : 2; /* placa integrada começa no médio */ ui.ajustes = new Ajustes(ui, aplica, () => armas.length && armHud());
 ui.show('menu');
@@ -568,14 +573,14 @@ function step(dt, over = null) {
   else if (g.state !== 'pause') { menuT += dt; if (g.state === 'menu') { lobbyView(dt); ui.logo.update(dt); g.audio.music('menu'); } else { const a = menuT * .06 + .9; camera.position.set(Math.sin(a) * 40, 15 + Math.sin(menuT * .1) * 3, Math.cos(a) * 40); camera.lookAt(0, 10, 0); if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } } g.fx.update(dt, P.pos); updateFalling(g, dt); g.world.update(dt, P.pos, camera.position); }
 }
 // trocar o tamanho apaga o canvas: só pode acontecer antes de desenhar, senão pisca um quadro vazio
-const bonde = new Bondinho(scene, pelicula); let canil = aquece(scene), aquario = aqueceMar(scene), hotel = aqueceJohn(scene); const ft = []; let nQ = 0, tQ = 0, last = performance.now(), warm = 0, good = 0;
+const bonde = new Bondinho(scene, pelicula); let canil = aquece(scene), aquario = aqueceMar(scene), hotel = aqueceJohn(scene); let nQ = 0, tQ = 0, last = performance.now(), warm = 0;
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (resize) { resize = false; size(); } step(clamp(raw, .001, .05)); if (g.state !== 'pause' || g.drawn !== 'pause' || import.meta.env.DEV) { scene.updateMatrixWorld(); /* uma vez por quadro, e não a cada um dos desenhos dele (sombra, espelho, reflexo e tela) */ if (!g.warm) { tiros.warm(); tiros2.warm(); for (const t of tiros3) t.warm(); liveReflect(12); } else if (tick % Q.cubo === 1) liveReflect(); mixReflect(); if (!g.warm) { armHud(); requestAnimationFrame(() => ui.flash()); } g.warm = true; mirrors(); sunOnScreen(); motionBlur(raw); renderer.shadowMap.needsUpdate = tick % Q.sombra[1] === 1 || !g.drawn; composer.render(); canil?.(); aquario?.(); hotel?.(); canil = aquario = hotel = null; g.palco.pronto?.(); } g.drawn = g.state;
   // resolução adaptativa para manter a fluidez
 // ignora os segundos de carregamento e um ou dois engasgos soltos. Mais que isso é a placa de vídeo sem dar conta: ela acumula quadros e para de vez em quando, e esses quadros longos entram na média.
 // Quanto mais longe dos 60, maior o passo; o piso é o de PISO()
 if (op.fps && (nQ++, now - tQ > 500)) { $('quadros').textContent = Math.round(nQ * 1000 / (now - tQ)) + ' FPS'; nQ = 0; tQ = now; }
-if (!op.resol && raw < .25 && (g.state === 'play' || g.state === 'menu')) { ft.push(raw); if (ft.length >= 90) { const longos = ft.filter(x => x > .045).length, f = 88 / ft.sort((a, b) => a - b).slice(0, 88).reduce((q, x) => q + x, 0); ft.length = 0; cap += .004; if (warm++ < 2) return; if ((f < 55 || longos > 1) && scale > PISO()) { cap = scale * .97; scale = Math.max(PISO(), scale * clamp(Math.sqrt(f / 60), .78, .94)); good = 0; resize = true; } else { if (f > 57 && ++good >= 5 && scale * 1.06 <= Math.min(escala0, cap)) { scale *= 1.06; good = 0; resize = true; } } } }
+if (!op.resol && raw < .25 && (g.state === 'play' || g.state === 'menu')) { ft.push(raw); if (ft.length >= 90) { const longos = ft.filter(x => x > .045).length, f = 88 / ft.sort((a, b) => a - b).slice(0, 88).reduce((q, x) => q + x, 0); ft.length = 0; cap += .004; if (warm++ < 2) return; if ((f < 55 || longos > 1) && scale > PISO()) { cap = scale * .97; scale = Math.max(PISO(), scale * clamp(Math.sqrt(f / 60), .78, .94)); good = 0; resize = true; guardaEscala(); } else { if (f > 57 && ++good >= 5 && scale * 1.06 <= Math.min(escala0, cap)) { scale *= 1.06; good = 0; resize = true; guardaEscala(); } } } }
 }
 size(); requestAnimationFrame(frame);
 if (import.meta.env.DEV) window.__g = { press, get Q() { return Q; }, set Q(v) { Q = v; }, grafico, rays, aa, bloom, mirrors, liveReflect, mixReflect, renderer, trocaMapa, mundo: { pads, cabos, rel, solidAt, groundAt, heightAt }, colisores: () => colliders, get cures() { return cures; }, ARENAS, gran, chefeDa, get LD() { return LD; }, set LD(v) { LD = limpaTudo(v); guardaLD(); }, marca, notasCom, arma, peca, PECAS, pecasDe, limpaPecas,  refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, drops, escolha, Diretor, TYPES, Cao, Chefe, Golfinho, John, dir, duelo, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };
