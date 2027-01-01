@@ -563,7 +563,7 @@ export function buildWorld(scene, renderer) {
   const NB = 170, bg = new THREE.SphereGeometry(1, 14, 10), tn = new Float32Array(NB * 4); for (let i = 0; i < NB; i++) tn.set([0.75, 0.93, 1, 0.55], i * 4);
   bg.setAttribute('aTint', new THREE.InstancedBufferAttribute(tn, 4));
   const bub = new THREE.InstancedMesh(bg, bubbleMaterial(), NB); bub.frustumCulled = false; scene.add(bub);
-  const bd = [...Array(NB)].map(() => { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 130; return { x: Math.cos(a) * r, z: Math.sin(a) * r, o: rnd() * 60, v: 0.5 + rnd(), s: 0.12 + rnd() ** 3 * 1.3 }; });
+  const bd = [...Array(NB)].map(() => { const a = rnd() * 6.28, r = rnd() ** .85 * 125; return { x: Math.cos(a) * r, z: Math.sin(a) * r, o: rnd() * 60, v: 0.5 + rnd(), s: 0.12 + rnd() ** 3 * 1.3 }; });
 
   const oclusao = () => { // escurece o chão junto da base das coisas (oclusão), calculado uma vez por mapa
     const N = 1024, d = new Uint8Array(N * N).fill(255), k = N / 400;
@@ -593,6 +593,11 @@ export function buildWorld(scene, renderer) {
   const kit = { scene, C, torus, white, green, blue, aqua, lime, steel, gold, soil, dark, gl, glB, fall, lawn, padGeo, padMaterial };
   return {
     flowers, mirror, plaza, lawn: lawnMesh.userData.phys, mapa: null,
+    // estoura as bolhas do ambiente que tocam o trecho de a até b, com folga r; a bolha volta a nascer embaixo na próxima subida
+    estoura(a, b, r, f) {
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = dx * dx + dy * dy + dz * dz;
+      for (const q of bd) { if (!q.r) continue; const x = q.px - a.x, y = q.y - a.y, z = q.pz - a.z, k = l ? Math.min(1, Math.max(0, (x * dx + y * dy + z * dz) / l)) : 0, R = q.r + r; if ((x - dx * k) ** 2 + (y - dy * k) ** 2 + (z - dz * k) ** 2 < R * R) { const s = q.r; q.fora = true; q.r = 0; f(q.px, q.y, q.pz, s); } }
+    },
     // f: a arena (veja arena.js) ou null para o jardim. Devolve false se já era o mapa em uso
     troca(f) {
       if (f === this.mapa) return false; const velho = this.mapa || jardim; velho.col = colliders.slice(); velho.pads = pads.slice(); if (velho.grupo) velho.grupo.visible = false; this.mapa = f; const m = f || jardim;
@@ -619,7 +624,7 @@ export function buildWorld(scene, renderer) {
         const k = f.t > 1.6 ? 0 : 1 - f.t / 1.6, d = (k - 0.5) * 8;
         f.m.position.set(f.x + Math.cos(f.a) * d, -1.5 + Math.sin(k * Math.PI) * 5, f.z - Math.sin(f.a) * d); f.m.rotation.set(0, f.a, Math.cos(k * Math.PI) * 1.1);
       }
-      for (let i = 0; i < NB; i++) { const b = bd[i], y = (b.o + t * b.v) % 60; setI(bub, i, b.x + Math.sin(t * 0.4 + b.o) * 2, y, b.z + Math.cos(t * 0.3 + b.o) * 2, b.s * Math.min(1, (60 - y) / 3)); }
+      for (let i = 0; i < NB; i++) { const b = bd[i], s = b.o + t * b.v, y = s % 60; if (b.volta !== (s / 60 | 0)) { b.volta = s / 60 | 0; b.fora = false; } b.px = b.x + Math.sin(t * 0.4 + b.o) * 2; b.y = y; b.pz = b.z + Math.cos(t * 0.3 + b.o) * 2; b.r = b.fora ? 0 : b.s * Math.min(1, (60 - y) / 3); setI(bub, i, b.px, y, b.pz, b.r); }
       bub.instanceMatrix.needsUpdate = true; flowers.update(dt); lawnMesh.userData.phys.step(dt);
     },
   };

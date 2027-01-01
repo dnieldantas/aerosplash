@@ -121,6 +121,7 @@ export class Audio {
   // recarga: 0 o recipiente sai, 1 entra um cartucho, 2 encaixa e o líquido assenta. Arma pesada soa mais grave
   pente(k, leve = 1) { if (!this.c) return; const f = leve ** 2; if (k === 0) { this.clack(0, 1500 * f); this.clack(.09, 1050 * f); this.tone(520 * f, 260 * f, .14, .07, 'sine', .06); } else if (k === 1) { this.clack(0, 1900 * f); this.tone(420 * f, 900 * f, .08, .1); } else { this.tone(340 * f, 980 * f, .22, .09); this.clack(.16, 1300 * f); this.clack(.25, 2200 * f); } }
     clack(at, f) { if (!this.c) return; const c = this.c, n = c.currentTime + at, s = this.src(n), b = c.createBiquadFilter(), g = c.createGain(); b.type = 'bandpass'; b.Q.value = 2.5; b.frequency.value = f; g.gain.setValueAtTime(.45, n); g.gain.exponentialRampToValueAtTime(.0001, n + .06); s.connect(b).connect(g).connect(this.out); s.stop(n + .08); this.tone(f * .3, f * .2, .04, .12, 'square', at); }
+  estalo(k) { this.tone(1150 * k, 320 * k, .06, .16, 'triangle'); this.noise(3200 * k, .8, .05, .12, 'highpass', 5200); } // bolha do cenário: k mais alto para as pequenas
   pop() { this.tone(900, 180, .09, .2, 'triangle'); this.noise(2400, .7, .12, .25, 'highpass', 5000); } beep(k) { this.tone(780 * k, 780 * k, .06, .09, 'square'); }
   tick() { this.tone(1250, 1320, .05, .045); } select() { this.tone(880, 880, .12, .1, 'triangle'); this.tone(1320, 1320, .3, .09, 'sine', .07, true); }
   swap() { this.tone(520, 880, .07, .08); this.noise(2600, 2, .05, .1); }

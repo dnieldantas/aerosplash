@@ -181,7 +181,7 @@ function boom(p, eco = false, ficha = {}, tipo = 'bolha', voo = null) {
   const K = P.k.bomba * (ficha.dano || 1); if (!eco) duelo.letal(tipo);
   if (p.y < .6) g.fx.sea.hit(p.x, p.z, -.35, 1.8); for (const t of g.fx.tanks) { const d = Math.hypot(t.x - p.x, t.z - p.z); if (t.alive && d < 18) t.cup.tilt((t.x - p.x) / d * 9 / d, (t.z - p.z) / d * 9 / d); }
   g.world.lawn.stamp(p.x, p.z, 6.5, 0, 0, 0, 16); g.world.lawn.stamp(p.x, p.z, 1.6, 1, 0, 0, 6);
-  eco ? duelo.som(p, u => u.boom(), 110) : g.audio.boom(); g.fx.splash(p, 90, 9, .13); g.fx.bubbles(p, 40, 7, .25); P.cam.shake = Math.max(P.cam.shake, clamp(1.1 - p.distanceTo(P.pos) / 26, 0, 1)); if (eco) return; const R = 6.5 * P.k.bomba * (ficha.raio || 1);
+  g.world.estoura(p, p, 5, estalou); eco ? duelo.som(p, u => u.boom(), 110) : g.audio.boom(); g.fx.splash(p, 90, 9, .13); g.fx.bubbles(p, 40, 7, .25); P.cam.shake = Math.max(P.cam.shake, clamp(1.1 - p.distanceTo(P.pos) / 26, 0, 1)); if (eco) return; const R = 6.5 * P.k.bomba * (ficha.raio || 1);
   for (const e of [...g.enemies]) { const c = e.pos.clone().setY(e.pos.y + e.s), d = Math.max(0, c.distanceTo(p) - e.s * .5); if (d < R && !e.dead) { const n = c.sub(p).normalize(); e.vel.addScaledVector(n, 12 / e.s); e.vel.y = 7 / e.s; e.stun = .7; e.grounded = false; const esc = e.tampa?.(voo && d < .9 ? voo : n); /* em cheio, vale de onde o foguete veio */ if (P.perk('recon')) marca(e, 5); const at = e.pos.clone().setY(e.pos.y + e.s).addScaledVector(n, -.3); for (let i = 0; i < 3 && !e.dead; i++) e.hit(32 * K * forca() * (1 - d / R * .6), at.clone().add(V(Math.random() - .5, Math.random() - .5, Math.random() - .5).multiplyScalar(.5)), n, esc ? 'shield' : i ? 'torso' : 'legL'); } }
   for (const t of g.fx.tanks) if (t.alive && Math.hypot(t.x - p.x, t.z - p.z) < R - 1 + t.r && Math.abs(t.y + t.h / 2 - p.y) < R + t.h / 2) t.smash();
   const c = P.pos.clone().setY(P.pos.y + .9), d = c.distanceTo(p); if (d < R) { const n = c.sub(p).normalize(), k = 1 - d / R * .5; P.vel.x += n.x * 17 * k; P.vel.z += n.z * 17 * k; P.vel.y = Math.max(P.vel.y, 0) + (7 + n.y * 13) * k; P.grounded = false; P.coyote = 0; P.jumps = P.k.pulos; }
@@ -269,11 +269,23 @@ function aparou(R, n, p, dir) {
   if (performance.now() - aparouT > 60) { aparouT = performance.now(); R ? duelo.som(q, u => u.aparou(k), 60) : g.audio.aparou(k); }
 }
 let aparouT = 0;
+// bolhas do cenário: estouram com tiro, explosão ou quando alguém encosta. São enfeite, então cada PC estoura as suas
+const bolA = V(), bolB = V(); let estalo = 0;
+function estalou(x, y, z, r) {
+  const p = V(x, y, z); g.fx.bubbles(p, 5 + r * 9 | 0, 1.2 + r * 2.4, .05 + r * .05); g.fx.splash(p, 4 + r * 10 | 0, 1.5 + r * 2, .025 + r * .02); if (r > .35) g.fx.rings.add(x, y, z, 0, 1, 0, r * 2.2, .35, 1);
+  if (performance.now() - estalo > 45) { estalo = performance.now(); const k = clamp(1.5 - r * .6, .6, 1.5); duelo.som(p, u => u.estalo(k), 55); }
+}
+function bolhasDoCenario() {
+  const corpo = (p, alto, r) => g.world.estoura(bolA.copy(p).setY(p.y + r), bolB.copy(p).setY(p.y + alto), r, estalou); if (!P.dead) corpo(P.pos, P.sliding ? 1 : 1.6, .42);
+  for (const e of g.enemies) if (!e.dead) corpo(e.pos, 1.5 * e.s, .45 * e.s); if (duelo.on) for (const R of duelo.rivais) if (R.aliado && !R.dead) corpo(R.pos, 1.6, .42);
+  g.world.estoura(camera.position, camera.position, .2, estalou); const jato = (m, d) => { if (!m || !d) return; const l = castWorld(m, d, 40); g.world.estoura(m, bolB.copy(d).multiplyScalar(l).add(m), .08, estalou); }; if (!P.dead && jet) { jato(P.rig.muzzle, jetDir); if (P.rig.gun2) jato(P.rig.muzzle2, jetDir2); } if (duelo.on) for (const R of duelo.rivais) if (R.jato) jato(R.rig.muzzle, R.jato);
+}
 function updateShots(dt) {
-  duelo.antes(); cortando(dt); gran.update(dt); const corpoEm = (p, dono) => (!P.dead && Math.hypot(p.x - P.pos.x, p.y - clamp(p.y, P.pos.y + .2, P.pos.y + 1.75), p.z - P.pos.z) < .4) || g.enemies.some(e => e !== dono && !e.dead && Math.abs(e.pos.x - p.x) < 1 && Math.abs(e.pos.z - p.z) < 1 && e.hitTest(p, .1)); // o tiro de um rival também para no corpo dos outros
+  bolhasDoCenario(); duelo.antes(); cortando(dt); gran.update(dt); const corpoEm = (p, dono) => (!P.dead && Math.hypot(p.x - P.pos.x, p.y - clamp(p.y, P.pos.y + .2, P.pos.y + 1.75), p.z - P.pos.z) < .4) || g.enemies.some(e => e !== dono && !e.dead && Math.abs(e.pos.x - p.x) < 1 && Math.abs(e.pos.z - p.z) < 1 && e.hitTest(p, .1)); // o tiro de um rival também para no corpo dos outros
   const dir = V(), lento = dt * lerdo();
   g.shots = g.shots.filter(b => {
     const h = b.foe ? lento : dt; b.t -= h; if (b.fog) { g.fx.bubbles(b.p, 1, .5, .13); if (b.t <= 0) { if (!b.foe) explode(b); return false; } } if (b.grav) b.v.y -= b.grav * h; const sp = b.v.length(), n = Math.max(1, Math.ceil(sp * h / .3)); dir.copy(b.v).divideScalar(sp);
+    g.world.estoura(b.p, bolB.copy(b.v).multiplyScalar(h).add(b.p), b.r, estalou);
     for (let i = 0; i < n; i++) {
       b.p.addScaledVector(b.v, h / n); if (b.cai) b.d += sp * h / n;
       if (b.foe) { const y = clamp(b.p.y, P.pos.y + .2, P.pos.y + (P.sliding ? 1.1 : 1.75)); if (Math.hypot(b.p.x - P.pos.x, b.p.y - y, b.p.z - P.pos.z) < b.r + .36 && !P.dead) { if (b.eco) return false; /* o dano deste chega pela rede */ if (b.splash) { g.foeBoom(b.p, b.splash, b.dmg); return false; } if (P.inv > 0 && b.dmg <= P.golpe) continue; g.hurt(b.dmg, dir, 4); return false; } if (b.de && corpoEm(b.p, b.de)) return false; }
