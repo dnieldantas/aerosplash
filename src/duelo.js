@@ -7,7 +7,7 @@ import { crackMaterial } from './glass.js';
 import { Enemy, limpo } from './enemies.js';
 import { WEAPONS, makeGun, updateGun } from './weapons.js'; import { arma as comPecas, deBits, paraBits } from './attach.js';
 import { LETAIS, bitsDe, temBit } from './loadout.js'; import { colliders, emArena, groundAt, heightAt, solidAt } from './world.js'; import { ARENAS } from './arena.js';
-import { Bot, NIVEIS, NOMES_BOT } from './bot.js'; import { rotaDe } from './rota.js'; import { Malha, VAGAS } from './malha.js'; import { Sala } from './sala.js';
+import { Bot, LOADOUTS, NIVEIS, NOMES_BOT } from './bot.js'; import { rotaDe } from './rota.js'; import { Malha, VAGAS } from './malha.js'; import { Sala } from './sala.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, a1 = V(), a2 = V(), agora = () => performance.now() / 1000, giro = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 export const CONTA = 3, VOLTA = 3, PROTEGE = 1.5, CALMA = 5, CURA_S = 30; // segundos de contagem antes da partida; até renascer; de proteção ao nascer; sem levar dano até a vida voltar; vida por segundo
@@ -87,10 +87,12 @@ export class Duelo {
   get prontos() { return this.gente.size === 1 || this.cheios && this.outros.every(j => j.aceito); } get chegou() { return this.gente.size > 1; }
   // ---------- bots: só existem enquanto não há mais ninguém na sala, e rodam todos neste PC (bot.js) ----------
   get pessoas() { return [...this.gente.values()].filter(j => !j.bot).length; } get treino() { return this.on && this.lider && this.pessoas === 1; } get parado() { return this.treino && this.menu && (this.etapa === 'conta' || this.etapa === 'jogo'); } // com o menu aberto a partida espera
+  // monta antes da contagem as armas que os bots podem trazer: durante a partida, só cópias
+  armaBots() { for (const j of this.outros) if (j.bot) for (const l of LOADOUTS[j.bot.nivel]) for (const [n, p] of [[l.a, l.pa], [l.b, l.pb]]) comPecas(WEAPONS.findIndex(w => w.nome === n), p); }
   mudaBots(b) { this.bots = limpaBots({ ...this.bots, ...b }); this.poeBots(); this.mudou(); }
   poeBots() {
     if (!this.on || !this.lider || this.etapa !== 'sala') return; const L = this.outros.filter(j => j.bot), n = this.treino ? this.bots.bn : 0; for (const j of L.slice(n)) this.tira(j);
-    for (let i = 0; i < n; i++) { let j = this.gente.get(BOT + i); if (!j) { const v = { ...sorteiaVisual(), cor: null }; j = this.poe(BOT + i, this.livre(NOMES_BOT[i]), true, v, this.vaga1()); } const q = NIVEIS[this.bots.bf] ? this.bots.bf : i % NIVEIS.length; if (j.bot?.nivel !== q) j.bot = new Bot(this, j, q); } this.colore();
+    for (let i = 0; i < n; i++) { let j = this.gente.get(BOT + i); if (!j) { const v = limpaVisual({ ...sorteiaVisual(), cor: null }); j = this.poe(BOT + i, this.livre(NOMES_BOT[i]), true, v, this.vaga1()); } const q = NIVEIS[this.bots.bf] ? this.bots.bf : i % NIVEIS.length; if (j.bot?.nivel !== q) j.bot = new Bot(this, j, q); } this.colore();
   }
   // onde está alguém, seja você, um bot ou um rival
   corpo(j) { const c = j.onde ||= {}; if (j.bot) { const P = c.P = j.bot.P; c.pos = P.pos; c.vel = P.vel; c.morto = P.dead; c.salvo = j.bot.salvo > 0; } else if (j === this.eu) { const P = c.P = this.g.player; c.pos = P.pos; c.vel = P.vel; c.morto = P.dead; c.salvo = this.salvo > 0; } else { const R = j.rival; c.pos = R.pos; c.vel = R.vel; c.morto = R.dead; c.salvo = R.salvo; } return c; }

@@ -123,7 +123,7 @@ export class Player {
     this.g.audio.surf(mar && B.k > .3 && sp > .8 ? Math.min(1, sp / 16) : 0, Math.min(1, Math.abs(B.roll) * 2.2)); return B;
   }
   // attachments: pecas guarda a lista de cada arma; a ficha da mão (w) já vem com o efeito deles
-  equipa(pecas) { this.pecas = pecas; this.calcula(); const velhas = [...this.guns || [], ...this.guns2 || [], ...this.visores || []]; this.guns = []; this.guns2 = []; this.visores = []; this.rec = null; if (this.rig) { this.dual(false); this.rig.setGun(this.modelo()); for (const g of velhas) g?.traverse(o => o.geometry?.dispose()); if (this.k) this.pente = WEAPONS.map((_, i) => this.cabe(i)); } }
+  equipa(pecas) { this.pecas = pecas; this.calcula(); this.guns = []; this.guns2 = []; this.visores = []; this.rec = null; if (this.rig) { this.dual(false); this.rig.setGun(this.modelo()); if (this.k) this.pente = WEAPONS.map((_, i) => this.cabe(i)); } }
   // loadout: as armas que você leva (lista), o equipamento e os perks. Gambler sorteia mais um a cada vida (extra)
   leva(L) { this.ld = L; this.base = L.perks; this.lista = [L.a, L.b].filter(Boolean).map(indice); this.equipa(limpaPecas({ [L.a]: L.pa, [L.b]: L.pb })); this.equip = { letal: L.letal, tatico: L.tatico }; this.empunha(this.lista[0]); }
   empunha(i) { if (i === this.arm && this.rig?.gun === this.guns[i]) return; this.arm = i; this.rec = null; this.burst = 0; this.rig?.setGun(this.modelo()); this.g.onPick?.(i, true); }

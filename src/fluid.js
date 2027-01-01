@@ -1,6 +1,6 @@
 // Fluidos: água que escorre no chão, líquido dentro dos tanques, jatos e ondulações do mar.
 import * as THREE from 'three';
-import { NOISE, SUN, colliders, heightAt, liveEnv, nt, rel, uTime } from './world.js';
+import { NOISE, SUN, heightAt, liveEnv, nt, perto, rel, uTime } from './world.js';
 
 const mod = (a, n) => ((a % n) + n) % n, floatTex = (d, w, h, f, wrap) => { const t = new THREE.DataTexture(d, w, h, f, THREE.FloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = wrap ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; };
 
@@ -8,12 +8,12 @@ const mod = (a, n) => ((a % n) + n) % n, floatTex = (d, w, h, f, wrap) => { cons
 const cobre = (c, x, z) => { if ((x - c.x) ** 2 + (z - c.z) ** 2 > c.r * c.r) return false; if (!c.q) return true; const o = rel(c, x, z); return o.dx * o.dx + o.dz * o.dz <= c.t * c.t; };
 function bedAt(x, z) {
   const h0 = heightAt(x, z); let h = Math.max(0, h0);
-  for (const c of colliders) { if (c.off || c.w || !cobre(c, x, z)) continue; if (c.s) { if (Math.abs(c.y - h0) < 1) return [h0 + 4, 1, Math.max(0, h0)]; } else if (c.y0 <= h0 + .6) { if (c.y1 > h0 + 1.6) return [h0 + 4, 1, Math.max(0, h0)]; h = Math.max(h, c.y1); } }
+  for (const c of perto(x, z)) { if (c.off || c.w || !cobre(c, x, z)) continue; if (c.s) { if (Math.abs(c.y - h0) < 1) return [h0 + 4, 1, Math.max(0, h0)]; } else if (c.y0 <= h0 + .6) { if (c.y1 > h0 + 1.6) return [h0 + 4, 1, Math.max(0, h0)]; h = Math.max(h, c.y1); } }
   return [h, h0 < -.05 && h <= 0 ? 2 : 0]; // [altura, tipo, chão desenhado]; tipo 1 parede, 2 mar ou beira de plataforma
 }
 // leito de uma plataforma na altura y; passando da beira, a água cai e some
 function bedAlto(x, z, y) {
-  let h = -1; for (const c of colliders) { if (c.off || c.w || !cobre(c, x, z)) continue; if (c.s) { if (Math.abs(c.y - y) < 1) return [y + 4, 1, y]; } else if (c.y0 <= y + .6) { if (c.y1 > y + 1.6) return [y + 4, 1, y]; if (c.y1 > y - 1.2) h = Math.max(h, c.y1); } }
+  let h = -1; for (const c of perto(x, z)) { if (c.off || c.w || !cobre(c, x, z)) continue; if (c.s) { if (Math.abs(c.y - y) < 1) return [y + 4, 1, y]; } else if (c.y0 <= y + .6) { if (c.y1 > y + 1.6) return [y + 4, 1, y]; if (c.y1 > y - 1.2) h = Math.max(h, c.y1); } }
   return h < 0 ? [y - .5, 2] : [h, 0];
 }
 
@@ -35,7 +35,7 @@ const AGUA = `uniform sampler2D fundo; uniform vec2 tela;
    as dos tanques (veja FX.juntaTanques) ficam paradas em volta deles, para a água escorrer mesmo longe do jogador. */
 export class GroundFluid {
   constructor(scene, N = 96) {
-    this.N = N; this.fixa = this.feita = null; this.C = .26; for (const k of ['b', 'd', 'ux', 'uz', 'nx', 'nz', 'fx', 'fz', 'cabe', 'vx', 'vz', 'chao']) this[k] = new Float32Array(N * N); this.kind = new Uint8Array(N * N); this.data = new Float32Array(N * N * 4); this.tex = floatTex(this.data, N, N, THREE.RGBAFormat, true); this.ox = this.oz = 1e6; this.box = null; this.G = 9.8;
+    this.N = N; this.junta = Math.random() * .03; /* cada janela anda num quadro diferente */ this.fixa = this.feita = null; this.C = .26; for (const k of ['b', 'd', 'ux', 'uz', 'nx', 'nz', 'fx', 'fz', 'cabe', 'vx', 'vz', 'chao']) this[k] = new Float32Array(N * N); this.kind = new Uint8Array(N * N); this.data = new Float32Array(N * N * 4); this.tex = floatTex(this.data, N, N, THREE.RGBAFormat, true); this.ox = this.oz = 1e6; this.box = null; this.G = 9.8;
     const g = new THREE.PlaneGeometry(1, 1, N - 3, N - 3), p = g.attributes.position; for (let j = 0, q = 0; j < N - 2; j++) for (let i = 0; i < N - 2; i++, q++) p.setXYZ(q, i + 1, 0, j + 1); const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; }
     this.o = { value: new THREE.Vector2() };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, uniforms: { f: { value: this.tex }, o: this.o, uTime, nt, liveEnv, fundo, tela, sun: { value: SUN } },
@@ -88,7 +88,7 @@ export class GroundFluid {
   }
   at(x, z) { const i = Math.floor(x / this.C), j = Math.floor(z / this.C); if (!this.box || !this.inside(i, j)) return null; const q = this.id(i, j), d = this.d[q]; return d > .02 ? { d, s: this.b[q] + d, vx: this.vx[q], vz: this.vz[q] } : null; }
   step(dt, lawn) {
-    this.mesh.visible = !!this.box; if (!this.box) return; const { N, C, b, d, fx, fz, cabe, vx, vz, kind, data, G } = this, sub = dt > .02 ? 4 : 2, h = Math.min(dt, .04) / sub, soak = Math.exp(-.12 * dt), dry = .011 * dt, k = h / C, lim = .5 / k, seco = 1e-4;
+    this.mesh.visible = !!this.box; if (!this.box) return; if ((this.junta += dt) < .03) return; dt = Math.min(this.junta, .05); this.junta = 0; /* 30 vezes por segundo bastam, em qualquer taxa de quadros */ const { N, C, b, d, fx, fz, cabe, vx, vz, kind, data, G } = this, sub = Math.ceil(dt / .0125), h = dt / sub, soak = Math.exp(-.12 * dt), dry = .011 * dt, k = h / C, lim = .5 / k, seco = 1e-4;
     let [x0, z0, x1, z1] = this.box; this.garante(x0 - sub - 2, z0 - sub - 2, x1 + sub + 2, z1 + sub + 2); const lo = (a, m) => Math.max(a, m + 1), hi = (a, m) => Math.min(a, m + N - 2);
     for (let s = 0; s < sub; s++) {
       x0 = lo(x0 - 1, this.ox); z0 = lo(z0 - 1, this.oz); x1 = hi(x1 + 1, this.ox); z1 = hi(z1 + 1, this.oz); const { ux, uz, nx, nz } = this;
@@ -97,27 +97,27 @@ export class GroundFluid {
         if (kind[q] === 1 || kind[p] === 1) return 0; const dq = d[q], dp = d[p]; if (dq < seco && dp < seco) return 0; const Hq = b[q] + dq, Hp = b[p] + dp; if ((dp < seco && b[p] >= Hq) || (dq < seco && b[q] >= Hp)) return 0;
         const e = Math.max(-.5, Math.min(.5, Hp - Hq)); U -= k * (U * (U > 0 ? U - atras : frente - U) + W * (W > 0 ? U - um : dois - U) + G * e); const f = Math.max(.03, U > 0 ? dq : dp); U /= 1 + h * (.35 + .03 * Math.abs(U) / f); return U > lim ? lim : U < -lim ? -lim : U;
       };
-      for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N, rb = mod(j + 1, N) * N; for (let i = x0; i <= x1; i++) {
-        const c = mod(i, N), cl = c ? c - 1 : N - 1, cr = c === N - 1 ? 0 : c + 1, q = r0 + c, l = r0 + cl, r = r0 + cr, t = rt + c, u = rb + c;
+      for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N, rb = mod(j + 1, N) * N; for (let i = x0, c = mod(x0, N); i <= x1; i++, c = c === N - 1 ? 0 : c + 1) {
+        const cl = c ? c - 1 : N - 1, cr = c === N - 1 ? 0 : c + 1, q = r0 + c, l = r0 + cl, r = r0 + cr, t = rt + c, u = rb + c;
         nx[q] = i === x1 ? 0 : face(q, r, ux[q], (uz[q] + uz[t] + uz[r] + uz[rt + cr]) * .25, ux[l], ux[r], ux[t], ux[u]);
         nz[q] = j === z1 ? 0 : face(q, u, uz[q], (ux[q] + ux[l] + ux[u] + ux[rb + cl]) * .25, uz[t], uz[u], uz[l], uz[r]);
       } }
       this.ux = nx; this.uz = nz; this.nx = ux; this.nz = uz;
       // cada célula só entrega a água que tem; a vazão usa a profundidade de onde a água vem
-      for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N; for (let i = x0; i <= x1; i++) { const c = mod(i, N), q = r0 + c, sai = k * (Math.max(0, nx[q]) + Math.max(0, nz[q]) + (i > x0 ? Math.max(0, -nx[r0 + (c ? c - 1 : N - 1)]) : 0) + (j > z0 ? Math.max(0, -nz[rt + c]) : 0)); cabe[q] = sai > 1 ? 1 / sai : 1; } }
-      for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rb = mod(j + 1, N) * N; for (let i = x0; i <= x1; i++) { const c = mod(i, N), q = r0 + c, r = r0 + (c === N - 1 ? 0 : c + 1), u = rb + c, U = nx[q], W = nz[q]; fx[q] = U > 0 ? U * d[q] * cabe[q] : U < 0 ? U * d[r] * cabe[r] : 0; fz[q] = W > 0 ? W * d[q] * cabe[q] : W < 0 ? W * d[u] * cabe[u] : 0; } }
-      for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N; for (let i = x0; i <= x1; i++) { const c = mod(i, N), q = r0 + c; d[q] = Math.max(0, d[q] + k * ((i > x0 ? fx[r0 + (c ? c - 1 : N - 1)] : 0) - fx[q] + (j > z0 ? fz[rt + c] : 0) - fz[q])); } }
+      for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N; for (let i = x0, c = mod(x0, N); i <= x1; i++, c = c === N - 1 ? 0 : c + 1) { const q = r0 + c, sai = k * (Math.max(0, nx[q]) + Math.max(0, nz[q]) + (i > x0 ? Math.max(0, -nx[r0 + (c ? c - 1 : N - 1)]) : 0) + (j > z0 ? Math.max(0, -nz[rt + c]) : 0)); cabe[q] = sai > 1 ? 1 / sai : 1; } }
+      for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rb = mod(j + 1, N) * N; for (let i = x0, c = mod(x0, N); i <= x1; i++, c = c === N - 1 ? 0 : c + 1) { const q = r0 + c, r = r0 + (c === N - 1 ? 0 : c + 1), u = rb + c, U = nx[q], W = nz[q]; fx[q] = U > 0 ? U * d[q] * cabe[q] : U < 0 ? U * d[r] * cabe[r] : 0; fz[q] = W > 0 ? W * d[q] * cabe[q] : W < 0 ? W * d[u] * cabe[u] : 0; } }
+      for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N; for (let i = x0, c = mod(x0, N); i <= x1; i++, c = c === N - 1 ? 0 : c + 1) { const q = r0 + c; d[q] = Math.max(0, d[q] + k * ((i > x0 ? fx[r0 + (c ? c - 1 : N - 1)] : 0) - fx[q] + (j > z0 ? fz[rt + c] : 0) - fz[q])); } }
       // crista que passou do ponto: célula mais alta que as duas vizinhas, com queda brusca de um lado, cede o excesso a esse lado
-      for (let j = z0 + 1; j < z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N, rb = mod(j + 1, N) * N; for (let i = x0 + 1; i < x1; i++) { const c = mod(i, N), q = r0 + c; if (d[q] < .02 || kind[q] === 1) continue; for (let e = 0; e < 2; e++) {
+      for (let j = z0 + 1; j < z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N, rb = mod(j + 1, N) * N; for (let i = x0 + 1, c = mod(x0 + 1, N); i < x1; i++, c = c === N - 1 ? 0 : c + 1) { const q = r0 + c; if (d[q] < .02 || kind[q] === 1) continue; for (let e = 0; e < 2; e++) {
         const m = e ? rt + c : r0 + (c ? c - 1 : N - 1), p = e ? rb + c : r0 + (c === N - 1 ? 0 : c + 1); if (kind[m] === 1 || kind[p] === 1) continue; const H = b[q] + d[q], dm = H - b[m] - d[m], dp = H - b[p] - d[p]; if (dm <= 0 || dp <= 0 || Math.max(dm, dp) < .03) continue; const x = Math.min(d[q], (dm + dp) * .16), a = x * dm / (dm + dp); d[q] -= x; d[m] += a; d[p] += x - a; } } }
     }
-    for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N; for (let i = x0; i <= x1; i++) { const c = mod(i, N), q = r0 + c; vx[q] = Math.max(-7, Math.min(7, (this.ux[q] + this.ux[r0 + (c ? c - 1 : N - 1)]) * .5)); vz[q] = Math.max(-7, Math.min(7, (this.uz[q] + this.uz[rt + c]) * .5)); } } // é esta que empurra jogador e inimigos
+    for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N; for (let i = x0, c = mod(x0, N); i <= x1; i++, c = c === N - 1 ? 0 : c + 1) { const q = r0 + c; vx[q] = Math.max(-7, Math.min(7, (this.ux[q] + this.ux[r0 + (c ? c - 1 : N - 1)]) * .5)); vz[q] = Math.max(-7, Math.min(7, (this.uz[q] + this.uz[rt + c]) * .5)); } } // é esta que empurra jogador e inimigos
     let nx0 = 1e9, nz0 = 1e9, nx1 = -1e9, nz1 = -1e9;
-    for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
-      const q = this.id(i, j), o = q * 4; let w = d[q]; if (w > 0) { w = Math.max(0, w * soak - dry); if (kind[q] === 2 || i === this.ox + 1 || j === this.oz + 1 || i === this.ox + N - 2 || j === this.oz + N - 2) w = 0; d[q] = w; } if (w > .002) { if (i < nx0) nx0 = i; if (i > nx1) nx1 = i; if (j < nz0) nz0 = j; if (j > nz1) nz1 = j; }
-      if (kind[q] === 1 || w <= .002) { let sy = 0, sd = 0, n = 0; for (const p of [this.id(i - 1, j), this.id(i + 1, j), this.id(i, j - 1), this.id(i, j + 1)]) if (d[p] > .002 && kind[p] !== 1) { sy += b[p] + d[p]; sd += d[p]; n++; } data[o] = n ? (kind[q] === 1 ? sy / n : Math.min(b[q], sy / n)) : this.chao[q] - .05; data[o + 1] = kind[q] === 1 && n ? sd / n : 0; data[o + 2] = data[o + 3] = 0; }
-      else { let H = b[q] + w, a = 0, n = 0; for (const p of [this.id(i - 1, j), this.id(i + 1, j), this.id(i, j - 1), this.id(i, j + 1)]) if (d[p] > .002 && kind[p] !== 1 && Math.abs(b[p] - b[q]) < .2) { a += b[p] + d[p]; n++; } if (n) H += (a / n - H) * .5; data[o] = Math.max(H, b[q] + .004); data[o + 1] = w; /* a malha mostra a superfície alisada entre as vizinhas */ data[o + 2] = vx[q]; data[o + 3] = vz[q]; if (lawn && w > .03 && Math.random() < .03) lawn.stamp((i + .5) * C, (j + .5) * C, .4, Math.min(.6, w * 1.5), vx[q] * .5, vz[q] * .5); }
-    }
+    const V4 = [0, 0, 0, 0]; for (let j = z0; j <= z1; j++) { const r0 = mod(j, N) * N, rt = mod(j - 1, N) * N, rb = mod(j + 1, N) * N; for (let i = x0, c = mod(x0, N); i <= x1; i++, c = c === N - 1 ? 0 : c + 1) {
+      const q = r0 + c, o = q * 4; V4[0] = r0 + (c ? c - 1 : N - 1); V4[1] = r0 + (c === N - 1 ? 0 : c + 1); V4[2] = rt + c; V4[3] = rb + c; let w = d[q]; if (w > 0) { w = Math.max(0, w * soak - dry); if (kind[q] === 2 || i === this.ox + 1 || j === this.oz + 1 || i === this.ox + N - 2 || j === this.oz + N - 2) w = 0; d[q] = w; } if (w > .002) { if (i < nx0) nx0 = i; if (i > nx1) nx1 = i; if (j < nz0) nz0 = j; if (j > nz1) nz1 = j; }
+      if (kind[q] === 1 || w <= .002) { let sy = 0, sd = 0, n = 0; for (const p of V4) if (d[p] > .002 && kind[p] !== 1) { sy += b[p] + d[p]; sd += d[p]; n++; } data[o] = n ? (kind[q] === 1 ? sy / n : Math.min(b[q], sy / n)) : this.chao[q] - .05; data[o + 1] = kind[q] === 1 && n ? sd / n : 0; data[o + 2] = data[o + 3] = 0; }
+      else { let H = b[q] + w, a = 0, n = 0; for (const p of V4) if (d[p] > .002 && kind[p] !== 1 && Math.abs(b[p] - b[q]) < .2) { a += b[p] + d[p]; n++; } if (n) H += (a / n - H) * .5; data[o] = Math.max(H, b[q] + .004); data[o + 1] = w; /* a malha mostra a superfície alisada entre as vizinhas */ data[o + 2] = vx[q]; data[o + 3] = vz[q]; if (lawn && w > .03 && Math.random() < .03) lawn.stamp((i + .5) * C, (j + .5) * C, .4, Math.min(.6, w * 1.5), vx[q] * .5, vz[q] * .5); }
+    } }
     this.box = nx1 >= nx0 ? [nx0, nz0, nx1, nz1] : null; this.tex.needsUpdate = true; if (!this.box) for (const k of ['ux', 'uz', 'nx', 'nz']) this[k].fill(0); // secou: a próxima água começa parada
   }
 }
