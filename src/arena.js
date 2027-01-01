@@ -7,11 +7,11 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { baia } from './baia.js';
 import { NOISE, colliders, gloss, groundAt, ilhotas, nt, pads, weather } from './world.js';
 
-let G = 1; const PISO = .12, TAU = Math.PI * 2, ss = THREE.MathUtils.smoothstep; // altura do chão; espessura dos pisos
+let G = 1, LEVE = false; const PISO = .12, /* LEVE: cantos com menos polígonos, para um mapa com muitas construções */ TAU = Math.PI * 2, ss = THREE.MathUtils.smoothstep; // altura do chão; espessura dos pisos
 const redondo = (s, x, y, r) => { s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, r - y, r, -TAU / 4, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, TAU / 4); s.lineTo(r - x, y); s.absarc(r - x, y - r, r, TAU / 4, TAU / 2); s.lineTo(-x, r - y); s.absarc(r - x, r - y, r, TAU / 2, TAU * .75); return s; };
 // caixa de cantos redondos, com a base em y = 0. b: quanto as bordas são arredondadas
 function caixaG(hx, hz, h, r, b = .07) {
-  b = Math.min(b, h * .45); const g = new THREE.ExtrudeGeometry(redondo(new THREE.Shape(), hx - b, hz - b, Math.max(.01, Math.min(r, hx, hz) - b)), { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 3, curveSegments: 9, steps: 1 });
+  b = Math.min(b, h * .45); const g = new THREE.ExtrudeGeometry(redondo(new THREE.Shape(), hx - b, hz - b, Math.max(.01, Math.min(r, hx, hz) - b)), { depth: h - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: LEVE ? 2 : 3, curveSegments: LEVE ? h < .3 ? 3 : 5 : 9, steps: 1 });
   return toCreasedNormals(g.rotateX(-TAU / 4).translate(0, b, 0), .7);
 }
 const pisoMat = (cor, tabua) => { // ladrilho claro ou tábuas; o desenho segue a posição no mundo
@@ -32,6 +32,7 @@ class Obra {
   par(faz) { for (const v of [false, true]) { this.vira = v; faz(v ? this.m.coral : this.m.aqua, v); } this.vira = false; }
   p(x, z) { return this.vira ? [-x, -z] : [x, z]; }
   novo() { return ++this.g; }
+  leve(v) { LEVE = v; this.longe = v; }
   nivel(y) { G = y; } get y() { return G; } // altura do chão em que as próximas peças se apoiam
   caixa(x, z, hx, hz, y, h, r, m) { this.poe(caixaG(hx, hz, h, r, .1), m, x, y, z); }
   poe(g, m, x, y, z) { [x, z] = this.p(x, z); g = g.index ? g.toNonIndexed() : g.clone(); for (const k in g.attributes) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); if (this.vira) g.rotateY(Math.PI); g.translate(x, y, z); if (!this.l.has(m)) this.l.set(m, []); this.l.get(m).push(g); }
@@ -93,7 +94,8 @@ class Obra {
   }
   aneis(x, y, z, r) { for (const [q, t, m, e, v] of [[r, .09, this.m.steel, 'z', .5], [r * 1.12, .06, this.m.gold, 'y', -.4]]) { const o = this.solta(new THREE.TorusGeometry(q, t, 14, 80), m, x, y, z); o.castShadow = true; if (e === 'z') o.rotation.x = 1.2; else o.rotation.y = .8; this.f.gira.push([o, e, v]); } }
   // funde tudo por material: a arena inteira são poucos desenhos. zona: num mapa grande, um desenho por quadra de tantos metros, para a câmera pular as que não vê
-  fecha(zona = 0) { const L = []; for (const [m, l] of this.l) { if (!zona) { L.push([m, l]); continue; } const Z = new Map(); for (const g of l) { g.computeBoundingBox(); const b = g.boundingBox, k = Math.round((b.min.x + b.max.x) / 2 / zona) * 100 + Math.round((b.min.z + b.max.z) / 2 / zona); if (!Z.has(k)) Z.set(k, []); Z.get(k).push(g); } for (const q of Z.values()) L.push([m, q]); } for (const [m, l] of L) { const o = new THREE.Mesh(mergeGeometries(l), m), fino = m === this.m.aqua || m === this.m.lime || m === this.m.coral || m.transparent; o.castShadow = !m.transparent; o.receiveShadow = !m.transparent; if (fino) o.layers.set(1); this.f.grupo.add(o); } this.f.curas = this.f.curas.map(([x, z, y]) => [x, groundAt(x, z, y).h, z]); }
+  fecha(zona = 0) { const L = []; for (const [m, l] of this.l) { if (!zona) { L.push([m, l]); continue; } const Z = new Map(); for (const g of l) { g.computeBoundingBox(); const b = g.boundingBox, k = Math.round((b.min.x + b.max.x) / 2 / zona) * 100 + Math.round((b.min.z + b.max.z) / 2 / zona); if (!Z.has(k)) Z.set(k, []); Z.get(k).push(g); } for (const q of Z.values()) L.push([m, q]); } for (const [m, l] of L) { const o = new THREE.Mesh(mergeGeometries(l), m), fino = m === this.m.aqua || m === this.m.lime || m === this.m.coral || m.transparent; o.castShadow = !m.transparent; o.receiveShadow = !m.transparent; if (fino || (this.longe && m !== this.m.white && m !== this.m.deck && m !== this.m.janela && m !== this.m.lawn && m !== this.m.piso)) o.layers.set(1); this.f.grupo.add(o);
+    if (this.longe && ![this.m.white, this.m.deck, this.m.janela, this.m.lawn, this.m.aqua, this.m.coral].includes(m)) { o.geometry.computeBoundingSphere(); (this.f.miudos ||= []).push(o); } } /* o que é miúdo some de longe (ver lod, em world.js) */ this.f.curas = this.f.curas.map(([x, z, y]) => [x, groundAt(x, z, y).h, z]); }
 }
 const y0 = h => G + h + .02;
 

@@ -97,7 +97,7 @@ function liga(o, a, b, k, alto) {
   const n = Math.round(c.getLength() / 11), t = new THREE.Vector3(); for (let i = 1; i < n; i++) { const p = c.getPointAt(i / n); c.getTangentAt(i / n, t); o.poe(new THREE.TorusGeometry(1.95, .07, 10, 40).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), t)), i % 2 ? o.m.aqua : o.m.steel, p.x, p.y + .9, p.z); }
 }
 function monta(o) {
-  const m = o.m, { aqua, coral, sol, lime } = m, U = MORROS[0], PA = MORROS[1], topo = k => CHAO + MORROS[k].h; o.nivel(CHAO);
+  const m = o.m, { aqua, coral, sol, lime } = m, U = MORROS[0], topo = k => CHAO + MORROS[k].h; o.nivel(CHAO);
   // o bairro: duas fileiras de quadras entre a beira da baía e o morro
   for (const [x, z, c, v] of [[-89, -61, aqua, 0], [-32, -61, coral, 1], [30, -62, sol, 0], [-73, -39, coral, 1], [-46, -39, aqua, 0], [34, -38, aqua, 1], [78, -60, coral, 0], [-116, -61.5, sol, 1]]) casa(o, x, z, c, !!v);
   for (const [x, z, a, b, h, c] of [[-72, -61.5, 4.6, 4.8, 8.6, sol], [-48, -61.5, 4.6, 4.6, 6.2, lime], [48, -62, 4.6, 5, 9, aqua], [-88, -39.5, 4.6, 4.6, 6.4, aqua], [-31, -39.5, 4.2, 4.2, 9, sol], [50, -39, 4.6, 4.4, 6.4, lime], [-110, -39, 4.6, 4.4, 8.6, coral]]) predio(o, x, z, a, b, h, c);
@@ -129,7 +129,7 @@ function monta(o) {
   // tanques e cruzes
   for (const [x, z, r, h] of [[-15, -40, 1.6, 5], [17, -41, 1.5, 4.6], [-60, -33, 1.5, 4.6], [63, -40, 1.6, 5], [-122, -47, 1.6, 5], [-119, 2, 1.5, 4.8], [-64, 14, 1.5, 4.8], [94, -52, 1.5, 4.6], [60, 30, 1.6, 5], [-38, -51 + 7.4, 1.3, 4]]) { o.nivel(relevo(x, z)); o.torre(x, z, r, h); }
   for (const [x, z] of [[-89, -60], [-73, -38], [30, -61], [34, -39], [1, -50], [-137, -13], [-101, 30], [-66, 40], [6, 21.4], [113, 15], [127, -65], [-133, 62], [70, 16], [92, -16], [20, 54], [-98, -76], [60, -52 + 6]]) { o.nivel(relevo(x, z)); o.cura(x, z); }
-  mata(o); o.nivel(CHAO); for (const t of MORROS) void t; PA.pronto = true;
+  mata(o); o.nivel(CHAO);
   o.f.nasce = [[[-146, -44], [-150, -26], [-146, 2], [-124, 12], [-118, -18], [-146, -52], [-128, -30], [-112, 8]], [[92, -12], [84, -34], [98, -40], [70, -44], [66, -18], [88, -46], [76, -4], [104, -36]]];
 }
 // a mata: semeada sempre igual, nas encostas que dão pé, longe das ruas, das trilhas e das construções
@@ -149,6 +149,6 @@ function horizonte(grupo, k) {
 }
 export const baia = Obra => ({
   nome: 'Sugarloaf Bay', grande: true, S, limite: 186, lados: [182, 100], teto: 62, fundos: [], ruas: RUAS, trilhas: () => trilhas, relevo, chao, pinta, nasce0: () => true,
-  monta(kit) { grade(); this.nasce0 = (x, z) => !(this.nasce || []).flat().some(p => Math.hypot(p[0] - x, p[1] - z) < 4); const o = new Obra(this, kit); monta(o); o.fecha(90); horizonte(this.grupo, kit); },
+  monta(kit) { grade(); this.nasce0 = (x, z) => !(this.nasce || []).flat().some(p => Math.hypot(p[0] - x, p[1] - z) < 4); const o = new Obra(this, kit); o.leve(true); monta(o); o.fecha(70); o.leve(false); horizonte(this.grupo, kit); },
   nua: (x, z) => { const h = relevo(x, z); return h < .2 || pintado(x, z) || ingreme(x, z) > .85 || perto(x, z).some(c => !c.s && c.y0 < h + .3 && Math.abs(x - c.x) < c.r + .1 && Math.abs(z - c.z) < c.r + .1 && (c.q ? Math.hypot(Math.max(Math.abs(x - c.x) - c.q[0], 0), Math.max(Math.abs(z - c.z) - c.q[1], 0)) < c.t + .12 : Math.hypot(x - c.x, z - c.z) < c.r + .1)); },
 });

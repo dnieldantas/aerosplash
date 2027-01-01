@@ -59,6 +59,7 @@ export function wallAt(p, reach, only = null) {
   }
   return best;
 }
+export const visao = { x: 0, y: 0, z: -1, cos: -1 }; // para onde a câmera olha e o cosseno da metade do ângulo que ela vê: copas distantes fora disso não são desenhadas
 export const pads = [], cabos = []; // bolhas de pulo e linhas do bondinho (ver baia.js)
 // tanques de vidro quebráveis: x, z, raio, altura, y de busca do chão
 export const TANKS = [[9, 8, 1.3, 4], [-9, 8, 1.3, 4], [9, -8, 1.3, 4], [-9, -8, 1.3, 4], [24, -6, 1.8, 5.5], [-22, 8, 1.8, 5.5], [4, -32, 2.2, 6],
@@ -560,7 +561,7 @@ export function buildWorld(scene, renderer) {
   const mirrorLeaf = new THREE.InstancedMesh(loGeo, leafMat, T), farLeaf = new THREE.InstancedMesh(loGeo, leafMat, T); let full = leaf.instanceMatrix.array.slice(0, n * 16), tone = leaf.instanceColor.array.slice(0, n * 3);
   const tons = () => { const a = new Float32Array(T * 3); a.set(tone); return new THREE.InstancedBufferAttribute(a, 3); }; mirrorLeaf.count = n; mirrorLeaf.instanceMatrix.array.set(full); mirrorLeaf.instanceColor = tons(); farLeaf.instanceColor = tons(); mirrorLeaf.layers.set(2); farLeaf.layers.set(1); leaf.layers.set(1);
   for (const m of [mirrorLeaf, farLeaf]) { m.frustumCulled = false; m.receiveShadow = true; scene.add(m); } farLeaf.castShadow = true;
-  let lodT = 0; const lod = (c, zf = 1) => { let a = 0, b = 0; for (let i = 0; i < n; i++) { const o = i * 16, near = Math.hypot(full[o + 12] - c.x, full[o + 13] - c.y, full[o + 14] - c.z) < 24 * zf, m = near ? leaf : farLeaf, j = near ? a++ : b++; for (let k = 0; k < 16; k++) m.instanceMatrix.array[j * 16 + k] = full[o + k]; for (let k = 0; k < 3; k++) m.instanceColor.array[j * 3 + k] = tone[i * 3 + k]; } leaf.count = a; farLeaf.count = b; for (const m of [leaf, farLeaf]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } };
+  let lodT = 0; const lod = (c, zf = 1) => { let a = 0, b = 0; for (let i = 0; i < n; i++) { const o = i * 16, ex = full[o + 12] - c.x, ey = full[o + 13] - c.y, ez = full[o + 14] - c.z, l = Math.hypot(ex, ey, ez); if (l > 50 && ex * visao.x + ey * visao.y + ez * visao.z < l * visao.cos) continue; const near = l < 24 * zf, m = near ? leaf : farLeaf, j = near ? a++ : b++; for (let k = 0; k < 16; k++) m.instanceMatrix.array[j * 16 + k] = full[o + k]; for (let k = 0; k < 3; k++) m.instanceColor.array[j * 3 + k] = tone[i * 3 + k]; } leaf.count = a; farLeaf.count = b; for (const m of [leaf, farLeaf]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } };
   // balões
   const balloons = [], cloth = [0xe8641a, 0x1c8fd0, 0x5fae1e, 0xd8447a, 0xf3efe4].map(c => weather(new THREE.MeshStandardMaterial({ color: c, roughness: .6 }), .6));
   for (let i = 0; i < 7; i++) {
@@ -630,8 +631,8 @@ export function buildWorld(scene, renderer) {
       uTime.value += dt; const t = uTime.value; sky.position.copy(cam); { const fx = focus.x - cam.x, fz = focus.z - cam.z, l = Math.hypot(fx, fz) || 1; lawnMesh.userData.ctr.set(focus.x + fx / l * 4.5, focus.z + fz / l * 4.5); }
       // alinha a sombra à grade de texels para não tremer
       const g = 96 / 2048 * 8, fx = Math.round(focus.x / g) * g, fy = Math.round(focus.y / g) * g, fz = Math.round(focus.z / g) * g;
-      sun.target.position.set(fx, fy, fz); sun.position.set(fx, fy, fz).addScaledVector(SUN, 120);
-      if ((lodT -= dt) < 0) { lodT = .25; lod(cam, (this.zf || 1) * alcance); }
+      lod(cam, (this.zf || 1) * alcance); sun.target.position.set(fx, fy, fz); sun.position.set(fx, fy, fz).addScaledVector(SUN, 120);
+      if ((lodT -= dt) < 0) { lodT = .25; if (this.mapa?.miudos) for (const o of this.mapa.miudos) { const b = o.geometry.boundingSphere; o.visible = b.center.distanceTo(cam) - b.radius < 75 * alcance * (this.zf || 1); } }
       for (const [o, ax, v] of this.mapa ? this.mapa.gira : spin) o.rotation[ax] += v * dt;
       for (const b of balloons) { b.g.position.y = b.y + Math.sin(t * 0.3 + b.i) * 3; b.g.rotation.y += dt * 0.08; }
       for (const p of pads) { p.k = Math.max(0, p.k - dt * 1.6); for (let i = 0; i < 2; i++) { p.sv += (-190 * p.s - 5 * p.sv) * dt / 2; p.s = Math.min(.5, Math.max(-.62, p.s + p.sv * dt / 2)); } const h = 1 + p.s + Math.sin(t * 2.2 + p.x) * .025, w = 1.44 / Math.pow(h, .3); p.mesh.scale.set(w, 1.12 * h, w); p.mesh.material.uniforms.wob.value = Math.min(1, Math.abs(p.s) + Math.abs(p.sv) * .06); p.mesh.material.uniforms.lit.value = p.k; }
