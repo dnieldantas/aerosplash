@@ -59,7 +59,7 @@ export function wallAt(p, reach, only = null) {
   }
   return best;
 }
-export const pads = [];
+export const pads = [], cabos = []; // bolhas de pulo e linhas do bondinho (ver baia.js)
 // tanques de vidro quebráveis: x, z, raio, altura, y de busca do chão
 export const TANKS = [[9, 8, 1.3, 4], [-9, 8, 1.3, 4], [9, -8, 1.3, 4], [-9, -8, 1.3, 4], [24, -6, 1.8, 5.5], [-22, 8, 1.8, 5.5], [4, -32, 2.2, 6],
   [18, 32, 1.6, 4.5], [-14, 40, 2, 6], [46, 8, 1.8, 5], [-48, 16, 1.7, 5], [30, -46, 2, 6], [-20, -52, 1.7, 5], [118, 30, 2, 6], [-112, 48, 2, 6], [-40, -122, 2, 6], [6, 50, 1.4, 4, 60], [-7, -3, 1.4, 4, 60]];
@@ -247,25 +247,31 @@ function chaoGeo(S, n) {
 const areia = { value: 0 }; // sobe o começo da grama em relação à areia: as arenas são ilhas mais baixas
 function makeTerrain() {
   const g = chaoGeo(400, 260);
-const u = { ao: { value: null }, bend: { value: null }, lc: { value: new THREE.Vector2(1e5, 1e5) } }, G = grassMaps(), mat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+  const u = { rocha: { value: 0 }, ao: { value: null }, bend: { value: null }, lc: { value: new THREE.Vector2(1e5, 1e5) } }, G = grassMaps(), mat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { gm: { value: G.map }, gn: { value: G.normal }, uTime, nt, ao: u.ao, bend: u.bend, lc: u.lc, areia });
-    s.vertexShader = 'varying vec3 vG;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position;');
-    s.fragmentShader = `varying vec3 vG; uniform sampler2D gm,gn,ao,bend; uniform vec2 lc; uniform float uTime,areia; float gWet,gSand; vec3 gN; ${NOISE} ${TURF}\n` + s.fragmentShader
+    Object.assign(s.uniforms, { gm: { value: G.map }, gn: { value: G.normal }, uTime, nt, ao: u.ao, bend: u.bend, lc: u.lc, areia, rocha: u.rocha });
+    s.vertexShader = 'varying vec3 vG,vU;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=position; vU=normal;');
+    s.fragmentShader = `varying vec3 vG,vU; uniform sampler2D gm,gn,ao,bend; uniform vec2 lc; uniform float uTime,areia,rocha; float gWet,gSand,gRock; vec3 gN; ${NOISE} ${TURF}\n` + s.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 p=vG.xz; float dist=length(cameraPosition-vG),far=smoothstep(14.,70.,dist);
         // duas amostras giradas e em escalas diferentes, misturadas por ruído: esconde a repetição
         vec2 ua=p*.6,ub=mat2(.76,.65,-.65,.76)*p*.47+.37,uc=mat2(.5,-.866,.866,.5)*p*.11; float mx=smoothstep(.35,.65,noise(p*.33)+(noise(p*1.7)-.5)*.35);
         vec3 ga=mix(texture2D(gm,ua).rgb,texture2D(gm,ub).rgb,mx),gb=texture2D(gm,uc).rgb; vec3 gr=mix(ga,gb*1.05,far*.65);
-        gr*=turf(p)*vec3(2.1,2.05,1.7); { vec2 ld=abs(p-lc); vec3 tb=texture2D(bend,p/22.+.5/192.).rgb; float tr=smoothstep(.12,.55,tb.b); gr*=1.+(.5*min(length(tb.xy-.502)*2.,1.)*(1.-tr)-.48*tr)*smoothstep(10.8,9.5,max(ld.x,ld.y)); } gr*=1.+.1*smoothstep(.5,.8,noise(p*.09-uTime*vec2(.35,.22)));
+        gr*=mix(turf(p),vec3(1.,1.01,.94)*(.86+.3*noise(p*.06)),rocha*.72)*vec3(2.1,2.05,1.7); { vec2 ld=abs(p-lc); vec3 tb=texture2D(bend,p/22.+.5/192.).rgb; float tr=smoothstep(.12,.55,tb.b); gr*=1.+(.5*min(length(tb.xy-.502)*2.,1.)*(1.-tr)-.48*tr)*smoothstep(10.8,9.5,max(ld.x,ld.y)); } gr*=1.+.1*smoothstep(.5,.8,noise(p*.09-uTime*vec2(.35,.22)));
         // terra nas encostas, areia na praia, areia molhada na linha d'água
         gSand=gWet=0.; vec3 sand=vec3(0.),nA=vec3(0.,0.,1.); // só calcula a areia onde pode haver areia
         if(vG.y+areia<1.9){ float edgeN=(noise(p*.7)-.5)*.7+(noise(p*3.)-.5)*.25; gSand=1.-smoothstep(.75,1.35,vG.y+areia+edgeN); }
         if(gSand>0.){ float fi=p.x*3.1+noise(p*.5)*7.+p.y*1.3,gro=noise(p*22.); sand=vec3(.86,.73,.5)*(.88+.1*gro+.06*sin(fi)+.1*noise(p*1.3)); nA=vec3(cos(fi)*.16,gro*.1-.05,1.);
           gWet=gSand*(1.-smoothstep(.1,.5,vG.y+sin(uTime*.9+noise(p*.15)*6.)*.13)); sand*=mix(1.,.5,gWet); }
         diffuseColor.rgb=mix(gr,sand,gSand)*texture2D(ao,p/400.+.5).r;
-        vec3 na=mix(texture2D(gn,ua).xyz,texture2D(gn,ub).xyz,mx)*2.-1.; gN=mix(vec3(na.x,-na.y,1.),nA,gSand); gN.xy*=(1.-far*.85)*(1.-gWet*.9)*.6;`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(mix(.62,.9,gSand),.07,gWet);`)
+        vec3 na=mix(texture2D(gn,ua).xyz,texture2D(gn,ub).xyz,mx)*2.-1.; gN=mix(vec3(na.x,-na.y,1.),nA,gSand); gN.xy*=(1.-far*.85)*(1.-gWet*.9)*.6;
+        gRock=0.; if(rocha>0.){ // mapa grande: granito nas encostas, trilhas de terra, ruas claras e calçadão de ondas
+          vec4 pt=texture2D(ao,p/400.+.5); vec3 U=normalize(vU); float fw=max(fwidth(p.x),fwidth(p.y)); gRock=smoothstep(.17,.4,1.-U.y+(noise(p*.3+vG.y*.2)-.5)*.2)*smoothstep(1.5,3.2,vG.y); float a1=noise(vec2(p.x*.5,vG.y*.5))*abs(U.z)+noise(vec2(p.y*.5,vG.y*.5))*abs(U.x),a2=noise(vec2(p.x*2.1,vG.y*2.))*abs(U.z)+noise(vec2(p.y*2.1,vG.y*2.))*abs(U.x);
+          vec2 lz=abs(U.xz)/(abs(U.x)+abs(U.z)+1e-4); vec3 ro=mix(vec3(.47,.43,.43),vec3(.78,.71,.64),clamp((fbm(vec2(p.x*.1,vG.y*.07))*lz.y+fbm(vec2(p.y*.1+40.,vG.y*.07))*lz.x)*1.25-.1,0.,1.))*(.86+.2*a1+.12*a2); ro*=1.-.34*smoothstep(.5,.78,noise(vec2(p.x*.42,vG.y*.03))*lz.y+noise(vec2(p.y*.42+9.,vG.y*.03))*lz.x)-.16*smoothstep(.55,.8,noise(vec2(p.x*1.6,vG.y*.08+7.))*lz.y+noise(vec2(p.y*1.6,vG.y*.08+3.))*lz.x);
+          ro=mix(ro,diffuseColor.rgb,.75*smoothstep(.62,.74,noise(p*.21+vG.y*.17))*(1.-smoothstep(.45,.7,1.-U.y))); diffuseColor.rgb=mix(diffuseColor.rgb,ro*pt.r,gRock); gN=mix(gN,vec3((a1-.5)*.9+(a2-.5)*.5,(a2-.5)*.9,1.),gRock*(1.-far*.6));
+          vec2 pq=smoothstep(.34,.66,pt.gb+(noise(p*5.)-.5)*vec2(.3,0.)); float tr=pq.x*(1.-pq.y),ru=pq.y*(1.-pq.x),ca=pq.x*pq.y,bo=smoothstep(.5,.62,pt.b)*(1.-smoothstep(.8,.95,pt.b))*(1.-pq.x); vec3 te=vec3(.79,.6,.38)*(.84+.22*noise(p*1.4)+.14*noise(p*9.)); diffuseColor.rgb=mix(diffuseColor.rgb,te*pt.r,tr); vec2 lj=abs(fract(p/vec2(1.6,.8)+vec2(step(1.,mod(p.y/.8,2.))*.5,0.))-.5); float ju=smoothstep(.5-.02-fw*.5,.5,lj.x)+smoothstep(.5-.035-fw,.5,lj.y); vec3 rc=mix(vec3(.58,.69,.76),vec3(.9,.95,.97),bo)*(.92+.1*hash(floor(p/vec2(1.6,.8)))*(1.-far)+.05*noise(p*3.))*(1.-.2*min(ju,1.)*(1.-far)*(1.-bo)); diffuseColor.rgb=mix(diffuseColor.rgb,rc*pt.r,ru);
+          float on=(p.y+.6*sin(p.x*1.25))/2.6,fo=abs(fract(on)-.5),wa=smoothstep(.25-fw*.5,.25+fw*.5,fo); diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.13,.5,.68),vec3(.93,.96,.97),wa)*(.95+.07*noise(p*6.))*pt.r,ca); float du=max(max(tr,ru),ca); gRock=max(gRock*(1.-du),du*.7); gN.xy*=1.-.9*max(ru,ca); }`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=mix(mix(.62,.9,max(gSand,gRock)),.07,gWet);`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n{ float gk=mix(.12,1.,gSand); material.specularColor*=gk; material.specularColorBlended*=gk; material.specularF90*=gk; } // grama não é encerada')
       .replace('#include <normal_fragment_maps>', `normal=normalize(normal+(viewMatrix*vec4(gN.x,0.,gN.y,0.)).xyz);`);
   };
@@ -573,10 +579,10 @@ export function buildWorld(scene, renderer) {
   const bub = new THREE.InstancedMesh(bg, bubbleMaterial(), NB); bub.frustumCulled = false; scene.add(bub);
   const bd = [...Array(NB)].map(() => { const a = rnd() * 6.28, r = rnd() ** .85 * 125; return { x: Math.cos(a) * r, z: Math.sin(a) * r, o: rnd() * 60, v: 0.5 + rnd(), s: 0.12 + rnd() ** 3 * 1.3 }; });
 
-  const oclusao = () => { // escurece o chão junto da base das coisas (oclusão), calculado uma vez por mapa
+  const oclusao = pinta => { // escurece o chão junto da base das coisas (oclusão), calculado uma vez por mapa
     const N = 1024, d = new Uint8Array(N * N).fill(255), k = N / 400;
     for (const c of colliders) { if (c.w) continue; const base = c.s ? c.y : c.y0, h = heightAt(c.x, c.z); if (base > h + 2.5) continue; const top = (c.s ? c.y + c.r : c.y1) - h; if (top < .3) continue; const w = c.r < 1 ? 1.5 : 2.6, R = (c.r + w) * k, cx = (c.x + 200) * k, cz = (c.z + 200) * k, a0 = c.r < 1 ? .4 : .55; for (let j = Math.max(0, cz - R | 0); j <= Math.min(N - 1, cz + R); j++) for (let i = Math.max(0, cx - R | 0); i <= Math.min(N - 1, cx + R); i++) { const q = c.q && rel(c, i / k - 200, j / k - 200), e = Math.max(0, q ? Math.hypot(q.dx, q.dz) - c.t : Math.hypot(i - cx, j - cz) / k - c.r) / w; if (e < 1) d[j * N + i] *= 1 - a0 * (1 - e) ** 2; } }
-    const t = new THREE.DataTexture(d, N, N, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+    const t = pinta ? new THREE.DataTexture(pinta(d, N), N, N) : new THREE.DataTexture(d, N, N, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
   }; terrain.userData.u.ao.value = oclusao();
   const lawnMesh = makeGrass(); scene.add(lawnMesh); terrain.userData.u.bend.value = lawnMesh.userData.phys.tex; terrain.userData.u.lc.value = lawnMesh.userData.ctr;
   const flowers = new Flowers(scene);
@@ -584,11 +590,12 @@ export function buildWorld(scene, renderer) {
      Céu, mar, balões e as ilhotas do horizonte ficam; o resto do jardim se esconde, e relevo, obstáculos, plantas, grama e sombras passam a ser os da arena. */
   const fixos = new Set([sky, sun, sun.target, terrain, mar, lawnMesh, bub, trunk, leaf, core, mirrorLeaf, farLeaf, pT, pL, ...balloons.map(b => b.g), ...fish.map(f => f.m)]);
   const soJardim = scene.children.filter(o => !antes.has(o) && !o.isLight && !fixos.has(o) && !(o.userData.longe ?? (!o.isInstancedMesh && longe(o.position.x, o.position.y, o.position.z))));
+  const horizonte = [...scene.children.filter(o => !antes.has(o) && !o.isLight && !fixos.has(o) && !soJardim.includes(o)), ...balloons.map(b => b.g)]; // o que fica em volta do jardim e das arenas; o mapa grande tem o seu
   const matas = (k => ({ full, tone, tr: k(trunk, n), n, pal: k(pT, np), np }))((m, q) => m.instanceMatrix.array.slice(0, q * 16)), ug = lawnMesh.userData, um = mar.material.uniforms;
   const jardim = { relevo: null, limite: WORLD_R, areia: 0, mata: matas, ao: terrain.userData.u.ao.value, alt: ug.alt.value, he: [400, 261], hm: um.hm.value, lado: um.lado.value }; let serra = null; /* o fundo do mar e as ilhotas, com um buraco raso onde ficava o jardim */
   // as árvores de uma arena, mais as que ficam nas ilhotas
-  const mataDe = (plantas, palmas) => {
-    const F = [], To = [], Tr = [], Pa = [], fora = (a, i) => Math.hypot(a[i * 16 + 12], a[i * 16 + 14]) > 95, m4 = (x, y, z, s, ry) => [...M.compose(P.set(x, y, z), Q.setFromEuler(E.set(0, ry, 0)), S3.setScalar(s)).elements]; let k = 0;
+  const mataDe = (plantas, palmas, so) => { // so: nada das ilhotas, que o mapa grande cobre
+    const F = [], To = [], Tr = [], Pa = [], fora = (a, i) => !so && Math.hypot(a[i * 16 + 12], a[i * 16 + 14]) > 95, m4 = (x, y, z, s, ry) => [...M.compose(P.set(x, y, z), Q.setFromEuler(E.set(0, ry, 0)), S3.setScalar(s)).elements]; let k = 0;
     for (let i = 0; i < matas.n; i++) if (fora(matas.full, i)) { F.push(...matas.full.subarray(i * 16, i * 16 + 16)); Tr.push(...matas.tr.subarray(i * 16, i * 16 + 16)); To.push(...matas.tone.subarray(i * 3, i * 3 + 3)); k++; }
     for (const [x, y, z, s, t] of plantas) { if (k >= T) break; const ry = rnd() * 6.28, oy = t ? y - .1 : y - 1.85 * s; F.push(...m4(x, oy, z, s, ry)); Tr.push(...m4(x, oy, z, t ? s : .0001, 0)); To.push(...new THREE.Color(lc[k % 4]).toArray()); k++; }
     for (let i = 0; i < matas.np; i++) if (fora(matas.pal, i)) Pa.push(...matas.pal.subarray(i * 16, i * 16 + 16)); for (const [x, y, z, s] of palmas) Pa.push(...m4(x, y - .1, z, s, rnd() * 6.28));
@@ -610,13 +617,13 @@ export function buildWorld(scene, renderer) {
     qualidade(Q) { lawnMesh.geometry.setDrawRange(0, Math.floor(lawnMesh.geometry.attributes.position.count / 3 * Q.grama) * 3); alcance = Q.longe; if (sun.shadow.mapSize.x !== Q.sombra[0]) { sun.shadow.mapSize.setScalar(Q.sombra[0]); sun.shadow.map?.dispose(); sun.shadow.map = null; } },
     // f: a arena (veja arena.js) ou null para o jardim. Devolve false se já era o mapa em uso
     troca(f) {
-      if (f === this.mapa) return false; const velho = this.mapa || jardim; velho.col = colliders.slice(); velho.pads = pads.slice(); if (velho.grupo) velho.grupo.visible = false; this.mapa = f; const m = f || jardim;
+      if (f === this.mapa) return false; const velho = this.mapa || jardim; velho.col = colliders.slice(); velho.pads = pads.slice(); velho.cabos = cabos.slice(); cabos.length = 0; if (velho.grupo) velho.grupo.visible = false; this.mapa = f; const m = f || jardim;
       relevo = m.relevo; lim.r = m.limite; areia.value = m.areia ?? .6; colliders.length = pads.length = 0; refazGrade(); terrain.visible = !f; for (const o of soJardim) o.visible = !f;
       if (f && !f.grupo) {
-        f.grupo = new THREE.Group(); f.monta(kit); f.grupo.add(Object.assign(new THREE.Mesh(chaoGeo(f.S, 300), terrain.material), { receiveShadow: true, renderOrder: 5 })); scene.add(f.grupo);
-        f.ao = oclusao(); f.he = [f.S, 521]; f.alt = alturas(521, f.S, f.nua); f.hm = fundoDoMar(384, f.S); f.lado = f.S; f.mata = mataDe(f.plantas, f.palmas);
-      } else { colliders.push(...m.col); pads.push(...m.pads); } if (f) f.grupo.visible = true;
-      if (f && !serra) { const g = terrain.geometry.clone(), p = g.attributes.position, q = g.attributes.normal, ix = []; { const a = g.index.array, fora = i => Math.hypot(p.getX(i), p.getZ(i)) > 84; for (let i = 0; i < a.length; i += 3) if (fora(a[i]) || fora(a[i + 1]) || fora(a[i + 2])) ix.push(a[i], a[i + 1], a[i + 2]); g.setIndex(ix); } /* só a serra do horizonte: o miolo ficaria escondido debaixo da arena */ for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i), p.getZ(i)) < 92) { p.setY(i, -7.3); q.setXYZ(i, 0, 1, 0); } serra = new THREE.Mesh(g, terrain.material); serra.renderOrder = 6; scene.add(serra); } if (serra) serra.visible = !!f;
+        f.grupo = new THREE.Group(); f.monta(kit); f.grupo.add(f.chao ? f.chao(terrain.material) : Object.assign(new THREE.Mesh(chaoGeo(f.S, 300), terrain.material), { receiveShadow: true, renderOrder: 5 })); scene.add(f.grupo);
+        f.ao = oclusao(f.pinta); { const n = f.grande ? 641 : 521; f.he = [f.S, n]; f.alt = alturas(n, f.S, f.nua); } f.hm = fundoDoMar(384, f.S); f.lado = f.S; f.mata = mataDe(f.plantas, f.palmas, f.grande);
+      } else { colliders.push(...m.col); pads.push(...m.pads); cabos.push(...m.cabos); } if (f) f.grupo.visible = true;
+      if (f && !f.grande && !serra) { const g = terrain.geometry.clone(), p = g.attributes.position, q = g.attributes.normal, ix = []; { const a = g.index.array, fora = i => Math.hypot(p.getX(i), p.getZ(i)) > 84; for (let i = 0; i < a.length; i += 3) if (fora(a[i]) || fora(a[i + 1]) || fora(a[i + 2])) ix.push(a[i], a[i + 1], a[i + 2]); g.setIndex(ix); } /* só a serra do horizonte: o miolo ficaria escondido debaixo da arena */ for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i), p.getZ(i)) < 92) { p.setY(i, -7.3); q.setXYZ(i, 0, 1, 0); } serra = new THREE.Mesh(g, terrain.material); serra.renderOrder = 6; scene.add(serra); } if (serra) serra.visible = !!f && !f.grande; for (const o of horizonte) o.visible = !f?.grande; terrain.userData.u.rocha.value = f?.grande ? 1 : 0;
       terrain.userData.u.ao.value = m.ao; ug.alt.value = m.alt; ug.he.value.set(...m.he); um.hm.value = m.hm; um.lado.value = m.lado; planta(m.mata); return true;
     },
     update(dt, focus, cam) {

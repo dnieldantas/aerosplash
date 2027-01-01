@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { LightAA } from './aa.js';
-import { Scope, T0 as SCOPE_T } from './scope.js'; import { Mapa, some } from './mapa.js'; import { ARENAS, NOMES } from './arena.js'; import { Visor } from './visor.js';
+import { Scope, T0 as SCOPE_T } from './scope.js'; import { Mapa, some } from './mapa.js'; import { Bondinho } from './bondinho.js'; import { ARENAS, NOMES } from './arena.js'; import { Visor } from './visor.js';
 import { Choice } from './choice.js';
 import { BOLHAS, DURA, Drops } from './drops.js';
 import { Gear } from './gear.js';
@@ -16,7 +16,7 @@ import { UI } from './ui/ui.js'; import { Shots } from './shots.js';
 import { PECAS, arma, limpaPecas, notasCom, peca, pecasDe } from './attach.js';
 import { EQUIPA, LETAIS, PERKS, TIPOS, limpaLoadout, limpaTudo, paraHorda } from './loadout.js'; import { Granadas, modelo as modeloDe } from './granadas.js'; import { icone } from './ui/icones.js';
 import { WEAPONS, fotografa, makeGun, updateGun } from './weapons.js';
-import { SUN, colliders, emArena, pads, rel, buildWorld, bubbleMaterial, liveEnv, castWorld, groundAt, heightAt, solidAt } from './world.js';
+import { SUN, colliders, emArena, pads, cabos, rel, buildWorld, bubbleMaterial, liveEnv, castWorld, groundAt, heightAt, solidAt } from './world.js';
 import { FX, addCrack, crackMaterial, liquidMaterial } from './glass.js'; import { ESPERA_AGUA, Player } from './player.js'; import { Enemy, spawnPoint, updateFalling } from './enemies.js'; import { Diretor, TYPES, chefeDa, grupoDe, intervaloDe, respiroDe } from './foes.js'; import { Entradas } from './entrada.js'; import { prepara } from './caminho.js'; import { Queda } from './fluid.js'; import { Cao, Chefe, aquece } from './matilha.js'; import { Golfinho, Palco } from './golfinho.js'; import { AVISO, perigoDe } from './perigo.js'; import { BICHOS, aqueceMar } from './mar.js'; import { John, aqueceJohn } from './john.js'; import { Audio } from './audio.js'; import { CORES, corViva, hexDe, livre, paletaDe, SO_COR, gelDe, gelProva, limpaVisual, mexe, miniaturas, sorteiaVisual, veste } from './visual.js'; import { Duelo, MODOS, TIMES, limpaNome, limpaBots, limpaRegras } from './duelo.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
@@ -349,7 +349,7 @@ function mapaHud(dt) {
   if (!op.mapa) return; const L = []; for (const o of cures.l) if (o.on) L.push({ x: o.x, z: o.z, cor: '#35c22b', r: 6, cruz: 1 });
   if (duelo.on) for (const R of duelo.rivais) { if (R.dead) continue; if (R.aliado) L.push({ x: R.pos.x, z: R.pos.z, cor: R.cor.txt, r: 5.5, dir: R.yaw, preso: 1 }); else if (R.marcado > 0) L.push({ x: R.pos.x, z: R.pos.z, cor: '#ff3b30', r: 6, preso: 1 }); else { const a = some(R.desde); if (a) L.push({ x: R.visto.x, z: R.visto.z, cor: '#ff3b30', r: 6, a, preso: 1 }); } }
   else for (const e of g.enemies) if (!e.dead) { const b = e.type === 'boss'; L.push({ x: e.pos.x, z: e.pos.z, cor: b ? '#ff7a18' : '#ff3b30', r: b ? 9 : 4.5, preso: 1 }); }
-  mapaV.troca(duelo.on ? duelo.regras.mp : 0); mapaV.desenha(dt, P.pos, P.yaw, L, g.fx.tanks);
+  mapaV.troca(duelo.on ? duelo.regras.mp : 0, g.world.mapa); mapaV.desenha(dt, P.pos, P.yaw, L, g.fx.tanks);
 }
 function hud(dt) {
   mapaHud(dt);
@@ -558,7 +558,9 @@ function lobbyView(dt) {
   const a = .1 + Math.sin(menuT * .22) * .05 + LOB.px * .1, d = LOB.dist += ((prova ? 4.5 : 5.3) - LOB.dist) * k, c = Math.cos(a), s = Math.sin(a), o = LOB.side * Math.min(1, camera.aspect / 1.6); camera.position.set(P.pos.x + s * d + c * o, P.pos.y + 1.12 + Math.sin(menuT * .31) * .05 - LOB.py * .25, P.pos.z + c * d - s * o); camera.lookAt(P.pos.x + c * o, P.pos.y + .98, P.pos.z - s * o); if (camera.fov !== 38) { camera.fov = 38; camera.updateProjectionMatrix(); }
 }
 const jetDir = V(), jetDir2 = V(); let jetD = 0, jet = false; // gatilho da Squirt apertado neste quadro
+const andaBonde = dt => bonde.update(dt, duelo.on && g.world.mapa?.grande ? [...duelo.gente.values()].map(j => duelo.corpo(j)).filter(c => !c.morto).map(c => c.pos) : []);
 function step(dt, over = null) {
+  if (g.state !== 'pause') andaBonde(dt);
   g.versus = duelo.on; rays.uniforms.neon.value = g.state === 'menu' ? 0 : g.neon || 0;
   if (duelo.on) { duelo.tempo(); painel(dt); } ui.gamepad(); g.audio.vigia(); g.audio.jet(jet && g.state === 'play'); if (g.state !== 'play') g.audio.surf(0); jet = false;
   if (g.state === 'play') { const I = { ...input(dt), ...over }; if (duelo.on && duelo.etapa !== 'jogo') { I.fire = I.bomb = I.tatico = I.ads = false; if (duelo.etapa === 'conta') { I.x = I.y = 0; I.jump = I.jumpHeld = I.dash = I.slide = false; } } if (P.w.corpo) I.ads = false; if (I.visao) { ui.ajustes.muda('visao', P.ombro ? 0 : 1); g.audio.swap(); say(P.ombro ? 'Third-person aim' : 'First-person aim'); } if (I.ads) { const w = P.w, z = w.luneta ? Math.max(.16, camera.fov / 50) : Math.min(1, w.zoom / 48); I.mx *= z; I.my *= z; } duelo.pronto = I.ads || I.fire; P.update(dt, I); P.camera(dt, camera, I); g.world.zf = Math.min(4, 72 / camera.fov); scope.update(dt, camera, P.w.luneta ? P.cam.sc : 0, I.mx * 50 / camera.fov, I.my * 50 / camera.fov, P.rig.kick, P.cam.motion ?? 1, P.cam.bt * .5, rays.uniforms, P); visor.update(dt, camera, P.cam.sc, P, scope, P.cam.bt * .5, P.cam.motion ?? 1); aim(I, dt); shoot(dt, I); if (duelo.on) duelo.update(dt, jet ? jetDir : null); for (const e of [...g.enemies]) if (!e.dead) e.update(dt * lerdo() * (e.type === 'rival' ? 1 : gran.ritmo(e, dt))); g.enemies = g.enemies.filter(e => !e.dead); updateFalling(g, dt); updateShots(dt); g.marks.update(dt * lerdo()); g.entradas.update(dt * lerdo()); g.palco.update(dt * lerdo(), g); g.neon += (g.neonAlvo - g.neon) * (1 - Math.exp(-2.2 * dt)); refill(dt); bolha.update(dt); apanha(dt); escolha.update(dt); treadLawn(dt); wade(dt); waves(dt); g.fx.update(dt, P.pos); flash.intensity *= Math.exp(-dt * 22); g.world.update(dt, P.pos, camera.position); g.audio.music('jogo'); hud(dt); }
@@ -566,7 +568,7 @@ function step(dt, over = null) {
   else if (g.state !== 'pause') { menuT += dt; if (g.state === 'menu') { lobbyView(dt); ui.logo.update(dt); g.audio.music('menu'); } else { const a = menuT * .06 + .9; camera.position.set(Math.sin(a) * 40, 15 + Math.sin(menuT * .1) * 3, Math.cos(a) * 40); camera.lookAt(0, 10, 0); if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } } g.fx.update(dt, P.pos); updateFalling(g, dt); g.world.update(dt, P.pos, camera.position); }
 }
 // trocar o tamanho apaga o canvas: só pode acontecer antes de desenhar, senão pisca um quadro vazio
-let canil = aquece(scene), aquario = aqueceMar(scene), hotel = aqueceJohn(scene); const ft = []; let nQ = 0, tQ = 0, last = performance.now(), warm = 0, good = 0;
+const bonde = new Bondinho(scene, pelicula); let canil = aquece(scene), aquario = aqueceMar(scene), hotel = aqueceJohn(scene); const ft = []; let nQ = 0, tQ = 0, last = performance.now(), warm = 0, good = 0;
 function frame(now) {
   requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (resize) { resize = false; size(); } step(clamp(raw, .001, .05)); if (g.state !== 'pause' || g.drawn !== 'pause' || import.meta.env.DEV) { scene.updateMatrixWorld(); /* uma vez por quadro, e não a cada um dos desenhos dele (sombra, espelho, reflexo e tela) */ if (!g.warm) { tiros.warm(); tiros2.warm(); for (const t of tiros3) t.warm(); liveReflect(12); } else if (tick % Q.cubo === 1) liveReflect(); mixReflect(); if (!g.warm) { armHud(); requestAnimationFrame(() => ui.flash()); } g.warm = true; mirrors(); sunOnScreen(); motionBlur(raw); renderer.shadowMap.needsUpdate = tick % Q.sombra[1] === 1 || !g.drawn; composer.render(); canil?.(); aquario?.(); hotel?.(); canil = aquario = hotel = null; g.palco.pronto?.(); } g.drawn = g.state;
   // resolução adaptativa para manter a fluidez
@@ -575,4 +577,4 @@ if (op.fps && (nQ++, now - tQ > 500)) { $('quadros').textContent = Math.round(nQ
 if (!op.resol && raw < .25 && (g.state === 'play' || g.state === 'menu')) { ft.push(raw); if (ft.length >= 90) { const f = 85 / ft.sort((a, b) => a - b).slice(0, 85).reduce((q, x) => q + x, 0); ft.length = 0; cap += .004; if (warm++ < 2) return; if (f < 55 && scale > PISO()) { cap = scale * .97; scale = Math.max(PISO(), scale * .92); good = 0; resize = true; } else { if (f > 57 && ++good >= 5 && scale * 1.06 <= Math.min(escala0, cap)) { scale *= 1.06; good = 0; resize = true; } } } }
 }
 size(); requestAnimationFrame(frame);
-if (import.meta.env.DEV) window.__g = { get Q() { return Q; }, set Q(v) { Q = v; }, grafico, rays, aa, bloom, mirrors, liveReflect, mixReflect, renderer, trocaMapa, mundo: { pads, rel, solidAt, groundAt, heightAt }, get cures() { return cures; }, ARENAS, gran, chefeDa, get LD() { return LD; }, set LD(v) { LD = limpaTudo(v); guardaLD(); }, marca, notasCom, arma, peca, PECAS, pecasDe, limpaPecas,  refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, drops, escolha, Diretor, TYPES, Cao, Chefe, Golfinho, John, dir, duelo, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };
+if (import.meta.env.DEV) window.__g = { press, get Q() { return Q; }, set Q(v) { Q = v; }, grafico, rays, aa, bloom, mirrors, liveReflect, mixReflect, renderer, trocaMapa, mundo: { pads, cabos, rel, solidAt, groundAt, heightAt }, colisores: () => colliders, get cures() { return cures; }, ARENAS, gran, chefeDa, get LD() { return LD; }, set LD(v) { LD = limpaTudo(v); guardaLD(); }, marca, notasCom, arma, peca, PECAS, pecasDe, limpaPecas,  refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, drops, escolha, Diretor, TYPES, Cao, Chefe, Golfinho, John, dir, duelo, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };
