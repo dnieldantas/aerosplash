@@ -2,7 +2,7 @@
    Os modelos usam os encaixes de cada arma (ver Kit) e a cor dela nos detalhes. Para criar outra: uma linha em PECAS e o nome dela em CABE.
    A posição na lista vai pela rede, como um bit: novas entram no fim. */
 import * as THREE from 'three';
-import { Kit, V, lying, mats } from './kit.js';
+import { copia, Kit, V, lying, mats } from './kit.js';
 import { WEAPONS, makeGun } from './weapons.js';
 import { caixa, luneta } from './arsenal.js'; import { vidroDe } from './otica.js';
 
@@ -62,8 +62,9 @@ const garrafa = (deitada, cor) => { // recipiente extra, para as armas em que o 
 };
 const raio = new THREE.Raycaster(), a = V(), b = V();
 // a arma i com as peças da lista l, presas nos encaixes
-export function arma(i, l = []) {
-  const G = makeGun(i), E = G.encaixe, m = mats(); if (!l.length) return G; const cor = G.cores.find(c => !NEUTRAS.some(n => m[n] === c)) || m.aqua;
+const moldes = new Map(); export const arma = (i, l = []) => { if (!l.length) return makeGun(i); const k = i + l.join(); if (!moldes.has(k)) moldes.set(k, monta(i, l)); return copia(moldes.get(k)); }; // cada combinação é montada uma vez
+function monta(i, l) {
+  const G = makeGun(i), E = G.encaixe, m = mats(), cor = G.cores.find(c => !NEUTRAS.some(n => m[n] === c)) || m.aqua;
   const poe = (o, u, v, x = 0, pai = G) => { o.position.set(x, v, -u); pai.add(o); G.tanks.push(...o.tanks); return o; };
   const lado = s => { const [u, v] = E.flanco; G.updateMatrixWorld(true); raio.set(G.localToWorld(a.set(s, v, -u)), b.set(-s, 0, 0)); const h = raio.intersectObject(G, true)[0]; return h ? G.worldToLocal(a.copy(h.point)).x : s * .06; }; // onde fica a lateral do corpo, medida no próprio modelo
   for (const p of l) {

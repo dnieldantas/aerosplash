@@ -100,7 +100,7 @@ const seaUp = sea.onBeforeRender.bind(sea), mir = g.world.mirror, mirUp = mir.on
   P.rig.root.visible = false; const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(scene, 0, .5, 1500, { position: V(0, 13, 26) }).texture; scene.environment = t; scene.environmentIntensity = .7; P.rig.root.visible = true;
 }
 for (const m of [mir, sea]) { const l = m.getReflectionCamera(camera).layers; l.set(0); l.enable(2); } cube.layers.enable(2); for (const c of cube.children) c.layers = cube.layers;
-renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false; // ver frame()
 function mirrors() {
   const c = camera.position, near = Math.hypot(c.x, c.z) < 34 && c.y > 5.3 && c.y < 30, inside = Math.hypot(c.x, c.z) < 26 && c.y < 14; camera.updateMatrixWorld(); tick++;
   if (near && !emArena() && (tick & 1 || inside)) { g.world.plaza.visible = false; mirUp(renderer, scene, camera); g.world.plaza.visible = true; }
@@ -382,6 +382,11 @@ const VOLTA = 20; // segundos até uma cruz das arenas voltar
 function trocaMapa(i) {
   const f = ARENAS[i]; if (!g.world.troca(f)) return; g.fx.troca(f); cures.mostra(false); if (f && !f.cruzes) f.cruzes = new Pickups(scene, f.curas); cures = f ? f.cruzes : curesJardim; cures.mostra(true); g.fx.fluid.follow(P.pos.x, P.pos.z);
 }
+/* Compila já os programas de tudo que está na cena, mesmo escondido (água que ainda vai cair, vidro que ainda vai quebrar), e do que só entra na hora do tiro. Sem isto, cada coisa nova trava um quadro
+   por mais de 100 ms na primeira vez em que aparece */
+function compila() {
+  const t = renderer.getRenderTarget(), e = new THREE.Mesh(new THREE.BoxGeometry(.01, .01, .01), [crackMaterial('#39c4ff', 7), liquidMaterial('#1fb2ff')]); scene.add(e); renderer.setRenderTarget(composer.readBuffer); renderer.compile(scene, camera); renderer.setRenderTarget(t); e.removeFromParent();
+}
 function lobby() { duelo.sai(); trocaMapa(0); $('hud').classList.remove('duelo'); painel(); reset(); g.audio.quiet(); aimT = false; g.state = 'menu'; $('hud').hidden = true; ui.flash(); ui.show('menu'); }
 // morte em câmera lenta: o corpo vira vidro, racha, estoura e a água dele se espalha no chão
 let visual = limpaVisual((() => { try { return JSON.parse(localStorage.visual); } catch { return null; } })()); P.rig.mexe = mexe; // a sua cor e os seus acessórios, guardados no computador
@@ -477,7 +482,7 @@ const duelo = new Duelo(g, {
   vesteEu: () => vesteEu(),
   ligou: () => { naSala(); g.audio.chime(); }, mudou: () => salaUI(), fase: f => { if (!duelo.on || !duelo.chegou || f === 'travou') ui.fase(f); }, // com gente na sala, só interessa saber que alguém não conseguiu entrar
   pegou: i => { const o = cures.l[i]; if (o) { o.on = false; o.volta = VOLTA; } },
-  prepara: () => { trocaMapa(duelo.regras.mp); limpaMapa(); if (emArena()) for (const o of cures.l) o.on = true; $('hud').classList.add('duelo'); $('feed').replaceChildren(); for (const k in keys) keys[k] = false; aimT = mouse.l = mouse.r = false; g.audio.start(); g.audio.quiet(); free = true; ui.flash(); ui.hide(); (document.hasFocus() ? prende() : Promise.resolve()).then(() => { if (!document.hasFocus()) free = true; }); }, // quem está em outra janela entra na partida e prende o mouse com um clique
+  prepara: () => { trocaMapa(duelo.regras.mp); duelo.armaBots(); compila(); limpaMapa(); if (emArena()) for (const o of cures.l) o.on = true; $('hud').classList.add('duelo'); $('feed').replaceChildren(); for (const k in keys) keys[k] = false; aimT = mouse.l = mouse.r = false; g.audio.start(); g.audio.quiet(); free = true; ui.flash(); ui.hide(); (document.hasFocus() ? prende() : Promise.resolve()).then(() => { if (!document.hasFocus()) free = true; }); }, // quem está em outra janela entra na partida e prende o mouse com um clique
   valendo: () => { say('Splash!'); g.audio.chime(); }, matou: feito, acabou: () => { g.audio.jet(false); mouse.l = mouse.r = false; if (!P.dead) say(titulo()); g.audio.chime(duelo.lugarFinal.n === 1 ? [523, 659, 784, 1047, 1318] : [523, 440, 349]); },
   resultado: () => { duelo.menu = true; g.state = 'over'; menuT = 0; $('hud').hidden = true; g.audio.quiet(); ui.flash(); ui.show('fim', titulo(), tabela()); document.exitPointerLock?.(); },
   saiu: j => { if (duelo.etapa === 'sala') return; noFeed(nomeDe(j), ' left'); if (duelo.lider && !duelo.chegou) { document.exitPointerLock?.(); duelo.etapa = 'sala'; duelo.menu = false; naSala(); duelo.poeBots(); salaUI(); ui.avisa(`${j.nome} left the match. The room is still open`, true); } },
@@ -551,7 +556,7 @@ function step(dt, over = null) {
 // trocar o tamanho apaga o canvas: só pode acontecer antes de desenhar, senão pisca um quadro vazio
 let canil = aquece(scene), aquario = aqueceMar(scene), hotel = aqueceJohn(scene); const ft = []; let nQ = 0, tQ = 0, last = performance.now(), warm = 0, good = 0, cap = 9; const maxS = escala0;
 function frame(now) {
-  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (resize) { resize = false; size(); } step(clamp(raw, .001, .05)); if (g.state !== 'pause' || g.drawn !== 'pause' || import.meta.env.DEV) { if (!g.warm) { tiros.warm(); tiros2.warm(); for (const t of tiros3) t.warm(); liveReflect(12); } else if (tick & 1) liveReflect(); mixReflect(); if (!g.warm) { armHud(); requestAnimationFrame(() => ui.flash()); } g.warm = true; mirrors(); sunOnScreen(); motionBlur(raw); renderer.shadowMap.needsUpdate = !!(tick & 1) || !g.drawn; composer.render(); canil?.(); aquario?.(); hotel?.(); canil = aquario = hotel = null; g.palco.pronto?.(); } g.drawn = g.state;
+  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (resize) { resize = false; size(); } step(clamp(raw, .001, .05)); if (g.state !== 'pause' || g.drawn !== 'pause' || import.meta.env.DEV) { scene.updateMatrixWorld(); /* uma vez por quadro, e não a cada um dos desenhos dele (sombra, espelho, reflexo e tela) */ if (!g.warm) { tiros.warm(); tiros2.warm(); for (const t of tiros3) t.warm(); liveReflect(12); } else if (tick & 1) liveReflect(); mixReflect(); if (!g.warm) { armHud(); requestAnimationFrame(() => ui.flash()); } g.warm = true; mirrors(); sunOnScreen(); motionBlur(raw); renderer.shadowMap.needsUpdate = !!(tick & 1) || !g.drawn; composer.render(); canil?.(); aquario?.(); hotel?.(); canil = aquario = hotel = null; g.palco.pronto?.(); } g.drawn = g.state;
   // resolução adaptativa para manter a fluidez
 // ignora os segundos de carregamento e engasgos soltos (média sem os 5% piores); abaixo de 72% o ganho não compensa a perda de nitidez
 if (op.fps && (nQ++, now - tQ > 500)) { $('quadros').textContent = Math.round(nQ * 1000 / (now - tQ)) + ' FPS'; nQ = 0; tQ = now; }

@@ -1,7 +1,7 @@
 /* As armas de água: os cinco modelos do começo do jogo e a ficha de cada arma. Os outros modelos ficam em arsenal.js, e as ferramentas em kit.js. */
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
-import { Kit, V, lathe, lying, mats, outline, txt, wave } from './kit.js';
+import { copia, Kit, V, lathe, lying, mats, outline, txt, wave } from './kit.js';
 import { ARSENAL, ferro, trilho } from './arsenal.js';
 
 const build = [
@@ -114,7 +114,7 @@ function ficha(w) {
 }
 WEAPONS.forEach(ficha);
 export const daClasse = c => WEAPONS.flatMap((w, i) => w.classe === c ? [i] : []), ORDEM = CLASSES.flatMap((_, c) => daClasse(c));
-export const makeGun = i => { const g = (build[i] || ARSENAL[WEAPONS[i].nome.toLowerCase()])(); if (WEAPONS[i].bomba) g.pump = 0; g.modo = WEAPONS[i].modo; return g; };
+const moldes = []; export const makeGun = i => { let g = moldes[i]; if (!g) { g = moldes[i] = (build[i] || ARSENAL[WEAPONS[i].nome.toLowerCase()])(); if (WEAPONS[i].bomba) g.pump = 0; g.modo = WEAPONS[i].modo; } return copia(g); };
 const p = V(), q = new THREE.Quaternion(), f = V();
 // nível e balanço do líquido; mola do ferrolho
 export function updateGun(g, dt, level, slosh, kick) {

@@ -27,6 +27,13 @@ export function heightAt(x, z) {
 }
 export const chao = (x, z) => !relevo && x * x + z * z < 231 ? 5.26 : Math.max(.02, heightAt(x, z)); // a praça e o relevo; o que está em cima não conta
 export const colliders = [];
+/* Obstáculos por casa de 6 m: cada conta de colisão olha só os poucos que estão por perto, e não o mapa inteiro. Cada um entra com folga de 3 m, mais que o alcance de qualquer conta daqui.
+   Quem entra em colliders é notado sozinho; quem esvazia a lista chama refazGrade */
+const CASA = 6, FOLGA = 3, NINGUEM = [], grade = new Map(); let naGrade = 0; export const refazGrade = () => { grade.clear(); naGrade = 0; };
+export function perto(x, z) {
+  if (naGrade !== colliders.length) { if (naGrade > colliders.length) refazGrade(); for (; naGrade < colliders.length; naGrade++) { const c = colliders[naGrade], r = c.r + FOLGA, a = Math.floor((c.x + r) / CASA), b = Math.floor((c.z + r) / CASA); for (let i = Math.floor((c.x - r) / CASA); i <= a; i++) for (let j = Math.floor((c.z - r) / CASA); j <= b; j++) { const k = i * 4096 + j, L = grade.get(k); L ? L.push(c) : grade.set(k, [c]); } } }
+  return grade.get(Math.floor(x / CASA) * 4096 + Math.floor(z / CASA)) || NINGUEM;
+}
 const cyl = (x, z, r, y0, y1) => colliders.push({ x, z, r, y0, y1 });
 const sph = (x, y, z, r) => colliders.push({ s: 1, x, y, z, r });
 // caixa de cantos redondos: c.q = [meia largura e meia profundidade do miolo, cos, sen], c.t = raio dos cantos
@@ -43,7 +50,7 @@ export const radAt = (c, y) => c.w || c.q ? c.t : c.tp ? c.r * (1 - c.tp * THREE
 // parede curva mais próxima para correr: torres, tanques, cúpulas e esferas
 export function wallAt(p, reach, only = null) {
   let best = null; const y = p.y + 1;
-  for (const c of only ? [only] : colliders) {
+  for (const c of only ? [only] : perto(p.x, p.z)) {
     if (c.off || c.r < 1.1) continue; let r;
     if (c.s) { const dy = THREE.MathUtils.clamp(c.y, p.y + .4, p.y + 1.5) - c.y; if (Math.abs(dy) > c.r * 0.65) continue; r = Math.sqrt((c.r + .4) ** 2 - dy * dy) - .4; }
     else { if (c.y1 - c.y0 < 3.5 || y < c.y0 || y > c.y1 - 0.1) continue; r = radAt(c, y); }
@@ -57,7 +64,7 @@ export const pads = [];
 export const TANKS = [[9, 8, 1.3, 4], [-9, 8, 1.3, 4], [9, -8, 1.3, 4], [-9, -8, 1.3, 4], [24, -6, 1.8, 5.5], [-22, 8, 1.8, 5.5], [4, -32, 2.2, 6],
   [18, 32, 1.6, 4.5], [-14, 40, 2, 6], [46, 8, 1.8, 5], [-48, 16, 1.7, 5], [30, -46, 2, 6], [-20, -52, 1.7, 5], [118, 30, 2, 6], [-112, 48, 2, 6], [-40, -122, 2, 6], [6, 50, 1.4, 4, 60], [-7, -3, 1.4, 4, 60]];
 
-export function groundAt(x, z, y, step = 0.55, lista = colliders) { // lista: só os obstáculos por perto, para quem mede muitos pontos de uma vez
+export function groundAt(x, z, y, step = 0.55, lista = perto(x, z)) { // lista: só os obstáculos por perto, para quem mede muitos pontos de uma vez
   let h = heightAt(x, z), water = false;
   if (h < 0) { h = 0; water = true; }
   for (const c of lista) {
@@ -68,7 +75,7 @@ export function groundAt(x, z, y, step = 0.55, lista = colliders) { // lista: s�
 }
 export function solidAt(x, y, z, m = 0) {
   if (y < heightAt(x, z) + m || y < 0) return true;
-  for (const c of colliders) {
+  for (const c of perto(x, z)) {
     if (c.off) continue;
     const o = rel(c, x, z), dx = o.dx, dz = o.dz;
     if (c.s) { const dy = y - c.y; if (dx * dx + dy * dy + dz * dz < (c.r + m) ** 2) return true; }
@@ -85,7 +92,7 @@ export function castWorld(o, d, max, m = 0, step = 0.4) {
 export const contactN = new THREE.Vector3(0, 1, 0);
 export function resolve(p, v, rad, height) {
   let grounded = false;
-  for (const c of colliders) {
+  for (const c of perto(p.x, p.z)) {
     if (c.off) continue;
     const o = rel(c, p.x, p.z), dx = o.dx, dz = o.dz;
     if (c.s) {
@@ -129,7 +136,7 @@ export function weather(m, k = 1) {
 export const metal = (color = 0xdde5ea, rough = 0.24) => weather(new THREE.MeshStandardMaterial({ color, metalness: 1, roughness: rough }), 0.5);
 export const gloss = (color, o = {}) => new THREE.MeshPhysicalMaterial({ color, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.05, ...o });
 export const glass = (color = 0xbfeeff, opacity = 0.28) => new THREE.MeshPhysicalMaterial({
-  color, transparent: true, opacity, roughness: 0.03, metalness: 0.1, envMapIntensity: 1.6, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide });
+  color, transparent: true, opacity, roughness: 0.03, metalness: 0.1, envMapIntensity: 1.6, clearcoat: 1, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }); // uma passada: em duas, o three refaz o programa do material a cada vidro, a cada quadro
 
 export const SKYCOL = `vec3 skyCol(vec3 d){float h=max(d.y,0.);vec3 c=mix(vec3(.62,.9,.98),vec3(.13,.55,.93),smoothstep(0.,.35,h));c=mix(c,vec3(.02,.2,.68),smoothstep(.25,1.,h));return c;}`;
 
@@ -601,7 +608,7 @@ export function buildWorld(scene, renderer) {
     // f: a arena (veja arena.js) ou null para o jardim. Devolve false se já era o mapa em uso
     troca(f) {
       if (f === this.mapa) return false; const velho = this.mapa || jardim; velho.col = colliders.slice(); velho.pads = pads.slice(); if (velho.grupo) velho.grupo.visible = false; this.mapa = f; const m = f || jardim;
-      relevo = m.relevo; lim.r = m.limite; areia.value = m.areia ?? .6; colliders.length = pads.length = 0; terrain.visible = !f; for (const o of soJardim) o.visible = !f;
+      relevo = m.relevo; lim.r = m.limite; areia.value = m.areia ?? .6; colliders.length = pads.length = 0; refazGrade(); terrain.visible = !f; for (const o of soJardim) o.visible = !f;
       if (f && !f.grupo) {
         f.grupo = new THREE.Group(); f.monta(kit); f.grupo.add(Object.assign(new THREE.Mesh(chaoGeo(f.S, 300), terrain.material), { receiveShadow: true })); scene.add(f.grupo);
         f.ao = oclusao(); f.he = [f.S, 521]; f.alt = alturas(521, f.S, f.nua); f.hm = fundoDoMar(384, f.S); f.lado = f.S; f.mata = mataDe(f.plantas, f.palmas);
