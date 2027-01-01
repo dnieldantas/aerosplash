@@ -2,7 +2,7 @@
    Quem atira decide se acertou, pelo que vê na própria tela; quem leva o tiro desconta a vida. Assim a mira não precisa adiantar o atraso
    da internet, e a conta fica igual para todos. Os rivais entram na lista de inimigos e usam os mesmos tiros, bombas e tanques das hordas. */
 import * as THREE from 'three';
-import { Rig, contorno } from './rig.js'; import { CORES, PADRAO, despe, gelDe, limpaVisual, mexe, sorteiaVisual, veste } from './visual.js';
+import { Rig, contorno } from './rig.js'; import { CORES, LIVRE, PADRAO, paletaDe, despe, gelDe, limpaVisual, mexe, sorteiaVisual, veste } from './visual.js';
 import { crackMaterial } from './glass.js';
 import { Enemy, limpo } from './enemies.js';
 import { WEAPONS, makeGun, updateGun } from './weapons.js'; import { arma as comPecas, deBits, paraBits } from './attach.js';
@@ -19,7 +19,7 @@ export const limpaNome = s => String(s ?? '').normalize('NFC').replace(/[\p{C}\p
 export const TIMES = [0, 1], /* a cor de cada time, em CORES */ MODOS = ['Free for All', 'Team Deathmatch'], REGRAS = { k: [5, 10, 20, 30], m: [5, 10, 15, 0] }, limpaRegras = r => ({ mp: ARENAS.length > r?.mp && r.mp > 0 ? r.mp | 0 : 0, eq: r?.eq === 1 ? 1 : 0, k: REGRAS.k.includes(r?.k) ? r.k : 10, m: REGRAS.m.includes(r?.m) ? r.m : 10 });
 export const SKILL = [...NIVEIS.map(n => n.nome), 'Mixed'], /* Mixed: cada bot de um nível */ limpaBots = b => ({ bn: Number.isInteger(b?.bn) ? clamp(b.bn, 0, VAGAS - 1) : 0, bf: Number.isInteger(b?.bf) && b.bf >= 0 && b.bf < SKILL.length ? b.bf : 1 }); // bn: quantos bots; bf: a habilidade deles
 const BOT = 50; // os bots são os jogadores de número 50 em diante
-const corCerta = (c, id) => Number.isInteger(c) && CORES[c] ? c : id;
+const corCerta = (c, id) => Number.isInteger(c) && (CORES[c] || (c >= LIVRE && c < LIVRE * 2)) ? c : id;
 const PERTO = 14, LONGE = 38; // metros: até onde o contorno do rival aparece inteiro; onde ele some de vez
 const TANQUES = 25; // segundos entre uma volta e outra dos tanques quebrados, na mesma hora para todos
 const ADEUS = 1.8, FIM = 9; // depois do último ponto: segundos ainda no mapa; segundos até voltar à sala
@@ -27,10 +27,10 @@ let digital; const mapa = () => digital ??= colliders.reduce((s, c) => (s * 31 +
 
 class Rival {
   constructor(d, j) {
-    const g = this.g = d.g; this.d = d; this.j = j; this.cor = CORES[j.cor]; this.fila = []; this.type = 'rival'; this.T = { nome: 'Rival', pts: 0 }; this.s = 1; this.pos = V(0, -99, 0); this.vel = V(); this.yaw = this.pitch = 0; this.dead = true; this.stun = 0; this.grounded = true; this.vida = -1; this.fotos = []; this.base = Infinity; this.jit = 0; this.espera = .08; this.arm = 2; this.agua = 100; this.baixa = this.bits = 0; this.jato = null; this.guns = {}; this.f = 0;
+    const g = this.g = d.g; this.d = d; this.j = j; this.cor = paletaDe(j.cor); this.fila = []; this.type = 'rival'; this.T = { nome: 'Rival', pts: 0 }; this.s = 1; this.pos = V(0, -99, 0); this.vel = V(); this.yaw = this.pitch = 0; this.dead = true; this.stun = 0; this.grounded = true; this.vida = -1; this.fotos = []; this.base = Infinity; this.jit = 0; this.espera = .08; this.arm = 2; this.agua = 100; this.baixa = this.bits = 0; this.jato = null; this.guns = {}; this.f = 0;
     this.gel = gelDe(j.cor); this.rig = new Rig(g.scene, { mat: () => this.gel, gun: this.guns['2/0'] = makeGun(2) }); this.rig.root.visible = false; this.linha = contorno(this.rig, this.cor.linha); this.bolha = d.bolha(); g.scene.add(this.bolha); this.levou = { n: 0, esc: 0, dir: V(), imp: V() }; this.rig.mexe = mexe; this.veste();
   }
-  veste() { const { cor, visual } = this.j; this.cor = CORES[cor]; this.gel = gelDe(cor); for (const m of Object.values(this.rig.parts)) m.material = this.gel; this.linha.m.uniforms.cor.value.set(this.cor.linha); veste(this.rig, visual, cor); }
+  veste() { const { cor, visual } = this.j; this.cor = paletaDe(cor); this.gel = gelDe(cor); for (const m of Object.values(this.rig.parts)) m.material = this.gel; this.linha.m.uniforms.cor.value.set(this.cor.linha); veste(this.rig, visual, cor); }
   hitTest(p, r) { return this.salvo ? null : this.noEscudo(p, r) ? 'shield' : Enemy.prototype.hitTest.call(this, p, r); }
   // o escudo dele, como aparece nesta tela: erguido e com água. A chapa vai do joelho à testa, então os pés ficam de fora
   get erguido() { return !!WEAPONS[this.arm].escudo && this.agua >= 1 && this.rig.swap < .35; }

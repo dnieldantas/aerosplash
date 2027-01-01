@@ -22,10 +22,11 @@ for (const k in G) setRest(G[k][0], G[k][1]);
 // tom: de que cor ficam o corpo, a luz que o atravessa e o brilho, o tingimento do reflexo e, se preciso, a cor de base. Sem tom, o azul do jogador.
 // O céu é azul e pinta tudo o que reflete: com tom, a luz ambiente e o reflexo perdem quase toda a cor antes de receber a do boneco
 export function gelMaterial(tom = null) {
-  const m = new THREE.MeshPhysicalMaterial({ color: tom ? tom[4] ?? new THREE.Color().setRGB(...[0, 1, 2].map(i => Math.min(1, .75 * tom[0][i] + .35 * tom[1][i]))) : 0x0a4cff, roughness: .5, specularIntensity: 0 });
+  const m = new THREE.MeshPhysicalMaterial({ color: 0x0a4cff, roughness: .5, specularIntensity: 0 }), uT = { value: new THREE.Matrix3() }, uR = { value: V() };
+  m.tinge = t => { m.color.copy(t[4] !== undefined ? new THREE.Color(t[4]) : new THREE.Color().setRGB(...[0, 1, 2].map(i => Math.min(1, .75 * t[0][i] + .35 * t[1][i])))); uT.value.set(...[0, 1, 2].flatMap(i => [t[2][i], t[1][i], t[0][i]])); uR.value.set(...t[3]); return m; }; if (tom) m.tinge(tom); // tinge: troca a cor sem refazer o material
   m.customProgramCacheKey = () => tom ? 'gel-tom' : 'gel'; // sem isto os dois dividiriam o mesmo programa
   m.onBeforeCompile = s => {
-    s.uniforms.liveEnv = liveEnv; s.uniforms.sunDir = { value: SUN }; if (tom) { s.uniforms.tom = { value: new THREE.Matrix3().set(...[0, 1, 2].flatMap(i => [tom[2][i], tom[1][i], tom[0][i]])) }; s.uniforms.tomR = { value: V(...tom[3]) }; }
+    s.uniforms.liveEnv = liveEnv; s.uniforms.sunDir = { value: SUN }; if (tom) { s.uniforms.tom = uT; s.uniforms.tomR = uR; }
     s.vertexShader = 'varying vec3 vWP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = 'varying vec3 vWP; uniform samplerCube liveEnv; uniform vec3 sunDir;\n' + (tom ? 'uniform mat3 tom; uniform vec3 tomR;\n' : '') + s.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 N=inverseTransformDirection(normal,viewMatrix),Vw=normalize(cameraPosition-vWP),H=normalize(sunDir+Vw); float NV=max(dot(N,Vw),0.),NL=dot(N,sunDir),sh=1.;
