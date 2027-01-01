@@ -1,6 +1,6 @@
 // Menu, configurações e diálogos. Para criar uma barra lateral nova, basta acrescentar uma linha em BARS e tratar a ação em main.js.
 import { Logo } from './logo.js'; import { limpaCodigo } from '../sala.js'; import { ACESSORIOS, CORES, TONS } from '../visual.js'; import { PECAS, LUGARES, limpaLista, notasCom, pecasDe } from '../attach.js'; import { WEAPONS, daClasse } from '../weapons.js';
-import { EQUIPA, GRUPOS, LETAIS, PERKS, PRIMARIAS, TATICOS, gasto, indice, limpaLoadout, maxPecas, mudaPerk, pontos, serveB } from '../loadout.js'; import { icone } from './icones.js'; import { MODOS, REGRAS } from '../duelo.js'; import { NOMES } from '../arena.js';
+import { EQUIPA, GRUPOS, LETAIS, PERKS, PRIMARIAS, TATICOS, gasto, indice, limpaLoadout, maxPecas, mudaPerk, pontos, serveB } from '../loadout.js'; import { icone } from './icones.js'; import { MODOS, REGRAS, SKILL } from '../duelo.js'; import { NOMES } from '../arena.js';
 const escreve = e => e?.tagName === 'TEXTAREA' || (e?.tagName === 'INPUT' && e.type === 'text'), $ = id => document.getElementById(id), desktop = navigator.userAgent.includes('Electron');
 // quique: cresce, passa do ponto, recua e assenta
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), bounce = e => { if (e?.tagName !== 'BUTTON' || calm.matches) return; e.q?.cancel(); e.q = e.animate({ scale: [1, 1.12, .955, 1.035, .99, 1], offset: [0, .28, .52, .72, .87, 1], easing: 'ease-in-out' }, 520); };
@@ -23,6 +23,7 @@ const LISTAS = {
   mapa: { nome: 'Choose a map', r: 'mp', l: NOMES.map((n, i) => [n, ['Open park, walls to run on', 'Two houses, one square', 'A pavilion by the sea', 'Shops, bridges and a canal'][i] || '', 'mapa' + i]) },
   modo: { nome: 'Choose a mode', r: 'eq', l: MODOS.map((n, i) => [n, ['Everyone for themselves', 'Two teams, one shared score'][i] || '', ['livre', 'times'][i]]) },
   regras: { nome: 'Match settings', l: [['Kills to win', 'k', REGRAS.k, n => n], ['Time limit', 'm', REGRAS.m, n => n ? n + ' min' : 'No limit']] },
+  bots: { nome: 'Bots', l: [['How many', 'bn', [0, 1, 2, 3, 4, 5], n => n || 'None'], ['Difficulty', 'bf', [0, 1, 2, 3, 4], n => SKILL[n]]] },
 };
 export class UI {
   // act(nome): play, leave, home, exit
@@ -70,15 +71,15 @@ export class UI {
   }
   // a sala: quem cria já entra nela e espera; quem chega vê as regras, marca que está pronto e espera o líder
   async abreSala() { this.criou = true; this.sigla = ''; this.avisa('Opening the room...', true); try { this.sigla = await this.act('sala'); $('dnumero').textContent = this.sigla; } catch (e) { if (e.message) this.avisa(e.message); } }
-  sala({ lider, regras, prontos, aceito, gente, cheios }) {
-    const nova = this.kind !== 'sala' || !this.open, chegou = gente.length > 1; if (nova) { this.lista(''); this.show('sala'); $('duelo').hidden = false; $('menu').classList.add('set'); for (const s of $('duelo').querySelectorAll('.page')) s.hidden = s.id !== 'd-sala'; } this.cheia = chegou;
+  sala({ lider, regras, treino, prontos, aceito, gente, cheios }) {
+    const nova = this.kind !== 'sala' || !this.open, chegou = gente.length > 1; if (nova) { this.lista(''); this.show('sala'); $('duelo').hidden = false; $('menu').classList.add('set'); for (const s of $('duelo').querySelectorAll('.page')) s.hidden = s.id !== 'd-sala'; } this.cheia = chegou && !treino;
     $('dsigla').hidden = !this.sigla && !(lider && this.criou && !chegou); $('dnumero').textContent = this.sigla || '······'; if (document.activeElement !== $('dnome')) $('dnome').value = localStorage.nome || '';
-    this.tags.clear(); $('dgente').hidden = !$('settings').hidden || !$('visual').hidden || !$('loadout').hidden; $('dquantos').textContent = `Room code · ${gente.length} of 6 players`; $('dtroca').hidden = !regras.eq || !chegou; $('dchama').hidden = chegou || !lider; this.regras = regras;
-    for (const b of $('dcartas').children) { const t = b.dataset.l, L = LISTAS[t], x = L.r && L.l[regras[L.r]]; b.disabled = !lider; b.querySelector('b').textContent = x ? x[0] : `First to ${regras.k}`; if (x) b.querySelector('i').className = 'm-' + x[2]; else b.querySelector('em').textContent = regras.m ? regras.m + ' minutes' : 'No time limit'; }
+    this.tags.clear(); $('dgente').hidden = !$('settings').hidden || !$('visual').hidden || !$('loadout').hidden; $('dquantos').textContent = `Room code · ${gente.length} of 6 players`; $('dtroca').hidden = !regras.eq || !chegou || treino; $('dchama').hidden = !treino; this.regras = regras;
+    for (const b of $('dcartas').children) { const t = b.dataset.l, L = LISTAS[t], x = L.r && L.l[regras[L.r]]; b.disabled = !lider; b.querySelector('b').textContent = x ? x[0] : t === 'bots' ? regras.bn ? `${regras.bn} · ${SKILL[regras.bf]}` : 'None' : `First to ${regras.k} · ${regras.m ? regras.m + ' min' : 'No limit'}`; if (t === 'bots') b.hidden = !treino; if (x) b.querySelector('i').className = 'm-' + x[2]; }
     if (!$('dlista').hidden) { if (lider) this.marcados(); else this.lista(''); }
-    $('dgente').replaceChildren(...gente.map(x => { const d = document.createElement('div'), b = document.createElement('b'), t = document.createElement('small'); d.style.setProperty('--c', x.cor); d.className = x.eu ? 'eu' : ''; b.textContent = x.nome; t.textContent = x.lider ? 'Host' : x.aceito ? 'Ready' : 'Not ready'; if (x.aceito && !x.lider) t.className = 'sim'; d.append(b, t); this.tags.set(x.id, d); return d; }));
+    $('dgente').replaceChildren(...gente.map(x => { const d = document.createElement('div'), b = document.createElement('b'), t = document.createElement('small'); d.style.setProperty('--c', x.cor); d.className = x.eu ? 'eu' : ''; b.textContent = x.nome; t.textContent = x.lider ? 'Host' : x.bot ? 'Bot' : x.aceito ? 'Ready' : 'Not ready'; if (x.aceito && !x.lider && !x.bot) t.className = 'sim'; d.append(b, t); this.tags.set(x.id, d); return d; }));
     $('dcomeca').hidden = !lider; $('dcomeca').disabled = !prontos; $('dcomeca').textContent = chegou ? 'Start match' : 'Explore map'; $('dpronto').hidden = lider; $('dpronto').textContent = aceito ? 'Cancel ready' : 'Ready'; $('dpronto').classList.toggle('ja', aceito); const falta = gente.filter(x => !x.lider && !x.aceito);
-    if (chegou && !cheios) this.avisa('Each team needs at least one player'); else if (chegou) this.avisa(lider ? falta.length ? `Waiting for ${falta.length > 2 ? falta.length + ' players' : falta.map(x => x.nome).join(' and ')} to be ready...` : '' : aceito ? falta.length ? 'Waiting for the others...' : `Waiting for ${gente[0].nome} to start...` : '', true); else if (!nova && lider && this.sigla) this.avisa('Tell your friends the code', true);
+    if (treino && chegou) this.avisa('Bots leave when a friend joins', true); else if (chegou && !cheios) this.avisa('Each team needs at least one player'); else if (chegou) this.avisa(lider ? falta.length ? `Waiting for ${falta.length > 2 ? falta.length + ' players' : falta.map(x => x.nome).join(' and ')} to be ready...` : '' : aceito ? falta.length ? 'Waiting for the others...' : `Waiting for ${gente[0].nome} to start...` : '', true); else if (!nova && lider && this.sigla) this.avisa('Tell your friends the code', true);
     if ($('settings').hidden && $('visual').hidden && $('loadout').hidden && $('ask').hidden) { if (nova) mark(lider ? $('bars').firstElementChild : $('dpronto')); else if (lider && prontos && !$('duelo').contains(document.activeElement)) mark($('dcomeca')); }
   }
   // ---------- mapas, modos e regras ----------
@@ -90,7 +91,7 @@ export class UI {
     this.marcados(); mark(D.querySelector('[data-r].on'));
   }
   marcados() { for (const b of $('dlista').querySelectorAll('[data-r]')) { const [k, v] = b.dataset.r.split(':'); b.classList.toggle('on', this.regras[k] === +v); } }
-  tabela(onde, L) { onde.classList.add('tabela'); const l = (cor, ...t) => { const d = document.createElement('div'); if (cor) d.style.setProperty('--c', cor); else d.className = 'cab'; t.forEach((x, i) => d.append(Object.assign(document.createElement(i ? 'b' : 'span'), { textContent: x }))); return d; }; onde.replaceChildren(l('', 'Player', 'Kills', 'Deaths', 'Ping'), ...L.map(p => { const d = l(p.cor, p.nome, p.k, p.d, p.ping); if (p.time) d.className = 'time'; return d; })); }
+  tabela(onde, L) { onde.classList.add('tabela'); const l = (cor, ...t) => { const d = document.createElement('div'); if (cor) d.style.setProperty('--c', cor); else d.className = 'cab'; t.forEach((x, i) => d.append(Object.assign(document.createElement(i ? 'b' : 'span'), { textContent: x }))); return d; }; onde.replaceChildren(l('', 'Player', 'Kills', 'Deaths', L.some(p => p.ping !== '') ? 'Ping' : ''), ...L.map(p => { const d = l(p.cor, p.nome, p.k, p.d, p.ping); if (p.time) d.className = 'time'; return d; })); }
   nome() { localStorage.nome = $('dnome').value; this.act('nome', $('dnome').value); }
   // com o código inteiro, mostra de quem é a sala; só entra quem clica em Join
   async procura(c) {

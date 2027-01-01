@@ -74,13 +74,15 @@ O nível da água no carregador mostra quantos tiros restam. A água do tanque �
 
 **Play** abre a escolha entre **Horde** e **Versus**. Versus já cria uma sala, com um código para os amigos; lá o líder escolhe o mapa, o modo (**Free for All** ou **Team Deathmatch**, com dois times, placar somado e sem fogo amigo) e as regras da partida. **Join a friend** entra na sala de outra pessoa. Sozinho na sala, **Explore map** abre o mapa sem relógio nem placar. O minimapa mostra os aliados sempre e os rivais só quando atiram sem silenciador.
 
+Sem ninguém para jogar, **Bots** põe de 1 a 5 adversários na sala, em qualquer mapa e modo. São quatro dificuldades (**Easy**, **Normal**, **Hard** e **Expert**) e **Mixed**, com um bot de cada nível. Ela muda a mira, a reação, a agressividade e o equipamento: cada nível tem 6 loadouts, feitos com as mesmas regras dos seus, das armas puras do Easy às combinações completas do Expert. Eles trocam de arma, jogam granadas e táticos, ouvem tiros sem silenciador e fogem de granada. Só com bots, abrir o menu pausa a partida, e a troca de loadout vale na hora. Quando um amigo entra na sala, os bots saem.
+
 Além do **Garden**, o Versus tem três arenas simétricas, sem vantagem para nenhum lado, todas com torres de água, água para recarregar o tanque, bolhas de pulo e cruzes de vida, que voltam 20 segundos depois de apanhadas:
 
 - **Twin Villas:** duas casas com terraço, frente a frente, e uma praça no meio. A menor e mais corrida.
 - **Marina Club:** três rotas em volta de um pavilhão elevado, com piscinas e quadras.
 - **Canal Market:** um canal cruzado por três pontes, com feira, salões e uma linha longa para sniper.
 
-Em **Loadout**, no menu, na sala do Versus e na pausa da partida, você monta 5 loadouts, que valem na horda e no Versus: arma primária, secundária (pistola, lançador, faca ou escudo), um letal, um tático e perks. Uma troca no meio da partida vale a partir da próxima vida.
+Em **Loadout**, no menu, na sala do Versus e na pausa da partida, você monta 5 loadouts, que valem na horda e no Versus: arma primária, secundária (pistola, lançador, faca ou escudo), um letal, um tático e perks. Uma troca no meio da partida vale a partir da próxima vida; só com bots, na hora.
 
 - **Attachments:** até 2 por arma, um por lugar: mira (Red Dot, Holographic, ACOG, Variable Zoom), cano (Silencer, Muzzle Brake), empunhadura (Foregrip), carregador (Extended Mag) e tiro (Rapid Fire, Slugs). A tela mostra só o que cabe na arma; as que têm mais de uma saída não recebem peça de cano. Ficam em `src/attach.js`.
 - **Letais:** Bubble Bomb, Frag Grenade, Semtex, Ice Knife e I.E.D. **Táticos:** Flashbang, Concussion, Fog Grenade, Motion Sensor e Trophy System. Cada um tem uma carga, que volta com o tempo (8 segundos na horda, 16 no Versus), e gasta água do tanque.
@@ -190,6 +192,8 @@ Branches, pull requests e versões: [CONTRIBUTING.md](CONTRIBUTING.md).
 | `src/main.js` | entrada, tiro, ondas, lobby, HUD |
 | `src/comandos.js` | ações, teclas e botões do controle, e o que o jogador trocou |
 | `src/mapa.js` | minimapa: o mapa visto de cima e quem aparece nele |
+| `src/bot.js` | bots do Versus: dificuldades, loadouts e decisões |
+| `src/rota.js` | caminhos dos bots, com vários andares, e pontos de nascimento espalhados |
 | `src/arena.js` | arenas do Versus: as peças de construção e os três mapas |
 | `src/ui/ajustes.js` | páginas de Settings e a edição dos comandos |
 | `src/ui/` | menu, configurações, estilo, logo 3D com água dentro e fonte Michroma (licença OFL 1.1) |
