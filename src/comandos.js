@@ -3,7 +3,7 @@
 export const ACOES = {
   frente: { nome: 'Move forward', t: ['KeyW'] }, tras: { nome: 'Move back', t: ['KeyS'] }, esq: { nome: 'Move left', t: ['KeyA'] }, dir: { nome: 'Move right', t: ['KeyD'] },
   pula: { nome: 'Jump / glide', t: ['Space'], c: [0] }, impulso: { nome: 'Dash', t: ['ShiftLeft', 'ShiftRight'], c: [1] }, desliza: { nome: 'Slide', t: ['KeyC'], c: [10] },
-  atira: { nome: 'Fire', t: ['Mouse0', 'Enter'], c: [7] }, mira: { nome: 'Aim', t: ['Mouse2'], c: [6] }, trava: { nome: 'Aim lock', t: ['KeyX'], c: [] }, recarrega: { nome: 'Reload', t: ['KeyR'], c: [2] },
+  atira: { nome: 'Fire', t: ['Mouse0', 'Enter'], c: [7] }, mira: { nome: 'Aim', t: ['Mouse2'], c: [6] }, trava: { nome: 'Aim lock', t: ['KeyX'], c: [] }, visao: { nome: 'Aim view', t: ['KeyV'], c: [12] }, recarrega: { nome: 'Reload', t: ['KeyR'], c: [2] },
   letal: { nome: 'Throw lethal', t: ['KeyF'], c: [5] }, tatico: { nome: 'Throw tactical', t: ['KeyG'], c: [4] },
   arma1: { nome: 'Primary weapon', t: ['Digit1', 'Numpad1'], c: [] }, arma2: { nome: 'Secondary weapon', t: ['Digit2', 'Numpad2'], c: [] }, troca: { nome: 'Switch weapon', t: [], c: [3, 15] }, mao: { nome: 'Switch gun hand', t: ['KeyQ'], c: [13] },
   olhaC: { nome: 'Look up', t: ['ArrowUp'] }, olhaB: { nome: 'Look down', t: ['ArrowDown'] }, olhaE: { nome: 'Look left', t: ['ArrowLeft'] }, olhaD: { nome: 'Look right', t: ['ArrowRight'] },
