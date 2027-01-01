@@ -11,7 +11,7 @@ import { BOLHAS, DURA, Drops } from './drops.js';
 import { Gear } from './gear.js';
 import { POWERS, escolhaDa, sortear } from './powers.js';
 import { CURA, FOLEGO, Pickups } from './pickups.js';
-import { RETICLES } from './reticles.js'; import { acaoDe, mapa, normal, tecla } from './comandos.js'; import { Ajustes } from './ui/ajustes.js';
+import { RETICLES } from './reticles.js'; import { acaoDe, mapa, normal, tecla } from './comandos.js'; import { AJUSTES, Ajustes } from './ui/ajustes.js';
 import { UI } from './ui/ui.js'; import { Shots } from './shots.js';
 import { PECAS, arma, limpaPecas, notasCom, peca, pecasDe } from './attach.js';
 import { EQUIPA, LETAIS, PERKS, TIPOS, limpaLoadout, limpaTudo, paraHorda } from './loadout.js'; import { Granadas, modelo as modeloDe } from './granadas.js'; import { icone } from './ui/icones.js';
@@ -44,15 +44,15 @@ const rays = new ShaderPass({ uniforms: { neon: { value: 0 }, tDiffuse: { value:
 const prevVP = new THREE.Matrix4(), curVP = new THREE.Matrix4(), chP = new THREE.Vector3(); let blurK = 1, hadPrev = false;
 function motionBlur(raw) {
   const u = rays.uniforms, play = g.state === 'play', v = P.vel, sp = Math.hypot(v.x, v.z); curVP.extractRotation(camera.matrixWorld).invert().premultiply(camera.projectionMatrix); P.cam.dash = (P.cam.dash || 0) * Math.exp(-5 * raw);
-  if (play && hadPrev && blurK > 0) { u.M.value.copy(curVP).invert().premultiply(prevVP); u.mb.value = blurK * Math.min(1.6, .017 / Math.max(raw, .004)); u.rad.value = blurK * (P.cam.dash * .34 + clamp((sp - 13) / 14, 0, 1) * .12); chP.copy(P.pos).setY(P.pos.y + 1).project(camera); u.cp.value.set(chP.x * .5 + .5, chP.y * .5 + .5); if (P.cam.sc > 0) { u.mb.value *= 1 - P.cam.sc * .75; u.rad.value *= 1 - P.cam.sc; u.cp.value.set(-9, -9); } } else u.mb.value = u.rad.value = 0;
+  if (play && hadPrev && blurK > 0 && Q.borrao) { u.M.value.copy(curVP).invert().premultiply(prevVP); u.mb.value = blurK * Math.min(1.6, .017 / Math.max(raw, .004)); u.rad.value = blurK * (P.cam.dash * .34 + clamp((sp - 13) / 14, 0, 1) * .12); chP.copy(P.pos).setY(P.pos.y + 1).project(camera); u.cp.value.set(chP.x * .5 + .5, chP.y * .5 + .5); if (P.cam.sc > 0) { u.mb.value *= 1 - P.cam.sc * .75; u.rad.value *= 1 - P.cam.sc; u.cp.value.set(-9, -9); } } else u.mb.value = u.rad.value = 0;
   prevVP.copy(curVP); hadPrev = play;
 }
 const sunP = new THREE.Vector3(); let sunVis = 0;
 function sunOnScreen() {
   sunP.copy(camera.position).addScaledVector(SUN, 500).project(camera); const f = V(0, 0, -1).applyQuaternion(camera.quaternion).dot(SUN), u = rays.uniforms; u.sp.value.set(sunP.x * .5 + .5, sunP.y * .5 + .5); u.asp.value = camera.aspect;
-  const edge = clamp(1.6 - Math.max(Math.abs(sunP.x), Math.abs(sunP.y)), 0, 1); u.on.value = f > 0 ? edge : 0; const free = edge > 0 && f > 0 && castWorld(camera.position, SUN, 90, 0, .7) >= 90 ? 1 : 0; sunVis += (free - sunVis) * .15; u.vis.value = sunVis;
+  const edge = clamp(1.6 - Math.max(Math.abs(sunP.x), Math.abs(sunP.y)), 0, 1); u.on.value = f > 0 && Q.raios ? edge : 0; const free = edge > 0 && f > 0 && castWorld(camera.position, SUN, 90, 0, .7) >= 90 ? 1 : 0; sunVis += (free - sunVis) * .15; u.vis.value = sunVis;
 } const aa = new ShaderPass(LightAA); aa.uniforms.px.value = new THREE.Vector2(); composer.addPass(aa);
-const igpu = /intel|uhd|iris|mali|adreno|llvmpipe|swiftshader/i.test((() => { const c = renderer.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); return x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; })()); let scale = igpu ? .9 : Math.min(devicePixelRatio, 1.5); const escala0 = scale;
+const igpu = /intel|uhd|iris|mali|adreno|llvmpipe|swiftshader/i.test((() => { const c = renderer.getContext(), x = c.getExtension('WEBGL_debug_renderer_info'); return x ? c.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; })()); let scale = igpu ? .9 : Math.min(devicePixelRatio, 1.5), escala0 = scale; const cheia0 = scale;
 const size = () => { const w = innerWidth, h = innerHeight; if (!w || !h) return; renderer.setPixelRatio(scale); renderer.setSize(w, h, false); composer.setPixelRatio(scale); composer.setSize(w, h); aa.uniforms.px.value.set(1 / (w * scale), 1 / (h * scale)); g.drawn = ''; camera.aspect = w / h; camera.updateProjectionMatrix(); }; addEventListener('resize', size);
 
 // ---------- entrada ----------
@@ -93,6 +93,13 @@ function mixReflect() {
   mixK = Math.min(1, mixK + 1 / 12); const u = mixM.uniforms, rt = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate; if (u.k.value === 1 && mixK === 1) return; u.a.value = fotos[1].texture; u.b.value = fotos[2].texture; u.k.value = mixK; renderer.shadowMap.autoUpdate = false;
   for (let f = 0; f < 6; f++) { vista.texture.generateMipmaps = f === 5; renderer.setRenderTarget(vista, f); renderer.render(mixS, mixCam.children[f]); } renderer.setRenderTarget(rt); renderer.shadowMap.autoUpdate = au;
 }
+/* Níveis gráficos, do mais leve ao completo. res: resolução máxima da imagem; mar e cubo: de quantos em quantos quadros se refazem o espelho do mar e o reflexo do vidro; sombra: [tamanho do mapa, de quantos
+   em quantos quadros]; grama: parte das folhas; brilho, raios, borrão e serrilhado: os passes da tela; longe: distância em que as coisas perdem detalhe; gotas: parte dos respingos */
+const GRAFICOS = [
+  { res: .62, mar: 4, cubo: 8, sombra: [1024, 4], grama: .22, brilho: false, raios: false, borrao: false, aa: false, longe: .5, gotas: .4 },
+  { res: .8, mar: 2, cubo: 4, sombra: [1024, 2], grama: .5, brilho: true, raios: false, borrao: true, aa: true, longe: .75, gotas: .7 },
+  { res: 9, mar: 1, cubo: 2, sombra: [2048, 2], grama: 1, brilho: true, raios: true, borrao: true, aa: true, longe: 1, gotas: 1 },
+]; let Q = GRAFICOS[2];
 let face = 0, sea = null, tick = 0; scene.traverse(o => { if (o.isReflector) sea = o; });
 // espelhos são atualizados por aqui, um por vez, nunca um dentro do outro
 const seaUp = sea.onBeforeRender.bind(sea), mir = g.world.mirror, mirUp = mir.onBeforeRender.bind(mir); sea.onBeforeRender = () => {};
@@ -103,8 +110,8 @@ for (const m of [mir, sea]) { const l = m.getReflectionCamera(camera).layers; l.
 renderer.shadowMap.autoUpdate = false; scene.matrixWorldAutoUpdate = false; // ver frame()
 function mirrors() {
   const c = camera.position, near = Math.hypot(c.x, c.z) < 34 && c.y > 5.3 && c.y < 30, inside = Math.hypot(c.x, c.z) < 26 && c.y < 14; camera.updateMatrixWorld(); tick++;
-  if (near && !emArena() && (tick & 1 || inside)) { g.world.plaza.visible = false; mirUp(renderer, scene, camera); g.world.plaza.visible = true; }
-  if (c.y > 0 && (!near || (tick & (inside ? 3 : 1)) === 0)) seaUp(renderer, scene, camera);
+  if (near && !emArena() && (Q.mar > 2 ? tick & 1 && (inside || tick & 2) : tick & 1 || inside)) { g.world.plaza.visible = false; mirUp(renderer, scene, camera); g.world.plaza.visible = true; }
+  if (c.y > 0 && tick % (near ? Math.max(Q.mar, inside ? 4 : 2) : Q.mar) === 0) seaUp(renderer, scene, camera);
 }
 function liveReflect(n = 1) {
   if (face === 0) cube.position.copy(P.pos).setY(P.pos.y + 1.1); cube.updateMatrixWorld(true); const vis = P.rig.root.visible , au = renderer.shadowMap.autoUpdate, rt = renderer.getRenderTarget(), tm = renderer.toneMapping;
@@ -440,9 +447,14 @@ const canais = Object.fromEntries(Object.keys(g.audio.vol).map(k => [k === 'gera
 function aplica(id, v, mexeu) {
   op[id] = v; if (canais[id]) { const k = canais[id]; g.audio.volume(k, v); if (mexeu) { clearTimeout(amostraT); amostraT = setTimeout(() => g.audio.amostra(k), 90); } }
   else if (id === 'sens') sens = v; else if (id === 'cmove') P.cam.motion = v; else if (id === 'treme') P.cam.treme = v; else if (id === 'mblur') blurK = v; else if (id === 'campo') P.cam.campo = v; else if (id === 'modomira') aimT = false; else if (id === 'visao') P.ombro = !!v; else if (id === 'mapa') $('hud').classList.toggle('semmapa', !v);
-  else if (id === 'corret') $('cross').style.setProperty('--cor', COR_RET[v]); else if (id === 'fps') $('quadros').hidden = !v; else if (id === 'cheia') window.aplicativo?.cheia?.(!!v); else if (id === 'resol') { const q = [null, .6, .8, Math.max(1, Math.min(devicePixelRatio, 1.5))][v]; if (scale !== (q || escala0)) { scale = q || escala0; resize = true; } }
+  else if (id === 'corret') $('cross').style.setProperty('--cor', COR_RET[v]); else if (id === 'fps') $('quadros').hidden = !v; else if (id === 'cheia') window.aplicativo?.cheia?.(!!v); else if (id === 'grafico') grafico(v); else if (id === 'resol') { const q = [null, .6, .8, Math.max(1, Math.min(devicePixelRatio, 1.5))][v]; if (scale !== (q || escala0)) { scale = q || escala0; resize = true; } }
 }
-ui.ajustes = new Ajustes(ui, aplica, () => armas.length && armHud());
+// troca o nível gráfico na hora. No automático, a resolução sobe até onde o nível deixa; escolhida à mão, vale a escolha
+let cap = 9; const PISO = () => Math.min(.72, escala0 * .8);
+function grafico(v) {
+  Q = GRAFICOS[v]; escala0 = Math.min(cheia0, Q.res); cap = 9; if (!op.resol) { scale = escala0; resize = true; } bloom.enabled = Q.brilho; aa.enabled = Q.aa; g.world.qualidade(Q); g.fx.drops.parte = Q.gotas; renderer.shadowMap.needsUpdate = true;
+}
+AJUSTES.video.find(a => a.id === 'grafico').v = igpu ? 1 : 2; /* placa integrada começa no médio */ ui.ajustes = new Ajustes(ui, aplica, () => armas.length && armHud());
 ui.show('menu');
 // ---------- duelo 1 contra 1 ----------
 // quem está na frente vem primeiro; no empate de kills, quem morreu menos
@@ -554,13 +566,13 @@ function step(dt, over = null) {
   else if (g.state !== 'pause') { menuT += dt; if (g.state === 'menu') { lobbyView(dt); ui.logo.update(dt); g.audio.music('menu'); } else { const a = menuT * .06 + .9; camera.position.set(Math.sin(a) * 40, 15 + Math.sin(menuT * .1) * 3, Math.cos(a) * 40); camera.lookAt(0, 10, 0); if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } } g.fx.update(dt, P.pos); updateFalling(g, dt); g.world.update(dt, P.pos, camera.position); }
 }
 // trocar o tamanho apaga o canvas: só pode acontecer antes de desenhar, senão pisca um quadro vazio
-let canil = aquece(scene), aquario = aqueceMar(scene), hotel = aqueceJohn(scene); const ft = []; let nQ = 0, tQ = 0, last = performance.now(), warm = 0, good = 0, cap = 9; const maxS = escala0;
+let canil = aquece(scene), aquario = aqueceMar(scene), hotel = aqueceJohn(scene); const ft = []; let nQ = 0, tQ = 0, last = performance.now(), warm = 0, good = 0;
 function frame(now) {
-  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (resize) { resize = false; size(); } step(clamp(raw, .001, .05)); if (g.state !== 'pause' || g.drawn !== 'pause' || import.meta.env.DEV) { scene.updateMatrixWorld(); /* uma vez por quadro, e não a cada um dos desenhos dele (sombra, espelho, reflexo e tela) */ if (!g.warm) { tiros.warm(); tiros2.warm(); for (const t of tiros3) t.warm(); liveReflect(12); } else if (tick & 1) liveReflect(); mixReflect(); if (!g.warm) { armHud(); requestAnimationFrame(() => ui.flash()); } g.warm = true; mirrors(); sunOnScreen(); motionBlur(raw); renderer.shadowMap.needsUpdate = !!(tick & 1) || !g.drawn; composer.render(); canil?.(); aquario?.(); hotel?.(); canil = aquario = hotel = null; g.palco.pronto?.(); } g.drawn = g.state;
+  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (resize) { resize = false; size(); } step(clamp(raw, .001, .05)); if (g.state !== 'pause' || g.drawn !== 'pause' || import.meta.env.DEV) { scene.updateMatrixWorld(); /* uma vez por quadro, e não a cada um dos desenhos dele (sombra, espelho, reflexo e tela) */ if (!g.warm) { tiros.warm(); tiros2.warm(); for (const t of tiros3) t.warm(); liveReflect(12); } else if (tick % Q.cubo === 1) liveReflect(); mixReflect(); if (!g.warm) { armHud(); requestAnimationFrame(() => ui.flash()); } g.warm = true; mirrors(); sunOnScreen(); motionBlur(raw); renderer.shadowMap.needsUpdate = tick % Q.sombra[1] === 1 || !g.drawn; composer.render(); canil?.(); aquario?.(); hotel?.(); canil = aquario = hotel = null; g.palco.pronto?.(); } g.drawn = g.state;
   // resolução adaptativa para manter a fluidez
 // ignora os segundos de carregamento e engasgos soltos (média sem os 5% piores); abaixo de 72% o ganho não compensa a perda de nitidez
 if (op.fps && (nQ++, now - tQ > 500)) { $('quadros').textContent = Math.round(nQ * 1000 / (now - tQ)) + ' FPS'; nQ = 0; tQ = now; }
-if (!op.resol && raw < .25 && (g.state === 'play' || g.state === 'menu')) { ft.push(raw); if (ft.length >= 90) { const f = 85 / ft.sort((a, b) => a - b).slice(0, 85).reduce((q, x) => q + x, 0); ft.length = 0; cap += .004; if (warm++ < 2) return; if (f < 55 && scale > .72) { cap = scale * .97; scale = Math.max(.72, scale * .92); good = 0; resize = true; } else { if (f > 57 && ++good >= 5 && scale * 1.06 <= Math.min(maxS, cap)) { scale *= 1.06; good = 0; resize = true; } } } }
+if (!op.resol && raw < .25 && (g.state === 'play' || g.state === 'menu')) { ft.push(raw); if (ft.length >= 90) { const f = 85 / ft.sort((a, b) => a - b).slice(0, 85).reduce((q, x) => q + x, 0); ft.length = 0; cap += .004; if (warm++ < 2) return; if (f < 55 && scale > PISO()) { cap = scale * .97; scale = Math.max(PISO(), scale * .92); good = 0; resize = true; } else { if (f > 57 && ++good >= 5 && scale * 1.06 <= Math.min(escala0, cap)) { scale *= 1.06; good = 0; resize = true; } } } }
 }
 size(); requestAnimationFrame(frame);
-if (import.meta.env.DEV) window.__g = { renderer, trocaMapa, mundo: { pads, rel, solidAt, groundAt, heightAt }, get cures() { return cures; }, ARENAS, gran, chefeDa, get LD() { return LD; }, set LD(v) { LD = limpaTudo(v); guardaLD(); }, marca, notasCom, arma, peca, PECAS, pecasDe, limpaPecas,  refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, drops, escolha, Diretor, TYPES, Cao, Chefe, Golfinho, John, dir, duelo, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };
+if (import.meta.env.DEV) window.__g = { get Q() { return Q; }, set Q(v) { Q = v; }, grafico, rays, aa, bloom, mirrors, liveReflect, mixReflect, renderer, trocaMapa, mundo: { pads, rel, solidAt, groundAt, heightAt }, get cures() { return cures; }, ARENAS, gran, chefeDa, get LD() { return LD; }, set LD(v) { LD = limpaTudo(v); guardaLD(); }, marca, notasCom, arma, peca, PECAS, pecasDe, limpaPecas,  refl: { fotos, vista, get k() { return mixK; } }, ui, LOB, drops, escolha, Diretor, TYPES, Cao, Chefe, Golfinho, John, dir, duelo, colliders, makeGun, updateGun, WEAPONS, scene, g, P, step, camera, composer, renderer, Enemy, play, THREE, keys, mouse, boom };

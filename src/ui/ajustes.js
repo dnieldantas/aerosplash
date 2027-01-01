@@ -9,7 +9,7 @@ export const AJUSTES = {
     { id: 'inverte', nome: 'Invert vertical look', lista: ['Off', 'On'], v: 0 }, { id: 'modomira', nome: 'Aim button', lista: ['Hold', 'Toggle'], v: 0 }, { id: 'visao', nome: 'Aim view', lista: ['First person', 'Third person'], v: 0 }, { id: 'mapa', nome: 'Minimap', lista: ['Off', 'On'], v: 1 }, { id: 'corret', nome: 'Reticle color', lista: ['White', 'Cyan', 'Lime', 'Yellow', 'Pink'], v: 0 },
   ],
   video: [
-    { id: 'campo', nome: 'Field of view', min: 60, max: 100, passo: 1, v: 72, un: v => v + '°' }, { id: 'cmove', nome: 'Camera motion', min: 0, max: 1.5, passo: .1, v: 1, un: pc }, { id: 'treme', nome: 'Screen shake', min: 0, max: 1.5, passo: .1, v: 1, un: pc }, { id: 'mblur', nome: 'Motion blur', min: 0, max: 1.5, passo: .1, v: 1, un: pc },
+    { id: 'grafico', nome: 'Graphics quality', lista: ['Low', 'Medium', 'High'], v: 2 },    { id: 'campo', nome: 'Field of view', min: 60, max: 100, passo: 1, v: 72, un: v => v + '°' }, { id: 'cmove', nome: 'Camera motion', min: 0, max: 1.5, passo: .1, v: 1, un: pc }, { id: 'treme', nome: 'Screen shake', min: 0, max: 1.5, passo: .1, v: 1, un: pc }, { id: 'mblur', nome: 'Motion blur', min: 0, max: 1.5, passo: .1, v: 1, un: pc },
     { id: 'resol', nome: 'Resolution', lista: ['Auto', 'Low', 'Medium', 'High'], v: 0 }, { id: 'cheia', nome: 'Full screen', lista: ['Off', 'On'], v: 1, app: 1 }, { id: 'fps', nome: 'Show frame rate', lista: ['Off', 'On'], v: 0 },
   ],
   sound: [vol('vol', 'Master', .6, 1), vol('vol-musica', 'Music'), vol('vol-armas', 'Weapons'), vol('vol-inimigos', 'Enemies'), vol('vol-passos', 'Footsteps'), vol('vol-mar', 'Sea and board'), vol('vol-efeitos', 'Effects')],
