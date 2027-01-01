@@ -81,7 +81,7 @@ b{font-weight:400;font-variant-numeric:tabular-nums}
 
 /* ---------- menu ---------- */
 #menu{position:fixed;inset:0;overflow:hidden}
-#menu:is(.pause,.over,.duelo,.fim){background:linear-gradient(90deg,#e8f7ffd0,#e8f7ff40 45%,#e8f7ff20)}
+#menu:is(.pause,.over,.duelo,.solo,.fim){background:linear-gradient(90deg,#e8f7ffd0,#e8f7ff40 45%,#e8f7ff20)}
 #logo{position:absolute;left:-.4rem;top:-1rem;width:36.5rem;aspect-ratio:2;cursor:pointer}
 #mtitle{position:absolute;left:2.6rem;top:5.4rem;font-weight:400;font-size:3rem;color:#fff;text-shadow:0 .15rem .9rem #00558a,0 0 .3rem #00558a90}
 #bars{position:absolute;left:0;top:17.5rem;display:flex;flex-direction:column;gap:1.05rem;align-items:flex-start}
