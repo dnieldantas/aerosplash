@@ -6,7 +6,7 @@ const vol = (id, nome, v = 1, max = 1.5) => ({ id, nome, min: 0, max, passo: .05
 export const AJUSTES = {
   game: [
     { id: 'sens', nome: 'Mouse sensitivity', min: .3, max: 2.5, passo: .05, v: 1, un: vezes }, { id: 'smira', nome: 'Aiming sensitivity', min: .3, max: 2, passo: .05, v: 1, un: pc }, { id: 'sluneta', nome: 'Scope sensitivity', min: .3, max: 2, passo: .05, v: 1, un: pc },
-    { id: 'inverte', nome: 'Invert vertical look', lista: ['Off', 'On'], v: 0 }, { id: 'modomira', nome: 'Aim button', lista: ['Hold', 'Toggle'], v: 0 }, { id: 'mapa', nome: 'Minimap', lista: ['Off', 'On'], v: 1 }, { id: 'corret', nome: 'Reticle color', lista: ['White', 'Cyan', 'Lime', 'Yellow', 'Pink'], v: 0 },
+    { id: 'inverte', nome: 'Invert vertical look', lista: ['Off', 'On'], v: 0 }, { id: 'modomira', nome: 'Aim button', lista: ['Hold', 'Toggle'], v: 0 }, { id: 'visao', nome: 'Aim view', lista: ['First person', 'Third person'], v: 0 }, { id: 'mapa', nome: 'Minimap', lista: ['Off', 'On'], v: 1 }, { id: 'corret', nome: 'Reticle color', lista: ['White', 'Cyan', 'Lime', 'Yellow', 'Pink'], v: 0 },
   ],
   video: [
     { id: 'campo', nome: 'Field of view', min: 60, max: 100, passo: 1, v: 72, un: v => v + '°' }, { id: 'cmove', nome: 'Camera motion', min: 0, max: 1.5, passo: .1, v: 1, un: pc }, { id: 'treme', nome: 'Screen shake', min: 0, max: 1.5, passo: .1, v: 1, un: pc }, { id: 'mblur', nome: 'Motion blur', min: 0, max: 1.5, passo: .1, v: 1, un: pc },
